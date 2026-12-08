@@ -1,0 +1,36 @@
+# Requisições de exemplo (VS Code: extensão REST Client · Rider/Visual Studio: suporte nativo)
+@baseUrl = http://localhost:5101
+@accountId = cole-aqui-o-id-retornado
+
+### Abrir conta
+POST {{baseUrl}}/api/v1/accounts
+Content-Type: application/json
+
+{
+  "cpf": "529.982.247-25",
+  "holderName": "Ana Souza"
+}
+
+### Consultar conta
+GET {{baseUrl}}/api/v1/accounts/{{accountId}}
+
+### Listar contas (paginado, filtro opcional por CPF)
+GET {{baseUrl}}/api/v1/accounts?page=1&pageSize=10
+
+### Depositar
+POST {{baseUrl}}/api/v1/accounts/{{accountId}}/deposits
+Content-Type: application/json
+
+{ "amount": 1500.00 }
+
+### Sacar
+POST {{baseUrl}}/api/v1/accounts/{{accountId}}/withdrawals
+Content-Type: application/json
+
+{ "amount": 200.50 }
+
+### Health checks
+GET {{baseUrl}}/health/live
+
+###
+GET {{baseUrl}}/health/ready

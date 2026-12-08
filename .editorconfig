@@ -397,3 +397,12 @@ dotnet_naming_style.s_camelcase.required_suffix =
 dotnet_naming_style.s_camelcase.word_separator = 
 dotnet_naming_style.s_camelcase.capitalization = camel_case
 
+
+#### NovaBank: ajustes de analyzers ####
+[*.cs]
+# CA1716: conflito com palavras reservadas de OUTRAS linguagens (ex.: 'Error' no VB.NET). Projeto é só C#.
+dotnet_diagnostic.CA1716.severity = none
+
+# Projetos de teste: nomes no padrão Metodo_Cenario_ResultadoEsperado
+[**/tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none

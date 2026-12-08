@@ -1,0 +1,54 @@
+# Build + testes dos serviços .NET.
+# Versão inicial (Fase 1). Na Fase 6 ganha filtros por serviço, cobertura no Sonar, imagens e deploy.
+name: dotnet
+
+on:
+  pull_request:
+    paths:
+      - 'services/**'
+      - 'building-blocks/**'
+      - '*.props'
+      - 'global.json'
+      - 'NovaBank.slnx'
+      - '.editorconfig'
+      - '.github/workflows/dotnet.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'building-blocks/**'
+      - '*.props'
+      - 'global.json'
+      - 'NovaBank.slnx'
+      - '.editorconfig'
+      - '.github/workflows/dotnet.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore NovaBank.slnx
+
+      - name: Build (warnings = erros)
+        run: dotnet build NovaBank.slnx --no-restore -c Release
+
+      # Integração usa Testcontainers: o runner do GitHub já tem Docker
+      - name: Testes
+        run: dotnet test NovaBank.slnx --no-build -c Release --collect:"XPlat Code Coverage" --results-directory ./TestResults
+
+      - name: Publicar cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: TestResults/**/coverage.cobertura.xml

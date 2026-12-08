@@ -1,0 +1,135 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using NovaBank.Accounts.Application.Accounts;
+
+namespace NovaBank.Accounts.IntegrationTests;
+
+[Collection(ApiTestGroup.Name)]
+public sealed class AccountsApiTests(AccountsApiFactory factory)
+{
+    private const string BaseUrl = "/api/v1/accounts";
+    private readonly HttpClient _client = factory.CreateClient();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task FluxoCompleto_AbrirDepositarSacarConsultar()
+    {
+        var cpf = CpfGenerator.Next();
+
+        var created = await _client.PostAsJsonAsync(BaseUrl, new { cpf, holderName = "Ana Souza" }, Ct);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var account = await Read<AccountResponse>(created);
+        created.Headers.Location!.ToString().Should().EndWith($"{BaseUrl}/{account.Id}");
+        account.Balance.Should().Be(0);
+        account.HolderCpf.Should().StartWith("***.");
+
+        var deposit = await _client.PostAsJsonAsync($"{BaseUrl}/{account.Id}/deposits", new { amount = 1500.00m }, Ct);
+        deposit.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var withdraw = await _client.PostAsJsonAsync($"{BaseUrl}/{account.Id}/withdrawals", new { amount = 200.50m }, Ct);
+        (await Read<BalanceResponse>(withdraw)).Balance.Should().Be(1299.50m);
+
+        var fetched = await _client.GetFromJsonAsync<AccountResponse>($"{BaseUrl}/{account.Id}", Ct);
+        fetched!.Balance.Should().Be(1299.50m);
+        fetched.Number.Should().MatchRegex(@"^\d{8}-\d$");
+    }
+
+    [Fact]
+    public async Task AbrirConta_ComCpfDuplicado_Retorna409()
+    {
+        var cpf = CpfGenerator.Next();
+        await _client.PostAsJsonAsync(BaseUrl, new { cpf, holderName = "Primeira" }, Ct);
+
+        var response = await _client.PostAsJsonAsync(BaseUrl, new { cpf, holderName = "Segunda" }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadProblem(response)).Extensions["code"]!.ToString().Should().Be("account.cpf_already_has_account");
+    }
+
+    [Fact]
+    public async Task AbrirConta_ComCamposVazios_Retorna400ComErrosPorCampo()
+    {
+        var response = await _client.PostAsJsonAsync(BaseUrl, new { cpf = "", holderName = "" }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(Ct);
+        problem!.Errors.Keys.Should().BeEquivalentTo("cpf", "holderName");
+    }
+
+    [Fact]
+    public async Task Sacar_SemSaldo_Retorna422()
+    {
+        var account = await OpenAccountAsync();
+
+        var response = await _client.PostAsJsonAsync($"{BaseUrl}/{account.Id}/withdrawals", new { amount = 1m }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await ReadProblem(response)).Extensions["code"]!.ToString().Should().Be("account.insufficient_funds");
+    }
+
+    [Fact]
+    public async Task ConsultarConta_Inexistente_Retorna404()
+    {
+        var response = await _client.GetAsync($"{BaseUrl}/{Guid.NewGuid()}", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Listar_FiltrandoPorCpfFormatado_RetornaSomenteAConta()
+    {
+        var cpf = CpfGenerator.Next();
+        await OpenAccountAsync(cpf);
+        await OpenAccountAsync();
+        var formatted = $"{cpf[..3]}.{cpf[3..6]}.{cpf[6..9]}-{cpf[9..]}";
+
+        var page = await _client.GetFromJsonAsync<PagedResult<AccountResponse>>($"{BaseUrl}?cpf={formatted}", Ct);
+
+        page!.TotalCount.Should().Be(1);
+        page.Items.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task SaquesSimultaneos_ConcorrenciaOtimistaImpedeSaldoNegativo()
+    {
+        var account = await OpenAccountAsync();
+        await _client.PostAsJsonAsync($"{BaseUrl}/{account.Id}/deposits", new { amount = 100m }, Ct);
+
+        // 10 saques de 100 ao mesmo tempo: no máximo UM pode ser aprovado.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ =>
+            _client.PostAsJsonAsync($"{BaseUrl}/{account.Id}/withdrawals", new { amount = 100m }, Ct)));
+
+        responses.Count(r => r.StatusCode == HttpStatusCode.OK).Should().Be(1);
+        responses.Where(r => r.StatusCode != HttpStatusCode.OK)
+            .Should().OnlyContain(r => r.StatusCode == HttpStatusCode.Conflict || r.StatusCode == HttpStatusCode.UnprocessableEntity);
+
+        var final = await _client.GetFromJsonAsync<AccountResponse>($"{BaseUrl}/{account.Id}", Ct);
+        final!.Balance.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("/health/live")]
+    [InlineData("/health/ready")]
+    public async Task HealthChecks_RetornamHealthy(string url)
+    {
+        var response = await _client.GetAsync(url, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync(Ct)).Should().Be("Healthy");
+    }
+
+    private async Task<AccountResponse> OpenAccountAsync(string? cpf = null)
+    {
+        var response = await _client.PostAsJsonAsync(BaseUrl, new { cpf = cpf ?? CpfGenerator.Next(), holderName = "Cliente Teste" }, Ct);
+        response.EnsureSuccessStatusCode();
+        return await Read<AccountResponse>(response);
+    }
+
+    private static async Task<T> Read<T>(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<T>(Ct))!;
+
+    private static Task<ProblemDetails> ReadProblem(HttpResponseMessage response) => Read<ProblemDetails>(response);
+}

@@ -156,6 +156,25 @@ services:
       - '${MAILPIT_SMTP_PORT}:1025'
       - '${MAILPIT_UI_PORT}:8025'
 
+  # ------------------------------------------------------- Microsserviços
+  # Só sobem com o profile "apps":  npm run apps:up
+  # No dia a dia, prefira rodar via `dotnet run` (debug + hot reload) usando só a infra acima.
+  accounts-api:
+    profiles: ['apps']
+    build:
+      context: ../..
+      dockerfile: services/accounts/src/NovaBank.Accounts.Api/Dockerfile
+    image: novabank/accounts-api:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__AccountsDb: Host=postgres;Port=5432;Database=accounts;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Database__ApplyMigrationsOnStartup: 'true'
+    ports:
+      - '${ACCOUNTS_API_PORT:-5101}:8080'
+
 volumes:
   postgres-data:
   mongo-data:

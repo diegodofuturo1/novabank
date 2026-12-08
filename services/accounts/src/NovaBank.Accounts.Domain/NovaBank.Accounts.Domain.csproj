@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domínio puro: só depende do SharedKernel. Nada de EF, ASP.NET ou brokers aqui. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\building-blocks\NovaBank.SharedKernel\NovaBank.SharedKernel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NovaBank.Accounts.UnitTests" />
+  </ItemGroup>
+</Project>
