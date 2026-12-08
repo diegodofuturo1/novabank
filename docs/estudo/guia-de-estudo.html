@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NovaBank — Guia de Estudo das Tecnologias</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1f2328; --muted: #5d6470;
+    --border: #e2e2dc; --accent: #2f5bd3; --accent-soft: #e8eefc;
+    --ok: #1f7a4d; --ok-soft: #e3f4ea; --plan: #8a5a00; --plan-soft: #fbf1dc;
+    --code-bg: #f0f0ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --surface: #1d2024; --text: #e6e6e3; --muted: #a0a6ae;
+      --border: #30343a; --accent: #8aa8ff; --accent-soft: #232c44;
+      --ok: #6fd3a0; --ok-soft: #1c3329; --plan: #f0c46a; --plan-soft: #3a2f17;
+      --code-bg: #262a2f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 24px 18px 80px; }
+  header.top { padding: 28px 0 8px; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 1.45rem; margin: 56px 0 8px; padding-top: 8px; border-top: 2px solid var(--border); }
+  h3 { font-size: 1.15rem; margin: 30px 0 6px; color: var(--accent); }
+  h4 { font-size: 1rem; margin: 18px 0 4px; }
+  p { margin: 8px 0; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; line-height: 1.45; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: .93em; display: block; overflow-x: auto; }
+  th, td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--surface); }
+  ul { padding-left: 22px; margin: 6px 0; }
+  li { margin: 3px 0; }
+
+  nav.toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin: 18px 0; }
+  nav.toc ol { margin: 4px 0; padding-left: 20px; }
+  nav.toc a { text-decoration: none; }
+
+  .toolbar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); }
+  .toolbar input { flex: 1; min-width: 200px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 1rem; }
+  .toolbar .progress { font-size: .9em; color: var(--muted); white-space: nowrap; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  .card > h4:first-child, .card-head { margin-top: 0; }
+  .card-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .card-head h4 { margin: 0; font-size: 1.08rem; }
+  .card dl { margin: 8px 0 0; }
+  .card dt { font-weight: 600; margin-top: 10px; font-size: .92em; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .card dd { margin: 2px 0 0; }
+  .card label.done { font-size: .85em; color: var(--muted); cursor: pointer; user-select: none; }
+  .card.studied { opacity: .72; }
+
+  .badge { display: inline-block; font-size: .75em; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.plan { background: var(--plan-soft); color: var(--plan); }
+
+  .analogy { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 10px 0; }
+  .tip { border-left: 4px solid var(--plan); background: var(--plan-soft); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 10px 0; }
+
+  details.qa { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+  details.qa summary { cursor: pointer; font-weight: 600; }
+  details.qa[open] summary { margin-bottom: 6px; }
+
+  .phase-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 10px 0; }
+  .phase { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: .9em; }
+  .phase b { display: block; }
+
+  .hidden { display: none !important; }
+  @media print {
+    .toolbar, label.done { display: none; }
+    details.qa { break-inside: avoid; }
+    details.qa:not([open]) > *:not(summary) { display: block; }
+    .card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>NovaBank — Guia de Estudo</h1>
+  <p class="muted">Material de referência sobre todas as tecnologias e conceitos do projeto: o que são, para que servem e como o NovaBank usa cada uma. Atualizado a cada fase implementada.</p>
+  <p class="muted"><b>Última atualização:</b> 07/12/2026 — Fase 0 concluída.</p>
+</header>
+
+<div class="toolbar">
+  <input id="search" type="search" placeholder="Filtrar tecnologias e conceitos (ex.: kafka, jwt, docker)…" aria-label="Filtrar">
+  <span class="progress" id="progress"></span>
+</div>
+
+<nav class="toc">
+  <b>Sumário</b>
+  <ol>
+    <li><a href="#como-usar">Como usar este guia</a></li>
+    <li><a href="#progresso">Progresso do projeto</a></li>
+    <li><a href="#roteiro">Roteiro de estudo sugerido</a></li>
+    <li><a href="#arquitetura">Visão geral da arquitetura</a></li>
+    <li><a href="#ferramentas">Ferramentas de desenvolvimento (Git e afins)</a></li>
+    <li><a href="#backend">Backend (.NET)</a></li>
+    <li><a href="#frontend">Frontend (Angular)</a></li>
+    <li><a href="#dados">Bancos de dados</a></li>
+    <li><a href="#mensageria">Mensageria</a></li>
+    <li><a href="#seguranca">Segurança</a></li>
+    <li><a href="#infra">Infraestrutura, DevOps e Cloud</a></li>
+    <li><a href="#observabilidade">Observabilidade</a></li>
+    <li><a href="#testes">Testes</a></li>
+    <li><a href="#conceitos">Conceitos de arquitetura e boas práticas</a></li>
+    <li><a href="#fase0">O que foi feito na Fase 0 (arquivo por arquivo)</a></li>
+    <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
+    <li><a href="#glossario">Glossário rápido</a></li>
+    <li><a href="#historico">Histórico de atualizações</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="como-usar">1. Como usar este guia</h2>
+<ul>
+  <li>Cada tecnologia tem um <b>cartão</b> com: o que é, para que serve, uma analogia, como o NovaBank usa e os conceitos-chave que você deve saber explicar.</li>
+  <li>O selo <span class="badge ok">Em uso</span> indica que já está implementado no projeto. O selo <span class="badge plan">Fase N</span> indica quando vai entrar.</li>
+  <li>Marque <b>“estudado”</b> em cada cartão. A marcação fica salva neste navegador.</li>
+  <li>Use a busca no topo para filtrar. As perguntas de entrevista no fim funcionam como flashcards: tente responder antes de abrir.</li>
+  <li>Para imprimir ou gerar PDF, use Ctrl+P. As respostas dos flashcards saem abertas na impressão.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="progresso">2. Progresso do projeto</h2>
+<div class="phase-grid">
+  <div class="phase"><span class="badge ok">Concluída</span><b>Fase 0 — Fundação</b>Git, Docker Compose, ADRs, padrões</div>
+  <div class="phase"><span class="badge plan">Próxima</span><b>Fase 1 — Accounts API</b>.NET, Clean Arch, EF Core</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 8 — Observabilidade</b>OpenTelemetry, Grafana</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 9 — AWS</b>Lambda, S3, Terraform</div>
+  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 10 — SRE</b>k6, SLOs, resiliência</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="roteiro">3. Roteiro de estudo sugerido</h2>
+<p>A ordem acompanha o projeto. Estude cada bloco um pouco <i>antes</i> da fase correspondente.</p>
+<ol>
+  <li><b>Base:</b> Git, linha de comando, HTTP/REST, JSON. Depois Docker e Docker Compose, porque tudo roda em container.</li>
+  <li><b>Backend:</b> C# moderno, ASP.NET Core, EF Core e SQL básico. Em seguida Clean Architecture, SOLID e DDD.</li>
+  <li><b>Frontend:</b> TypeScript, Angular (componentes, rotas, DI, formulários), Signals, RxJS e Sass.</li>
+  <li><b>Segurança:</b> OAuth2, OIDC, JWT e PKCE.</li>
+  <li><b>Distribuído:</b> microsserviços, EDA, Kafka, RabbitMQ, Outbox, Saga, idempotência e CQRS.</li>
+  <li><b>Entrega:</b> testes, CI/CD, Kubernetes, observabilidade, AWS/Serverless e SRE.</li>
+</ol>
+<div class="tip"><b>Dica:</b> a vaga dá peso maior a <b>Angular</b>. Reserve mais tempo para a seção de frontend e para os flashcards de Angular.</div>
+
+<!-- ============================================================ -->
+<h2 id="arquitetura">4. Visão geral da arquitetura</h2>
+<pre><code>                     ┌──────────────────────────┐
+                     │  Angular SPA (S3 + CDN)  │
+                     └────────────┬─────────────┘
+                                  │ HTTPS + JWT
+                     ┌────────────▼─────────────┐        ┌──────────────┐
+                     │  API Gateway (YARP)      │◄──────►│  Keycloak    │
+                     └──┬────────┬────────┬─────┘        └──────────────┘
+                        │        │        │
+          ┌─────────────▼┐ ┌─────▼──────┐ ┌▼──────────────┐
+          │ Accounts API │ │Transfers   │ │ Statement API │
+          │ (PostgreSQL) │ │API (Outbox)│ │ (MongoDB)     │
+          └──────┬───────┘ └─────┬──────┘ └───────▲───────┘
+                 ▼               ▼                │
+          ╔══════════════════════════════════════════════╗
+          ║         Apache Kafka (eventos de domínio)    ║
+          ╚══════════════════════════════════════════════╝
+                 │               │                │
+          ┌──────▼──────┐  ┌─────▼──────┐   ┌─────▼──────────┐
+          │ Fraud Worker│  │ Ledger     │   │ Notification   │
+          │ (Redis)     │  │ Projector  │   │ Dispatcher     │
+          └─────────────┘  └────────────┘   └─────┬──────────┘
+                                         ╔════════▼═════════╗
+                                         ║ RabbitMQ (+ DLQ) ║  → Email / Push (SignalR)
+                                         ╚══════════════════╝</code></pre>
+<p><b>Fluxo de uma transferência, em resumo:</b></p>
+<ol>
+  <li>O usuário faz login no Angular. O Keycloak emite um <b>JWT</b>.</li>
+  <li>O Angular chama <code>POST /transfers</code> pelo Gateway, enviando o token e uma <i>Idempotency-Key</i>.</li>
+  <li>O serviço Transfers grava a transferência e o evento <b>na mesma transação</b> (Outbox). Depois um processo publica o evento no Kafka.</li>
+  <li>O serviço antifraude consome o evento e aprova ou rejeita. Accounts debita e credita. O Statement atualiza o extrato no MongoDB.</li>
+  <li>O Notification envia comandos ao RabbitMQ, e os workers mandam o e-mail e o push em tempo real (SignalR).</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="ferramentas">5. Ferramentas de desenvolvimento</h2>
+
+<div class="card" data-id="git">
+  <div class="card-head"><h4>Git</h4><span class="badge ok">Em uso — Fase 0</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Sistema de controle de versão distribuído. Guarda o histórico de todas as mudanças do código.</dd>
+    <dt>Para que serve</dt><dd>Voltar no tempo, trabalhar em paralelo (branches), revisar mudanças e colaborar sem sobrescrever o trabalho dos outros.</dd>
+    <dt>Analogia</dt><dd><div class="analogy">Um “salvar jogo” com nome e descrição para cada ponto, com a possibilidade de abrir linhas do tempo paralelas e juntá-las depois.</div></dd>
+    <dt>No NovaBank</dt><dd>Monorepo com branch principal <code>main</code>. Cada funcionalidade nasce em uma branch curta (<code>feat/...</code>) e entra via Pull Request. Esse fluxo se chama <b>GitHub Flow</b>.</dd>
+    <dt>Conceitos-chave</dt><dd>
+      <ul>
+        <li><b>commit:</b> foto do código com uma mensagem.</li>
+        <li><b>branch:</b> linha de desenvolvimento paralela.</li>
+        <li><b>merge e rebase:</b> duas formas de integrar branches.</li>
+        <li><b>remote e push/pull:</b> sincronização com o GitHub.</li>
+        <li><b>Pull Request (PR):</b> pedido de revisão antes de integrar.</li>
+        <li><b>.gitignore:</b> arquivos que o Git deve ignorar (builds, segredos).</li>
+        <li><b>.gitattributes:</b> regras por tipo de arquivo, como o final de linha.</li>
+      </ul>
+<pre><code>git switch -c feat/accounts-open-account   # cria branch
+git add .  &amp;&amp;  git commit -m "feat(accounts): abrir conta"
+git push -u origin feat/accounts-open-account   # depois abre PR</code></pre></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="conventional-commits">
+  <div class="card-head"><h4>Conventional Commits + commitlint + Husky</h4><span class="badge ok">Em uso — Fase 0</span></div>
+  <dl>
+    <dt>O que é</dt><dd><b>Conventional Commits</b> é um padrão de mensagem de commit. O <b>commitlint</b> verifica se a mensagem segue o padrão. O <b>Husky</b> instala <i>git hooks</i>, scripts que o Git executa automaticamente antes ou depois de certos comandos.</dd>
+    <dt>Para que serve</dt><dd>Histórico legível, geração automática de CHANGELOG e versionamento semântico automático (Fase 6).</dd>
+    <dt>Formato</dt><dd><pre><code>tipo(escopo): descrição
+feat(transfers): adicionar idempotency key
+fix(web): corrigir máscara de CPF
+docs(adr): registrar decisão sobre cache
+chore: atualizar dependências</code></pre>
+    Os tipos mais comuns são <code>feat</code>, <code>fix</code>, <code>docs</code>, <code>refactor</code>, <code>test</code>, <code>chore</code>, <code>ci</code> e <code>perf</code>. Um <code>!</code> ou <code>BREAKING CHANGE:</code> indica uma quebra de compatibilidade.</dd>
+    <dt>No NovaBank</dt><dd>O hook <code>.husky/commit-msg</code> roda o commitlint e <b>bloqueia</b> commits fora do padrão. O hook <code>.husky/pre-commit</code> roda a verificação de formatação.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="prettier-editorconfig">
+  <div class="card-head"><h4>Prettier e EditorConfig</h4><span class="badge ok">Em uso — Fase 0</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O <b>Prettier</b> formata o código automaticamente (aspas, indentação, quebras de linha). O <b>EditorConfig</b> é um arquivo que os editores (VS Code, Rider, Visual Studio) leem para aplicar as mesmas regras básicas: espaços, encoding e final de linha.</dd>
+    <dt>Para que serve</dt><dd>Acabar com discussões de estilo em code review e evitar diffs “sujos” só por formatação.</dd>
+    <dt>No NovaBank</dt><dd><code>.prettierrc.json</code> formata md, json e yml (e TS/HTML a partir da Fase 2). O <code>.editorconfig</code> também carrega dezenas de regras de estilo C#, que o build verifica.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="npm">
+  <div class="card-head"><h4>Node.js e npm</h4><span class="badge ok">Em uso — Fase 0</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O <b>Node.js</b> executa JavaScript fora do navegador. O <b>npm</b> é o gerenciador de pacotes dele.</dd>
+    <dt>No NovaBank</dt><dd>O <code>package.json</code> da raiz guarda as ferramentas do repositório (Husky, commitlint, Prettier) e atalhos como <code>npm run infra:up</code>. O Angular CLI (Fase 2) também roda sobre Node.</dd>
+    <dt>Conceitos-chave</dt><dd><code>package.json</code> declara as dependências e os scripts. <code>package-lock.json</code> trava as versões exatas. <code>npm ci</code> faz uma instalação limpa e reprodutível, usada no CI. A diferença entre <code>devDependencies</code> e <code>dependencies</code> é que as primeiras só servem para desenvolver.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="agile">
+  <div class="card-head"><h4>Metodologias ágeis: Scrum e Kanban</h4><span class="badge ok">Em uso — Fase 0</span></div>
+  <dl>
+    <dt>Scrum</dt><dd>Trabalho em ciclos fixos (<b>sprints</b>, de 1 a 4 semanas). Os papéis são Product Owner, Scrum Master e Time. Os eventos são Planning, Daily, Review e Retrospective. Os artefatos são Product Backlog, Sprint Backlog e Incremento.</dd>
+    <dt>Kanban</dt><dd>Fluxo contínuo visualizado em um quadro (A fazer → Fazendo → Revisão → Feito), com <b>limite de WIP</b> (trabalho em progresso). As métricas são <i>lead time</i> e <i>throughput</i>.</dd>
+    <dt>No NovaBank</dt><dd>Quadro Kanban no GitHub Projects com sprints semanais. Os templates de issue seguem o formato de história de usuário (“Como X, quero Y, para Z”), com critérios de aceite em Dado/Quando/Então e estimativa em story points.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="backend">6. Backend (.NET)</h2>
+
+<div class="card" data-id="dotnet">
+  <div class="card-head"><h4>.NET e C#</h4><span class="badge ok">Em uso — Fase 0 (base) · Fase 1</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O <b>.NET</b> é a plataforma da Microsoft, open source e multiplataforma, para criar aplicações. O <b>C#</b> é a principal linguagem dela: tipada, orientada a objetos, com recursos funcionais.</dd>
+    <dt>Para que serve</dt><dd>APIs, workers, microsserviços e funções serverless. É muito usado em bancos por desempenho, maturidade e suporte corporativo.</dd>
+    <dt>No NovaBank</dt><dd>Todos os microsserviços e a Lambda. Usamos <b>.NET 10 (LTS</b>, suporte de longo prazo). A solução <code>NovaBank.slnx</code> agrupa os projetos.</dd>
+    <dt>Conceitos-chave</dt><dd>
+      <ul>
+        <li><b>SDK vs Runtime:</b> o SDK compila; o runtime só executa.</li>
+        <li><b>.csproj:</b> arquivo do projeto. <b>.slnx:</b> solução, que agrupa projetos.</li>
+        <li><b>NuGet:</b> gerenciador de pacotes do .NET.</li>
+        <li><b>async/await e Task:</b> programação assíncrona, essencial para APIs.</li>
+        <li><b>Nullable reference types:</b> o compilador avisa sobre possíveis <code>null</code>.</li>
+        <li><b>LINQ:</b> consultas em coleções.</li>
+        <li><b>record:</b> tipo imutável com igualdade por valor, ótimo para DTOs e Value Objects.</li>
+        <li><b>Injeção de dependência (DI):</b> nativa no ASP.NET Core.</li>
+      </ul>
+<pre><code>public sealed record Money(decimal Amount, string Currency)
+{
+    public Money Add(Money other) =&gt; Currency == other.Currency
+        ? this with { Amount = Amount + other.Amount }
+        : throw new InvalidOperationException("Moedas diferentes");
+}</code></pre></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="aspnet">
+  <div class="card-head"><h4>ASP.NET Core e APIs REST</h4><span class="badge plan">Fase 1</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O <b>ASP.NET Core</b> é o framework web do .NET. <b>REST</b> é um estilo de arquitetura para APIs HTTP baseado em <i>recursos</i> (substantivos) e <i>verbos</i> HTTP.</dd>
+    <dt>Para que serve</dt><dd>Expor as regras de negócio para o frontend e para outros sistemas.</dd>
+    <dt>No NovaBank</dt><dd>Accounts, Transfers e Statement expõem APIs REST versionadas (<code>/api/v1</code>), documentadas com OpenAPI e com erros no formato <b>ProblemDetails</b> (RFC 9457).</dd>
+    <dt>Conceitos-chave</dt><dd>
+      <table>
+        <tr><th>Verbo</th><th>Uso</th><th>Idempotente?</th></tr>
+        <tr><td>GET</td><td>ler</td><td>sim</td></tr>
+        <tr><td>POST</td><td>criar / ação</td><td>não (por isso usamos <i>Idempotency-Key</i>)</td></tr>
+        <tr><td>PUT</td><td>substituir</td><td>sim</td></tr>
+        <tr><td>PATCH</td><td>alterar parcialmente</td><td>não necessariamente</td></tr>
+        <tr><td>DELETE</td><td>remover</td><td>sim</td></tr>
+      </table>
+      Status codes: 200 OK, 201 Created, 204 No Content, 400 Bad Request, 401 Unauthorized (não autenticado), 403 Forbidden (sem permissão), 404 Not Found, 409 Conflict, 422 Unprocessable Entity, 429 Too Many Requests, 500 Internal Server Error.<br>
+      Outros conceitos: <b>Middleware pipeline</b>, <b>Minimal APIs vs Controllers</b>, <b>Model binding</b>, <b>Health checks</b>, <b>versionamento</b>, <b>paginação</b>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="efcore">
+  <div class="card-head"><h4>Entity Framework Core (EF Core)</h4><span class="badge plan">Fase 1</span></div>
+  <dl>
+    <dt>O que é</dt><dd>ORM (Object-Relational Mapper) do .NET: mapeia classes C# para tabelas do banco.</dd>
+    <dt>Para que serve</dt><dd>Escrever consultas em C# (LINQ) em vez de SQL puro e versionar o esquema do banco com <b>migrations</b>.</dd>
+    <dt>No NovaBank</dt><dd>Accounts e Transfers usam EF Core com PostgreSQL. A tabela Outbox também é gravada via EF Core.</dd>
+    <dt>Conceitos-chave</dt><dd><code>DbContext</code> (unidade de trabalho), <code>DbSet</code>, migrations, change tracking, <code>AsNoTracking</code> (leituras mais rápidas), <b>concorrência otimista</b> (impede que duas transferências simultâneas corrompam o saldo), o problema N+1 e Include.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="mediatr">
+  <div class="card-head"><h4>MediatR e FluentValidation</h4><span class="badge plan">Fase 1</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O <b>MediatR</b> implementa o padrão <i>Mediator</i>: o endpoint envia um objeto (comando ou query) e um <i>handler</i> o processa. O <b>FluentValidation</b> descreve regras de validação de forma fluente.</dd>
+    <dt>No NovaBank</dt><dd>Base do CQRS na camada Application: <code>OpenAccountCommand</code> → <code>OpenAccountHandler</code>. <i>Pipeline behaviors</i> (padrão Decorator) aplicam log e validação automaticamente em todos os handlers.</dd>
+<pre><code>public sealed record OpenAccountCommand(string Cpf, string Name) : IRequest&lt;Result&lt;Guid&gt;&gt;;
+
+public sealed class OpenAccountValidator : AbstractValidator&lt;OpenAccountCommand&gt;
+{
+    public OpenAccountValidator() =&gt; RuleFor(x =&gt; x.Name).NotEmpty().MaximumLength(120);
+}</code></pre>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="yarp">
+  <div class="card-head"><h4>API Gateway (YARP)</h4><span class="badge plan">Fase 3</span></div>
+  <dl>
+    <dt>O que é</dt><dd>YARP (Yet Another Reverse Proxy) é um proxy reverso da Microsoft escrito em .NET.</dd>
+    <dt>Para que serve</dt><dd>Ser a <b>porta única de entrada</b>: o frontend fala com um só endereço, e o gateway roteia para o serviço certo. Ele também centraliza autenticação, rate limiting, CORS e correlation-id.</dd>
+    <dt>Analogia</dt><dd><div class="analogy">A recepção de um prédio comercial: confere o crachá e indica o andar certo.</div></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="polly">
+  <div class="card-head"><h4>Polly (resiliência)</h4><span class="badge plan">Fase 10</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Biblioteca de resiliência para chamadas que podem falhar.</dd>
+    <dt>Estratégias</dt><dd><b>Retry</b> com backoff exponencial, <b>Circuit Breaker</b> (para de chamar um serviço que está caindo e volta a testar depois), <b>Timeout</b> e <b>Bulkhead</b> (isola recursos para que uma falha não derrube tudo).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="signalr">
+  <div class="card-head"><h4>SignalR</h4><span class="badge plan">Fase 4</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Biblioteca do ASP.NET Core para comunicação em <b>tempo real</b>. O servidor empurra mensagens para o navegador, usando WebSockets com fallback.</dd>
+    <dt>No NovaBank</dt><dd>Avisa o Angular quando uma transferência é concluída e quando chega uma notificação, sem o usuário precisar recarregar a página.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="frontend">7. Frontend (Angular) ⭐ foco da vaga</h2>
+
+<div class="card" data-id="html-css-js">
+  <div class="card-head"><h4>HTML5, CSS3 e JavaScript</h4><span class="badge plan">Fase 2</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Os três pilares da web. <b>HTML</b> é a estrutura e a semântica. <b>CSS</b> é o visual e o layout. <b>JavaScript</b> é o comportamento.</dd>
+    <dt>Conceitos-chave</dt><dd>
+      <ul>
+        <li><b>HTML5 semântico:</b> <code>&lt;header&gt;</code>, <code>&lt;nav&gt;</code>, <code>&lt;main&gt;</code>, <code>&lt;section&gt;</code>, formulários acessíveis com <code>&lt;label&gt;</code>.</li>
+        <li><b>Acessibilidade:</b> atributos ARIA, foco e contraste (padrão WCAG).</li>
+        <li><b>CSS3:</b> Flexbox, Grid, media queries (responsividade), custom properties (<code>--cor</code>), especificidade e cascata.</li>
+        <li><b>JavaScript:</b> event loop, Promises, async/await, closures, módulos ES, desestruturação, <code>this</code>.</li>
+      </ul></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="typescript">
+  <div class="card-head"><h4>TypeScript</h4><span class="badge plan">Fase 2</span></div>
+  <dl>
+    <dt>O que é</dt><dd>JavaScript com <b>tipos estáticos</b>. Compila para JavaScript.</dd>
+    <dt>Para que serve</dt><dd>Pegar erros antes de rodar, dar autocomplete e facilitar refatorações seguras. O Angular é escrito em TypeScript.</dd>
+    <dt>Conceitos-chave</dt><dd><code>interface</code> vs <code>type</code>, union types (<code>'pix' | 'ted'</code>), generics, <code>strict</code> mode, utility types (<code>Partial</code>, <code>Pick</code>, <code>Readonly</code>), type narrowing, decorators.</dd>
+<pre><code>type TransferStatus = 'pending' | 'completed' | 'rejected';
+interface Transfer { id: string; amount: number; status: TransferStatus; }</code></pre>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="angular">
+  <div class="card-head"><h4>Angular</h4><span class="badge plan">Fase 2</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Framework completo do Google para SPAs (Single Page Applications). Já vem com roteamento, formulários, HTTP, injeção de dependência e testes.</dd>
+    <dt>Para que serve</dt><dd>Aplicações grandes e corporativas, com estrutura padronizada. É muito usado em bancos.</dd>
+    <dt>No NovaBank</dt><dd>Todo o app do cliente e o backoffice: login, dashboard, transferência em etapas (wizard), extrato com scroll virtual e central de notificações.</dd>
+    <dt>Conceitos-chave (estude todos)</dt><dd>
+      <ul>
+        <li><b>Standalone components:</b> componentes sem NgModule, o padrão atual.</li>
+        <li><b>Templates e data binding:</b> <code>{{ }}</code>, <code>[prop]</code>, <code>(evento)</code>, <code>[(ngModel)]</code>.</li>
+        <li><b>Novo control flow:</b> <code>@if</code>, <code>@for</code> (com <code>track</code>), <code>@switch</code>, <code>@defer</code> (carregamento sob demanda de blocos).</li>
+        <li><b>Injeção de dependência:</b> <code>inject()</code>, <code>providedIn: 'root'</code>.</li>
+        <li><b>Rotas:</b> lazy loading (<code>loadComponent</code>), guards funcionais (<code>canActivate</code>), resolvers.</li>
+        <li><b>HttpClient e interceptors:</b> adicionam o token, tratam erros e mostram loading.</li>
+        <li><b>Reactive Forms tipados</b> e validadores customizados (CPF, valor).</li>
+        <li><b>Pipes</b> (formatam dados na tela) e <b>diretivas</b> (comportamento reutilizável).</li>
+        <li><b>Change detection:</b> <code>OnPush</code> e zoneless, para performance.</li>
+        <li><b>Ciclo de vida:</b> <code>ngOnInit</code>, <code>ngOnDestroy</code>, <code>DestroyRef</code>.</li>
+        <li><b>Comunicação entre componentes:</b> <code>input()</code>, <code>output()</code>, <code>model()</code>.</li>
+      </ul>
+<pre><code>@Component({
+  selector: 'app-balance',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (balance(); as b) { &lt;p&gt;{{ b | currency:'BRL' }}&lt;/p&gt; }
+    @else { &lt;app-skeleton /&gt; }`
+})
+export class BalanceComponent {
+  private api = inject(AccountsApi);
+  balance = toSignal(this.api.getBalance());
+}</code></pre></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="signals-rxjs">
+  <div class="card-head"><h4>Signals, RxJS e NgRx SignalStore</h4><span class="badge plan">Fase 2</span></div>
+  <dl>
+    <dt>Signals</dt><dd>Valores reativos síncronos: <code>signal()</code>, <code>computed()</code> e <code>effect()</code>. Quando o valor muda, o Angular atualiza só o que depende dele. É o modelo de reatividade moderno do Angular.</dd>
+    <dt>RxJS</dt><dd>Biblioteca de <b>Observables</b>: fluxos de eventos assíncronos ao longo do tempo, como respostas HTTP, digitação e WebSocket. Operadores importantes: <code>map</code>, <code>filter</code>, <code>switchMap</code>, <code>debounceTime</code>, <code>catchError</code>, <code>combineLatest</code>.</dd>
+    <dt>Quando usar cada um</dt><dd>Signals para o <b>estado</b> (o que está na tela agora). RxJS para <b>eventos e assincronia</b> (o que acontece ao longo do tempo). As pontes entre os dois são <code>toSignal()</code> e <code>toObservable()</code>.</dd>
+    <dt>NgRx SignalStore</dt><dd>Gerenciamento de estado estruturado baseado em Signals: estado, seletores computados e métodos numa “store” por feature (ex.: <code>TransfersStore</code>).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="sass">
+  <div class="card-head"><h4>Sass (SCSS)</h4><span class="badge plan">Fase 2</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Pré-processador de CSS: adiciona variáveis, aninhamento, mixins, funções e módulos (<code>@use</code>), e compila para CSS.</dd>
+    <dt>No NovaBank</dt><dd>Arquitetura <b>7-1</b> (pastas abstracts, base, components, layout, pages, themes, vendors), nomenclatura <b>BEM</b> (<code>.card__title--active</code>), design tokens em CSS custom properties, temas claro e escuro, e mixins de breakpoint para responsividade.</dd>
+<pre><code>@use 'abstracts/breakpoints' as bp;
+.statement {
+  display: grid;
+  @include bp.up(md) { grid-template-columns: 1fr 2fr; }
+  &amp;__item--debit { color: var(--color-danger); }
+}</code></pre>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="dados">8. Bancos de dados</h2>
+
+<div class="card" data-id="postgres">
+  <div class="card-head"><h4>PostgreSQL (relacional)</h4><span class="badge ok">Em uso — Fase 0 (container)</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Banco de dados relacional open source: tabelas, SQL, chaves e transações ACID.</dd>
+    <dt>Para que serve</dt><dd>Dados que exigem <b>consistência forte</b>, como saldo e transferências. Não pode existir dinheiro “pela metade”.</dd>
+    <dt>No NovaBank</dt><dd>Um container com <b>um banco por serviço</b> (<code>accounts</code>, <code>transfers</code>, <code>keycloak</code>), criados pelo script <code>infra/docker/postgres/init.sql</code>. Cada serviço só acessa o próprio banco. Esse padrão se chama <i>database per service</i>.</dd>
+    <dt>Conceitos-chave</dt><dd><b>ACID</b> (Atomicidade, Consistência, Isolamento, Durabilidade), transações, níveis de isolamento, índices, chaves primárias e estrangeiras, normalização, locks e concorrência otimista vs pessimista.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="mongo">
+  <div class="card-head"><h4>MongoDB (NoSQL de documentos)</h4><span class="badge ok">Em uso — Fase 0 (container)</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Banco NoSQL que guarda <b>documentos JSON</b> (BSON), sem esquema fixo.</dd>
+    <dt>Para que serve</dt><dd>Leituras rápidas de dados já no formato que a tela precisa, com esquema flexível e escala horizontal.</dd>
+    <dt>No NovaBank</dt><dd>Guarda o <b>extrato</b> (o <i>read model</i> do CQRS). Cada lançamento é um documento pronto para exibir, montado a partir dos eventos do Kafka.</dd>
+    <dt>Relacional vs NoSQL</dt><dd>O relacional favorece a integridade e as consultas flexíveis com JOIN. O NoSQL favorece a performance para padrões de acesso conhecidos e o esquema flexível. Muitas vezes a resposta certa é usar os dois.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="redis">
+  <div class="card-head"><h4>Redis</h4><span class="badge ok">Em uso — Fase 0 (container)</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Banco chave-valor <b>em memória</b>, extremamente rápido.</dd>
+    <dt>No NovaBank</dt><dd>Três usos: <b>cache</b> de consultas, controle de <b>Idempotency-Key</b> (não processar a mesma transferência duas vezes) e contadores do <b>antifraude</b> (quantas transferências esta conta fez no último minuto).</dd>
+    <dt>Conceitos-chave</dt><dd>TTL (expiração), estratégias de cache (cache-aside, write-through), invalidação, operações atômicas (<code>INCR</code>, <code>SET NX</code>), persistência AOF (ligada no nosso compose com <code>--appendonly yes</code>).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="mensageria">9. Mensageria</h2>
+<p><b>Por que mensageria?</b> Em vez de um serviço chamar o outro diretamente e esperar a resposta (síncrono), ele <b>publica uma mensagem</b> e segue em frente (assíncrono). Os serviços ficam desacoplados: se o serviço de notificação cair, a transferência continua funcionando, e as mensagens esperam na fila.</p>
+<div class="analogy"><b>Evento vs Comando:</b> um <i>evento</i> é um fato no passado (“TransferênciaConcluída”), anunciado para quem quiser ouvir. Um <i>comando</i> é uma ordem no imperativo (“EnviarEmail”), dirigida a um destinatário específico. O NovaBank usa o Kafka para eventos e o RabbitMQ para comandos. Veja o ADR-0003.</div>
+
+<div class="card" data-id="kafka">
+  <div class="card-head"><h4>Apache Kafka</h4><span class="badge ok">Em uso — Fase 0 (container) · Fase 4</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Plataforma de <b>event streaming</b>: um log distribuído, persistente e particionado onde mensagens são gravadas em sequência e lidas por vários consumidores.</dd>
+    <dt>Para que serve</dt><dd>Alto volume de eventos, retenção (as mensagens ficam guardadas por dias e podem ser relidas), vários consumidores independentes e ordem garantida dentro de uma partição.</dd>
+    <dt>Analogia</dt><dd><div class="analogy">Um livro-razão contábil em que só se escreve no final. Cada leitor tem seu próprio marcador de página (o <i>offset</i>) e pode reler desde o início.</div></dd>
+    <dt>No NovaBank</dt><dd>Tópicos <code>accounts.events</code>, <code>transfers.requested</code>, <code>transfers.completed</code> e <code>transfers.rejected</code>, cada um com 6 partições, criados automaticamente pelo container <code>kafka-init</code>. A chave das mensagens é o <code>accountId</code>, para que os eventos de uma conta fiquem em ordem. A interface Kafka UI fica em http://localhost:8085.</dd>
+    <dt>Conceitos-chave</dt><dd>
+      <ul>
+        <li><b>Broker:</b> servidor Kafka. <b>Tópico:</b> categoria de mensagens.</li>
+        <li><b>Partição:</b> divisão do tópico, a unidade de paralelismo e de ordem.</li>
+        <li><b>Offset:</b> posição de uma mensagem na partição.</li>
+        <li><b>Producer / Consumer / Consumer group:</b> os consumidores de um mesmo grupo dividem as partições entre si.</li>
+        <li><b>Chave (key):</b> define a partição. A mesma chave cai sempre na mesma partição.</li>
+        <li><b>Replicação:</b> fator de réplica e ISR (in-sync replicas).</li>
+        <li><b>Garantias de entrega:</b> at-most-once, <b>at-least-once</b> (a mais comum, exige consumidor idempotente) e exactly-once.</li>
+        <li><b>KRaft:</b> modo sem Zookeeper (o Kafka gerencia o próprio cluster). É o que usamos.</li>
+        <li><b>Consumer lag:</b> quantas mensagens faltam ser consumidas. É uma métrica importante.</li>
+        <li><b>Schema Registry:</b> versiona o formato das mensagens (Avro, JSON Schema).</li>
+      </ul></dd>
+    <dt>Detalhe do nosso compose</dt><dd>O Kafka tem dois <i>listeners</i>. <code>INTERNAL</code> (<code>kafka:29092</code>) serve outros containers. <code>EXTERNAL</code> (<code>localhost:9092</code>) serve os serviços .NET rodando na sua máquina. Isso é necessário porque o broker informa ao cliente o endereço onde ele deve se conectar (<i>advertised listeners</i>).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="rabbitmq">
+  <div class="card-head"><h4>RabbitMQ</h4><span class="badge ok">Em uso — Fase 0 (container) · Fase 4</span></div>
+  <dl>
+    <dt>O que é</dt><dd><b>Message broker</b> tradicional baseado no protocolo AMQP. As mensagens são roteadas para <b>filas</b> e removidas quando consumidas.</dd>
+    <dt>Para que serve</dt><dd>Filas de trabalho com roteamento flexível, retry, atraso e Dead Letter Queue. Ideal para tarefas (“faça isto”).</dd>
+    <dt>Analogia</dt><dd><div class="analogy">Uma agência dos Correios: a carta chega à triagem (exchange), vai para a caixa postal certa (fila) e é entregue a um carteiro (consumer). Se não puder ser entregue, vai para o setor de cartas devolvidas (DLQ).</div></dd>
+    <dt>No NovaBank</dt><dd>Filas <code>notifications.email</code> e <code>notifications.push</code>, consumidas por workers via <b>MassTransit</b>. O painel de gerenciamento fica em http://localhost:15672.</dd>
+    <dt>Conceitos-chave</dt><dd><b>Exchange</b> (tipos direct, topic, fanout e headers), <b>queue</b>, <b>binding</b> e <b>routing key</b>, <b>ack/nack</b>, <b>prefetch</b>, <b>Dead Letter Exchange/Queue</b>, consumidores competitivos, filas duráveis e <i>quorum queues</i>.</dd>
+    <dt>Kafka × RabbitMQ</dt><dd>
+      <table>
+        <tr><th></th><th>Kafka</th><th>RabbitMQ</th></tr>
+        <tr><td>Modelo</td><td>Log persistente (stream)</td><td>Fila (mensagem sai ao ser consumida)</td></tr>
+        <tr><td>Releitura</td><td>Sim (replay por offset)</td><td>Não (nativamente)</td></tr>
+        <tr><td>Consumidores</td><td>Muitos grupos independentes leem tudo</td><td>Competem pelas mensagens da fila</td></tr>
+        <tr><td>Roteamento</td><td>Simples (tópico/partição)</td><td>Rico (exchanges, bindings)</td></tr>
+        <tr><td>Melhor para</td><td>Eventos, alto volume, EDA</td><td>Tarefas, comandos, retry/DLQ</td></tr>
+      </table></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="masstransit">
+  <div class="card-head"><h4>MassTransit</h4><span class="badge plan">Fase 4</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Biblioteca .NET que abstrai brokers (RabbitMQ, Kafka, Amazon SQS…). Cuida de serialização, retry, DLQ, sagas e outbox.</dd>
+    <dt>Para que serve</dt><dd>Evitar escrever na mão o código de baixo nível de conexão e consumo.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="seguranca">10. Segurança</h2>
+
+<div class="card" data-id="oauth2-oidc">
+  <div class="card-head"><h4>OAuth2 e OpenID Connect (OIDC)</h4><span class="badge plan">Fase 3</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O <b>OAuth2</b> é um protocolo de <b>autorização</b>: permite que uma aplicação acesse recursos em nome do usuário sem conhecer a senha dele. O <b>OIDC</b> é uma camada sobre o OAuth2 que adiciona <b>autenticação</b> (quem é o usuário), por meio do <i>ID Token</i>.</dd>
+    <dt>Analogia</dt><dd><div class="analogy">Num hotel, a recepção (Authorization Server) confere seu documento e entrega um cartão-chave (access token). O cartão abre só o seu quarto e a academia (escopos) e expira no check-out. As portas (APIs) não precisam saber quem você é; só validam o cartão.</div></dd>
+    <dt>Papéis</dt><dd><b>Resource Owner</b> (o usuário), <b>Client</b> (o app Angular), <b>Authorization Server</b> (o Keycloak) e <b>Resource Server</b> (as APIs .NET).</dd>
+    <dt>Fluxos</dt><dd><b>Authorization Code + PKCE</b> para SPAs e apps mobile (é o que usamos). <b>Client Credentials</b> para comunicação entre serviços, sem usuário. O fluxo <i>Implicit</i> está obsoleto e não deve ser usado.</dd>
+    <dt>PKCE</dt><dd>“Proof Key for Code Exchange”. O app gera um segredo aleatório a cada login e envia o hash dele no início do fluxo. Assim, um código de autorização interceptado não pode ser trocado por token por um atacante.</dd>
+    <dt>Tokens</dt><dd><b>Access token</b> (curto, acessa as APIs), <b>refresh token</b> (renova o access token sem novo login) e <b>ID token</b> (dados do usuário, uso do OIDC).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="jwt">
+  <div class="card-head"><h4>JWT (JSON Web Token)</h4><span class="badge plan">Fase 3</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Formato de token com três partes em Base64URL separadas por ponto: <code>header.payload.signature</code>.</dd>
+    <dt>Para que serve</dt><dd>Transportar <b>claims</b> (quem é o usuário, papéis, expiração) de forma que a API valide <b>sozinha</b>, conferindo a assinatura com a chave pública do Keycloak, sem consultar banco a cada requisição.</dd>
+    <dt>Cuidados</dt><dd>O payload é <b>legível por qualquer um</b>: está codificado, não criptografado. Nunca coloque segredos nele. Valide a assinatura, a expiração (<code>exp</code>), o emissor (<code>iss</code>) e a audiência (<code>aud</code>). Use access tokens de vida curta.</dd>
+<pre><code>{ "sub": "c0a8...", "preferred_username": "ana", "realm_access": { "roles": ["customer"] },
+  "iss": "http://localhost:8080/realms/novabank", "aud": "novabank-api", "exp": 1765130000 }</code></pre>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="keycloak">
+  <div class="card-head"><h4>Keycloak</h4><span class="badge ok">Em uso — Fase 0 (container) · Fase 3</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Servidor de identidade open source que implementa OAuth2, OIDC e SAML: login, cadastro, MFA, papéis e federação (Google, AD).</dd>
+    <dt>No NovaBank</dt><dd>Roda em http://localhost:8080 (admin/admin) e usa o banco <code>keycloak</code> no Postgres. Na Fase 3 criaremos o <b>realm</b> <code>novabank</code> como código (um JSON importado automaticamente da pasta <code>infra/docker/keycloak</code>), com clients e as roles <code>customer</code> e <code>admin</code>.</dd>
+    <dt>Conceitos-chave</dt><dd><b>Realm</b> (espaço isolado de usuários e configurações), <b>Client</b> (aplicação registrada), <b>Roles</b>, <b>Scopes</b>, <b>Mappers</b> (o que vai dentro do token).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="owasp">
+  <div class="card-head"><h4>Boas práticas de segurança (OWASP)</h4><span class="badge plan">Fase 3</span></div>
+  <dl>
+    <dt>OWASP Top 10</dt><dd>Lista das falhas web mais comuns: controle de acesso quebrado, falhas criptográficas, injeção (SQL, XSS), design inseguro, configuração incorreta, componentes vulneráveis, falhas de autenticação, falhas de integridade, falhas de log e monitoramento, e SSRF.</dd>
+    <dt>No NovaBank</dt><dd>Autorização por recurso (o cliente só vê a própria conta), headers de segurança (CSP, HSTS), segredos fora do código, rate limiting e scan de imagens com Trivy (Fase 6).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="infra">11. Infraestrutura, DevOps e Cloud</h2>
+
+<div class="card" data-id="docker">
+  <div class="card-head"><h4>Docker</h4><span class="badge ok">Em uso — Fase 0</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Plataforma de <b>containers</b>: empacota a aplicação com tudo de que ela precisa (runtime, bibliotecas, configuração) numa unidade isolada que roda igual em qualquer máquina.</dd>
+    <dt>Para que serve</dt><dd>Acabar com o “na minha máquina funciona”. Subir bancos e brokers em segundos e padronizar o deploy.</dd>
+    <dt>Analogia</dt><dd><div class="analogy">Um container de navio: o conteúdo não importa, porque o guindaste (Docker, Kubernetes) sabe movê-lo de qualquer jeito.</div></dd>
+    <dt>Conceitos-chave</dt><dd>
+      <ul>
+        <li><b>Imagem:</b> molde somente leitura (ex.: <code>postgres:17-alpine</code>). <b>Container:</b> instância em execução de uma imagem.</li>
+        <li><b>Dockerfile:</b> receita para construir uma imagem. <b>Multi-stage build:</b> compila num estágio e copia só o resultado para uma imagem final enxuta (Fase 6).</li>
+        <li><b>Registry:</b> repositório de imagens (Docker Hub, GHCR, AWS ECR).</li>
+        <li><b>Volume:</b> dado persistente que sobrevive ao container.</li>
+        <li><b>Porta mapeada:</b> <code>5432:5432</code> significa porta do host : porta do container.</li>
+        <li><b>Tag:</b> versão da imagem. Evite <code>latest</code> em produção.</li>
+        <li><b>Container vs VM:</b> o container compartilha o kernel do host, por isso é muito mais leve.</li>
+      </ul></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="compose">
+  <div class="card-head"><h4>Docker Compose</h4><span class="badge ok">Em uso — Fase 0</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Ferramenta para descrever e subir <b>vários containers juntos</b> com um arquivo YAML.</dd>
+    <dt>No NovaBank</dt><dd><code>infra/docker/docker-compose.infra.yml</code> sobe 8 serviços: postgres, mongo, redis, kafka (mais kafka-init e kafka-ui), rabbitmq, keycloak e mailpit.</dd>
+    <dt>Conceitos usados no nosso arquivo</dt><dd>
+      <ul>
+        <li><code>services</code>: cada container. <code>image</code>: imagem usada.</li>
+        <li><code>environment</code> com <code>${VAR}</code>: valores lidos do arquivo <code>.env</code>, que não é versionado (o <code>.env.example</code> é).</li>
+        <li><code>volumes</code>: dados persistentes e montagem de arquivos, como o <code>init.sql</code>.</li>
+        <li><code>healthcheck</code>: comando que diz se o serviço está pronto, não só ligado.</li>
+        <li><code>depends_on: condition: service_healthy</code>: o Keycloak só sobe depois do Postgres estar saudável.</li>
+        <li><b>Rede padrão:</b> containers se enxergam pelo nome do serviço (<code>postgres:5432</code>, <code>kafka:29092</code>).</li>
+        <li><b>Container “one-shot”:</b> o <code>kafka-init</code> cria os tópicos e termina (<code>restart: 'no'</code>).</li>
+      </ul>
+<pre><code>npm run infra:up      # docker compose ... up -d
+npm run infra:ps      # status
+npm run infra:logs    # logs em tempo real
+npm run infra:down    # para (mantém dados)
+npm run infra:reset   # para e APAGA volumes</code></pre></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="kubernetes">
+  <div class="card-head"><h4>Kubernetes (K8s)</h4><span class="badge plan">Fase 7</span></div>
+  <dl>
+    <dt>O que é</dt><dd><b>Orquestrador de containers</b>: roda containers em um cluster de máquinas e cuida de escalar, reiniciar o que falha, distribuir tráfego e fazer deploy sem downtime.</dd>
+    <dt>Analogia</dt><dd><div class="analogy">Um maestro: você entrega a partitura (o estado desejado, em YAML: “quero 3 réplicas do Accounts”), e ele mantém a orquestra tocando assim, mesmo se um músico sair.</div></dd>
+    <dt>Conceitos-chave</dt><dd>
+      <ul>
+        <li><b>Pod:</b> menor unidade, com um ou mais containers.</li>
+        <li><b>Deployment:</b> mantém N réplicas e faz rolling update. <b>ReplicaSet</b>.</li>
+        <li><b>Service:</b> endereço estável e balanceamento para pods. <b>Ingress:</b> entrada HTTP externa.</li>
+        <li><b>ConfigMap e Secret:</b> configuração e segredos.</li>
+        <li><b>Probes:</b> <i>liveness</i> (está vivo? se não, reinicia), <i>readiness</i> (pode receber tráfego?) e <i>startup</i>.</li>
+        <li><b>HPA:</b> escala automaticamente por CPU ou métricas. <b>KEDA:</b> escala por eventos, como o lag do Kafka.</li>
+        <li><b>Namespace</b>, <b>requests/limits</b>, <b>PodDisruptionBudget</b>.</li>
+        <li><b>Helm:</b> “gerenciador de pacotes” do K8s, com templates de YAML (charts).</li>
+        <li><b>kind / minikube:</b> clusters locais para estudo. <b>EKS:</b> K8s gerenciado da AWS.</li>
+      </ul></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="cicd">
+  <div class="card-head"><h4>CI/CD e GitHub Actions</h4><span class="badge ok">Em uso — Fase 0 (básico) · Fase 6</span></div>
+  <dl>
+    <dt>O que é</dt><dd><b>CI (Integração Contínua):</b> a cada push ou PR, o código é compilado e testado automaticamente. <b>CD (Entrega/Deploy Contínuo):</b> o que passou no CI é empacotado e implantado automaticamente.</dd>
+    <dt>Para que serve</dt><dd>Achar erros cedo, fazer deploys frequentes e seguros, sem passos manuais.</dd>
+    <dt>No NovaBank</dt><dd>Já existe <code>.github/workflows/repo-checks.yml</code>: em todo PR ele verifica formatação, mensagens de commit e a validade do docker-compose. Na Fase 6 entram build, testes, imagens Docker, scan de segurança e deploy no Kubernetes.</dd>
+    <dt>Conceitos-chave</dt><dd><b>Workflow</b> (arquivo YAML), <b>trigger</b> (<code>on: pull_request</code>), <b>job</b>, <b>step</b>, <b>runner</b> (a máquina que executa), <b>actions</b> reutilizáveis (<code>actions/checkout</code>), <b>secrets</b>, <b>environments</b> com aprovação manual, cache e matrix.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="aws">
+  <div class="card-head"><h4>AWS</h4><span class="badge plan">Fase 9</span></div>
+  <dl>
+    <dt>O que é</dt><dd>A maior nuvem pública: centenas de serviços gerenciados de computação, armazenamento, banco de dados e rede.</dd>
+    <dt>Serviços que vamos usar</dt><dd>
+      <table>
+        <tr><th>Serviço</th><th>O que é</th><th>Uso no NovaBank</th></tr>
+        <tr><td>Lambda</td><td>Funções serverless</td><td>Gerar comprovante PDF</td></tr>
+        <tr><td>S3</td><td>Armazenamento de arquivos</td><td>PDFs e hospedagem do Angular</td></tr>
+        <tr><td>CloudFront</td><td>CDN</td><td>Entregar o Angular rápido e com HTTPS</td></tr>
+        <tr><td>SQS</td><td>Fila gerenciada</td><td>Disparar a Lambda</td></tr>
+        <tr><td>ECR</td><td>Registry de imagens</td><td>Imagens Docker</td></tr>
+        <tr><td>Secrets Manager</td><td>Cofre de segredos</td><td>Credenciais</td></tr>
+        <tr><td>IAM</td><td>Permissões</td><td>Quem pode fazer o quê</td></tr>
+        <tr><td>EKS / MSK / RDS</td><td>K8s / Kafka / Postgres gerenciados</td><td>Opcional (custo)</td></tr>
+      </table></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="serverless">
+  <div class="card-head"><h4>Serverless</h4><span class="badge plan">Fase 9</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Modelo em que você entrega só o código (uma função), e a nuvem cuida de servidores, escala e disponibilidade. Paga-se por execução.</dd>
+    <dt>Prós e contras</dt><dd>Prós: zero gestão de servidor, escala automática e custo zero quando ocioso. Contras: <i>cold start</i> (primeira execução mais lenta; mitigado com Native AOT no .NET), limites de tempo de execução e dependência do fornecedor (lock-in).</dd>
+    <dt>Bom para</dt><dd>Tarefas orientadas a evento e esporádicas, como gerar um PDF quando uma transferência termina.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="terraform">
+  <div class="card-head"><h4>Terraform (Infraestrutura como Código)</h4><span class="badge plan">Fase 9</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Ferramenta de <b>IaC</b>: descreve a infraestrutura de nuvem em arquivos de código (HCL), versionados no Git.</dd>
+    <dt>Para que serve</dt><dd>Criar, alterar e destruir infraestrutura de forma reprodutível e revisável, sem cliques no console.</dd>
+    <dt>Conceitos-chave</dt><dd><code>plan</code> (mostra o que vai mudar), <code>apply</code>, <b>state</b> (o que o Terraform acha que existe; fica remoto no S3), providers, modules, variables e outputs.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="observabilidade">12. Observabilidade</h2>
+<p><b>Monitoramento</b> responde “está funcionando?”. <b>Observabilidade</b> responde “<i>por que</i> não está?”. Ela se apoia em três pilares:</p>
+<table>
+  <tr><th>Pilar</th><th>O que é</th><th>Ferramenta</th></tr>
+  <tr><td>Logs</td><td>Registros de eventos (estruturados em JSON)</td><td>Serilog → Loki</td></tr>
+  <tr><td>Métricas</td><td>Números ao longo do tempo (req/s, latência, erros)</td><td>Prometheus</td></tr>
+  <tr><td>Traces</td><td>O caminho de uma requisição por todos os serviços</td><td>Tempo / Jaeger</td></tr>
+</table>
+
+<div class="card" data-id="otel">
+  <div class="card-head"><h4>OpenTelemetry (OTel)</h4><span class="badge plan">Fase 8</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Padrão aberto e SDKs para gerar logs, métricas e traces de forma independente do fornecedor.</dd>
+    <dt>No NovaBank</dt><dd>Todos os serviços .NET e o Angular. O <b>trace context</b> é propagado pelos headers HTTP <i>e</i> dentro das mensagens Kafka e RabbitMQ. Com isso dá para seguir uma transferência do clique até o e-mail enviado.</dd>
+    <dt>Conceitos-chave</dt><dd><b>Trace</b> (a jornada inteira), <b>span</b> (cada etapa), <b>trace-id</b> e <b>correlation-id</b>, <b>exporter</b>, <b>collector</b>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="prometheus-grafana">
+  <div class="card-head"><h4>Prometheus, Grafana, Loki e Tempo</h4><span class="badge plan">Fase 8</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O <b>Prometheus</b> coleta e guarda métricas (por <i>pull</i>: ele raspa um endpoint <code>/metrics</code>) e é consultado com PromQL. O <b>Grafana</b> faz dashboards e alertas. O <b>Loki</b> guarda logs e o <b>Tempo</b> guarda traces.</dd>
+    <dt>Métodos de dashboard</dt><dd><b>RED</b> para serviços (Rate, Errors, Duration). <b>USE</b> para recursos (Utilization, Saturation, Errors).</dd>
+    <dt>Métricas de negócio do NovaBank</dt><dd>Transferências por minuto, taxa de rejeição do antifraude, lag dos consumidores Kafka e tamanho da DLQ.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="testes">13. Testes</h2>
+
+<div class="card" data-id="testes">
+  <div class="card-head"><h4>Pirâmide de testes e ferramentas</h4><span class="badge plan">Fases 1, 2 e 5</span></div>
+  <dl>
+    <dt>Pirâmide</dt><dd>Muitos testes <b>unitários</b> (rápidos e isolados), menos testes de <b>integração</b> (com banco ou broker reais) e poucos <b>E2E</b> (o sistema inteiro pelo navegador).</dd>
+    <dt>Ferramentas</dt><dd>
+      <table>
+        <tr><th>Ferramenta</th><th>Tipo</th><th>Uso</th></tr>
+        <tr><td>xUnit + FluentAssertions + NSubstitute</td><td>Unitário .NET</td><td>Regras de domínio, handlers</td></tr>
+        <tr><td>Testcontainers</td><td>Integração</td><td>Sobe Postgres/Kafka reais em Docker durante o teste</td></tr>
+        <tr><td>NetArchTest</td><td>Arquitetura</td><td>Garante que o Domain não depende de Infrastructure</td></tr>
+        <tr><td>Pact</td><td>Contrato</td><td>Produtor e consumidor concordam com o formato da API ou evento</td></tr>
+        <tr><td>Jest/Vitest + Testing Library</td><td>Unitário Angular</td><td>Componentes, serviços, stores</td></tr>
+        <tr><td>Playwright</td><td>E2E</td><td>Login → transferência → extrato no navegador</td></tr>
+        <tr><td>k6</td><td>Carga</td><td>Milhares de transferências por segundo (Fase 10)</td></tr>
+      </table></dd>
+    <dt>Conceitos-chave</dt><dd>Padrão AAA (Arrange, Act, Assert), mocks vs stubs vs fakes, cobertura de código, TDD, testes determinísticos.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="conceitos">14. Conceitos de arquitetura e boas práticas</h2>
+
+<div class="card" data-id="microsservicos">
+  <div class="card-head"><h4>Microsserviços</h4><span class="badge plan">Fases 1–4</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Sistema dividido em serviços pequenos e <b>independentemente deployáveis</b>, cada um responsável por uma capacidade de negócio e com <b>o próprio banco</b>.</dd>
+    <dt>Prós</dt><dd>Deploy e escala independentes, isolamento de falhas, times autônomos e tecnologias diferentes por serviço.</dd>
+    <dt>Contras</dt><dd>Complexidade de rede, consistência eventual, observabilidade e testes mais difíceis, e custo operacional. <i>Não comece com microsserviços sem necessidade</i>; um <b>monólito modular</b> costuma ser o melhor início. No NovaBank usamos microsserviços para aprender e demonstrar.</dd>
+    <dt>Conceitos ligados</dt><dd>Bounded context (DDD), database per service, API Gateway, service discovery, comunicação síncrona vs assíncrona e teorema CAP.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="eda">
+  <div class="card-head"><h4>Arquitetura Orientada a Eventos (EDA)</h4><span class="badge plan">Fase 4</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Os serviços se comunicam <b>publicando e reagindo a eventos</b>, em vez de chamar uns aos outros.</dd>
+    <dt>Benefício</dt><dd>Para adicionar uma função nova (ex.: gerar comprovante), basta criar um novo consumidor do evento <code>TransferCompleted</code>, sem mexer em quem o publica.</dd>
+    <dt>Consistência eventual</dt><dd>Os dados ficam consistentes <i>em algum momento</i>, não instantaneamente. Por exemplo, o extrato pode demorar alguns milissegundos para refletir a transferência.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="clean-arch">
+  <div class="card-head"><h4>Clean Architecture</h4><span class="badge plan">Fase 1 (decisão: ADR-0002)</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Organização em camadas concêntricas em que as <b>dependências apontam para dentro</b>: o núcleo (regras de negócio) não conhece banco, web nem frameworks.</dd>
+<pre><code>Api  ──►  Application  ──►  Domain
+              ▲
+Infrastructure ┘   (implementa interfaces definidas em Application)</code></pre>
+    <dt>Por quê</dt><dd>Regras de negócio testáveis sem banco e infraestrutura trocável. É a aplicação prática do Princípio da Inversão de Dependência (o “D” do SOLID).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="ddd">
+  <div class="card-head"><h4>DDD (Domain-Driven Design)</h4><span class="badge plan">Fase 1</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Abordagem que coloca o <b>domínio do negócio</b> no centro do design, usando a mesma linguagem dos especialistas (<i>linguagem ubíqua</i>).</dd>
+    <dt>Blocos táticos</dt><dd>
+      <ul>
+        <li><b>Entidade:</b> tem identidade (uma Conta com Id).</li>
+        <li><b>Value Object:</b> definido pelos valores, imutável (<code>Money</code>, <code>Cpf</code>).</li>
+        <li><b>Agregado / Aggregate Root:</b> grupo de objetos tratado como unidade de consistência. Só se altera pela raiz (<code>account.Debit(valor)</code>, que protege a regra “saldo não fica negativo”).</li>
+        <li><b>Domain Event:</b> fato relevante do domínio (<code>AccountOpened</code>).</li>
+        <li><b>Repository:</b> abstração de persistência de agregados.</li>
+      </ul></dd>
+    <dt>Estratégico</dt><dd><b>Bounded Context</b>: fronteira onde um modelo é válido. Cada microsserviço do NovaBank é um contexto: Contas, Transferências, Extrato.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="cqrs">
+  <div class="card-head"><h4>CQRS</h4><span class="badge plan">Fases 1 e 4</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Command Query Responsibility Segregation: separa as operações de <b>escrita</b> (commands) das de <b>leitura</b> (queries).</dd>
+    <dt>No NovaBank</dt><dd>Em nível de código, MediatR com commands e queries separados. Em nível de arquitetura, a escrita fica no Postgres e o extrato (leitura) no MongoDB, alimentado por eventos.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="outbox-saga">
+  <div class="card-head"><h4>Outbox, Inbox, Saga e Idempotência</h4><span class="badge plan">Fase 4</span></div>
+  <dl>
+    <dt>Problema</dt><dd>Gravar no banco e publicar no Kafka são duas operações. Se a primeira der certo e a segunda falhar, o sistema fica inconsistente. Esse é o problema da <i>escrita dupla</i>.</dd>
+    <dt>Transactional Outbox</dt><dd>Grava o dado e o evento (numa tabela <code>outbox</code>) <b>na mesma transação</b>. Um processo em background lê a outbox e publica no broker.</dd>
+    <dt>Inbox / consumidor idempotente</dt><dd>Como a entrega é at-least-once, a mesma mensagem pode chegar duas vezes. O consumidor registra os IDs já processados e ignora as repetidas.</dd>
+    <dt>Saga</dt><dd>Transação de negócio distribuída em vários passos locais, cada um com uma <b>ação de compensação</b> para desfazer em caso de falha (ex.: estornar o débito se o crédito falhar). Há dois estilos: <b>coreografia</b> (cada serviço reage a eventos) e <b>orquestração</b> (um coordenador central manda os passos).</dd>
+    <dt>Idempotência</dt><dd>Executar a operação várias vezes tem o mesmo efeito de executar uma. É essencial em pagamentos: o cliente reenvia o <code>POST</code> com a mesma <i>Idempotency-Key</i>, e a transferência não é duplicada.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="solid">
+  <div class="card-head"><h4>SOLID</h4><span class="badge plan">Fase 1+</span></div>
+  <dl>
+    <dt>S — Single Responsibility</dt><dd>Uma classe deve ter um único motivo para mudar. Exemplo: o handler de transferência não formata e-mail.</dd>
+    <dt>O — Open/Closed</dt><dd>Aberto para extensão, fechado para modificação. Exemplo: novas regras antifraude entram como novas classes <code>IFraudRule</code>, sem alterar o motor.</dd>
+    <dt>L — Liskov Substitution</dt><dd>Subtipos devem poder substituir o tipo base sem quebrar o comportamento esperado.</dd>
+    <dt>I — Interface Segregation</dt><dd>Prefira interfaces pequenas e específicas a uma interface “faz-tudo”.</dd>
+    <dt>D — Dependency Inversion</dt><dd>Dependa de abstrações. O Application define <code>IAccountRepository</code>, e a Infrastructure implementa.</dd>
+<pre><code>public interface IFraudRule { FraudResult Evaluate(Transfer t); }
+public sealed class MaxAmountRule : IFraudRule { ... }
+public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova classe (O do SOLID)
+// o motor recebe IEnumerable&lt;IFraudRule&gt; via DI (D do SOLID) — padrão Strategy</code></pre>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="patterns">
+  <div class="card-head"><h4>Design Patterns e Clean Code</h4><span class="badge plan">Fase 1+</span></div>
+  <dl>
+    <dt>Patterns usados no NovaBank</dt><dd>
+      <table>
+        <tr><th>Padrão</th><th>Ideia</th><th>Onde</th></tr>
+        <tr><td>Repository</td><td>Abstrai a persistência</td><td>Accounts, Transfers</td></tr>
+        <tr><td>Unit of Work</td><td>Agrupa alterações numa transação</td><td>DbContext</td></tr>
+        <tr><td>Mediator</td><td>Desacopla quem pede de quem executa</td><td>MediatR</td></tr>
+        <tr><td>Decorator</td><td>Adiciona comportamento envolvendo outro objeto</td><td>Pipeline behaviors (log, validação)</td></tr>
+        <tr><td>Strategy</td><td>Algoritmos intercambiáveis</td><td>Regras antifraude</td></tr>
+        <tr><td>Factory</td><td>Centraliza a criação de objetos</td><td><code>Account.Open(...)</code></td></tr>
+        <tr><td>Specification</td><td>Regra de consulta reutilizável</td><td>Filtros de extrato</td></tr>
+        <tr><td>Observer / Pub-Sub</td><td>Reagir a eventos</td><td>Kafka, RabbitMQ, Signals</td></tr>
+        <tr><td>Adapter</td><td>Adapta uma interface externa</td><td>Clientes de broker e e-mail</td></tr>
+        <tr><td>Result</td><td>Retorna sucesso ou erro sem exceção</td><td>Handlers</td></tr>
+      </table></dd>
+    <dt>Clean Code</dt><dd>Nomes que revelam a intenção, funções pequenas que fazem uma coisa, sem números mágicos, sem comentários que explicam código confuso (reescreva o código), tratamento de erro explícito, DRY sem exagero, YAGNI e KISS.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="devops-sre">
+  <div class="card-head"><h4>DevOps, SRE e Alta Disponibilidade</h4><span class="badge plan">Fases 6–10</span></div>
+  <dl>
+    <dt>DevOps</dt><dd>Cultura e práticas que unem desenvolvimento e operação: automação (CI/CD, IaC), feedback rápido e “você constrói, você opera”.</dd>
+    <dt>SRE</dt><dd>Site Reliability Engineering: aplica engenharia de software à operação, como criada pelo Google.
+      <ul>
+        <li><b>SLI:</b> o indicador medido (ex.: % de requisições com sucesso).</li>
+        <li><b>SLO:</b> a meta (ex.: 99,9% de sucesso em 30 dias).</li>
+        <li><b>SLA:</b> o contrato com o cliente, com penalidade.</li>
+        <li><b>Error budget:</b> o quanto se pode falhar (0,1%). Se acabar, o time prioriza estabilidade em vez de features.</li>
+        <li>Runbooks, postmortems sem culpa e chaos engineering.</li>
+      </ul></dd>
+    <dt>Alta disponibilidade e volumetria</dt><dd>Múltiplas réplicas, sem ponto único de falha, health checks, autoscaling, particionamento (Kafka), cache, backpressure, rate limiting e degradação graciosa. 99,9% de disponibilidade significa cerca de 43 minutos de queda por mês; 99,99% significa cerca de 4 minutos.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="fase0">15. O que foi feito na Fase 0 (arquivo por arquivo)</h2>
+<table>
+  <tr><th>Arquivo / pasta</th><th>Para que serve</th></tr>
+  <tr><td><code>.gitignore</code></td><td>O que o Git ignora: <code>bin/</code>, <code>obj/</code>, <code>node_modules/</code>, <code>.env</code> (segredos) e o PDF da vaga.</td></tr>
+  <tr><td><code>.gitattributes</code></td><td>Força o final de linha LF no repositório, evitando diffs falsos entre Windows e Linux.</td></tr>
+  <tr><td><code>.editorconfig</code></td><td>Indentação e encoding para todos os editores, mais as regras de estilo C# verificadas no build.</td></tr>
+  <tr><td><code>global.json</code></td><td>Fixa a versão do SDK .NET (10), para todos compilarem com a mesma.</td></tr>
+  <tr><td><code>Directory.Build.props</code></td><td>Configurações herdadas por <b>todos</b> os projetos .NET: target <code>net10.0</code>, nullable, warnings tratados como erro e analyzers.</td></tr>
+  <tr><td><code>Directory.Packages.props</code></td><td><i>Central Package Management</i>: a versão de cada pacote NuGet é definida uma única vez para o monorepo inteiro.</td></tr>
+  <tr><td><code>NovaBank.slnx</code></td><td>Solução .NET (formato XML novo), que agrupará todos os projetos.</td></tr>
+  <tr><td><code>package.json</code> + <code>package-lock.json</code></td><td>Ferramentas do repositório (Husky, commitlint, Prettier) e scripts <code>infra:*</code>.</td></tr>
+  <tr><td><code>.husky/commit-msg</code>, <code>.husky/pre-commit</code></td><td>Git hooks que validam a mensagem do commit e a formatação.</td></tr>
+  <tr><td><code>commitlint.config.mjs</code></td><td>Regras do Conventional Commits.</td></tr>
+  <tr><td><code>.prettierrc.json</code>, <code>.prettierignore</code></td><td>Regras de formatação automática.</td></tr>
+  <tr><td><code>infra/docker/docker-compose.infra.yml</code></td><td>Toda a infraestrutura local em containers.</td></tr>
+  <tr><td><code>infra/docker/.env.example</code></td><td>Modelo das variáveis (portas e senhas de dev). O <code>.env</code> real não vai para o Git.</td></tr>
+  <tr><td><code>infra/docker/postgres/init.sql</code></td><td>Cria um banco por serviço na primeira subida.</td></tr>
+  <tr><td><code>docs/adr/</code></td><td><b>ADRs</b> (Architecture Decision Records): documentos curtos que registram <i>por que</i> uma decisão foi tomada. Há um template e as decisões 0001 a 0003.</td></tr>
+  <tr><td><code>.github/pull_request_template.md</code></td><td>Checklist que aparece em todo PR.</td></tr>
+  <tr><td><code>.github/ISSUE_TEMPLATE/</code></td><td>Formulários de história de usuário e de bug.</td></tr>
+  <tr><td><code>.github/workflows/repo-checks.yml</code></td><td>Primeiro pipeline de CI.</td></tr>
+  <tr><td>Pastas com <code>.gitkeep</code></td><td>O Git não versiona pastas vazias. O <code>.gitkeep</code> é um arquivo vazio que mantém a estrutura.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">16. Perguntas de entrevista (flashcards)</h2>
+<p class="muted">Tente responder em voz alta antes de abrir.</p>
+
+<h3>Angular</h3>
+<details class="qa"><summary>Qual a diferença entre Signals e Observables?</summary>
+<p>Signals guardam um <b>valor atual</b> síncrono e notificam dependentes. São ideais para estado de UI e permitem change detection granular. Observables representam <b>fluxos de valores ao longo do tempo</b>, são lazy, canceláveis e têm operadores poderosos. São ideais para HTTP, eventos e WebSocket. Os dois se integram com <code>toSignal</code> e <code>toObservable</code>.</p></details>
+<details class="qa"><summary>O que é a estratégia OnPush e por que usá-la?</summary>
+<p>Com OnPush, o componente só é verificado quando um input muda de referência, um evento ocorre nele, um signal lido no template muda ou o async pipe emite. Isso reduz muito as verificações e melhora a performance. Exige imutabilidade nos dados.</p></details>
+<details class="qa"><summary>Como funciona o lazy loading de rotas e o @defer?</summary>
+<p>O lazy loading (<code>loadComponent</code>/<code>loadChildren</code>) gera um bundle separado por rota, baixado só quando o usuário navega até ela. O <code>@defer</code> faz o mesmo para <b>blocos do template</b>, com gatilhos como <code>on viewport</code> e <code>on interaction</code>. Os dois reduzem o bundle inicial.</p></details>
+<details class="qa"><summary>Para que servem os interceptors HTTP?</summary>
+<p>Interceptam todas as requisições e respostas do HttpClient. São usados para injetar o token JWT, adicionar correlation-id, tratar erros globalmente (401 → redireciona ao login), mostrar loading e fazer retry.</p></details>
+<details class="qa"><summary>switchMap vs mergeMap vs concatMap vs exhaustMap?</summary>
+<p>O <b>switchMap</b> cancela o anterior (bom para busca enquanto o usuário digita). O <b>mergeMap</b> roda em paralelo. O <b>concatMap</b> enfileira em ordem. O <b>exhaustMap</b> ignora novos enquanto há um em andamento; é bom para o botão “transferir”, porque evita duplo clique.</p></details>
+
+<h3>.NET e Backend</h3>
+<details class="qa"><summary>Quais os tempos de vida da injeção de dependência no ASP.NET Core?</summary>
+<p><b>Transient</b>: nova instância a cada injeção. <b>Scoped</b>: uma por requisição HTTP (o DbContext é scoped). <b>Singleton</b>: uma para toda a aplicação. Cuidado com a <i>captive dependency</i>: um singleton que guarda um scoped.</p></details>
+<details class="qa"><summary>Como evitar transferência duplicada se o cliente reenviar a requisição?</summary>
+<p>Com uma <b>Idempotency-Key</b> enviada pelo cliente. O servidor grava a chave (no Redis ou numa tabela com constraint única) junto com o resultado. Se a mesma chave chegar de novo, devolve o resultado salvo sem reprocessar.</p></details>
+<details class="qa"><summary>Concorrência otimista vs pessimista?</summary>
+<p>A <b>pessimista</b> trava o registro (<code>SELECT ... FOR UPDATE</code>) enquanto usa. É segura, mas reduz o paralelismo. A <b>otimista</b> não trava: grava uma versão e, ao salvar, confere se ela não mudou. Se mudou, lança um conflito e a operação é refeita. O EF Core suporta a otimista com concurrency tokens.</p></details>
+<details class="qa"><summary>Qual a diferença entre 401 e 403?</summary>
+<p>O <b>401</b> significa que você não está autenticado (sem token ou com token inválido). O <b>403</b> significa que você está autenticado, mas não tem permissão para aquele recurso.</p></details>
+
+<h3>Mensageria e Arquitetura</h3>
+<details class="qa"><summary>Quando usar Kafka e quando usar RabbitMQ?</summary>
+<p>Use o Kafka para <b>eventos</b>: alto volume, vários consumidores independentes, replay e ordem por chave. Use o RabbitMQ para <b>tarefas e comandos</b>: roteamento flexível, retry, DLQ e consumo competitivo. Veja o ADR-0003.</p></details>
+<details class="qa"><summary>Como garantir ordem de mensagens no Kafka?</summary>
+<p>A ordem só é garantida <b>dentro de uma partição</b>. Use uma chave consistente (ex.: <code>accountId</code>) para que todos os eventos de uma entidade caiam na mesma partição. Habilite também a idempotência do producer.</p></details>
+<details class="qa"><summary>O que é o padrão Outbox e que problema resolve?</summary>
+<p>Resolve a <b>escrita dupla</b> (banco + broker). O evento é gravado numa tabela outbox na mesma transação do dado de negócio, e um relay publica no broker depois. Isso garante que todo dado salvo gere o seu evento.</p></details>
+<details class="qa"><summary>O que é uma Dead Letter Queue?</summary>
+<p>Uma fila para onde vão as mensagens que falharam após N tentativas (mensagens “envenenadas”). Ela evita bloquear a fila principal e permite inspecionar e reprocessar depois.</p></details>
+<details class="qa"><summary>Saga: coreografia vs orquestração?</summary>
+<p>Na <b>coreografia</b>, cada serviço reage a eventos e publica os próprios; não há coordenador. É simples no início e difícil de visualizar quando cresce. Na <b>orquestração</b>, um orquestrador central comanda os passos e as compensações. Isso dá mais controle e visibilidade, mas cria um ponto central.</p></details>
+
+<h3>Infra, Segurança e Operação</h3>
+<details class="qa"><summary>Diferença entre container e máquina virtual?</summary>
+<p>A VM virtualiza o hardware e roda um sistema operacional completo, por isso é pesada. O container compartilha o kernel do host e isola só os processos, por isso é leve e sobe em segundos.</p></details>
+<details class="qa"><summary>Liveness vs readiness probe?</summary>
+<p>A <b>liveness</b> pergunta se o processo está vivo; se falhar, o Kubernetes reinicia o pod. A <b>readiness</b> pergunta se o pod está pronto para receber tráfego; se falhar, ele é tirado do balanceamento, mas não reiniciado. Isso é útil enquanto o pod aquece ou quando uma dependência está fora.</p></details>
+<details class="qa"><summary>Por que usar Authorization Code + PKCE em SPAs?</summary>
+<p>Um SPA não consegue guardar um <i>client secret</i>, porque o código roda no navegador do usuário. O PKCE substitui o segredo por um desafio gerado a cada login, impedindo que um código de autorização interceptado seja trocado por tokens.</p></details>
+<details class="qa"><summary>O que são SLI, SLO e error budget?</summary>
+<p>O SLI é o que se mede (latência p99, taxa de sucesso). O SLO é a meta (99,9%). O error budget é a margem de falha permitida (0,1%). Ele equilibra a velocidade de entrega de features com a confiabilidade.</p></details>
+<details class="qa"><summary>Os três pilares da observabilidade?</summary>
+<p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
+
+<!-- ============================================================ -->
+<h2 id="glossario">17. Glossário rápido</h2>
+<table>
+  <tr><th>Termo</th><th>Significado</th></tr>
+  <tr><td>ADR</td><td>Architecture Decision Record: registro de uma decisão de arquitetura e do seu porquê.</td></tr>
+  <tr><td>API</td><td>Interface para um programa conversar com outro.</td></tr>
+  <tr><td>Backoff exponencial</td><td>Esperar cada vez mais entre as tentativas (1s, 2s, 4s…).</td></tr>
+  <tr><td>Bounded Context</td><td>Fronteira onde um modelo de domínio é válido.</td></tr>
+  <tr><td>CDN</td><td>Rede de servidores que entrega arquivos estáticos perto do usuário.</td></tr>
+  <tr><td>Cold start</td><td>Atraso da primeira execução de uma função serverless.</td></tr>
+  <tr><td>Correlation-id</td><td>Identificador que acompanha uma requisição por todos os serviços.</td></tr>
+  <tr><td>DLQ</td><td>Dead Letter Queue: fila de mensagens que falharam.</td></tr>
+  <tr><td>DTO</td><td>Data Transfer Object: objeto só para transportar dados.</td></tr>
+  <tr><td>Health check</td><td>Endpoint que informa se o serviço está saudável.</td></tr>
+  <tr><td>IaC</td><td>Infrastructure as Code.</td></tr>
+  <tr><td>Idempotente</td><td>Repetir a operação tem o mesmo efeito de executá-la uma vez.</td></tr>
+  <tr><td>KRaft</td><td>Modo do Kafka sem Zookeeper.</td></tr>
+  <tr><td>LTS</td><td>Long-Term Support: versão com suporte estendido.</td></tr>
+  <tr><td>Monorepo</td><td>Um único repositório com vários projetos.</td></tr>
+  <tr><td>ORM</td><td>Mapeia objetos do código para tabelas do banco.</td></tr>
+  <tr><td>p99</td><td>Percentil 99: 99% das requisições são mais rápidas que esse valor.</td></tr>
+  <tr><td>Rate limiting</td><td>Limite de requisições por período.</td></tr>
+  <tr><td>Read model</td><td>Cópia dos dados otimizada para leitura (CQRS).</td></tr>
+  <tr><td>Reverse proxy</td><td>Servidor que recebe requisições e as repassa aos serviços internos.</td></tr>
+  <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
+  <tr><td>SPA</td><td>Single Page Application: app web que carrega uma vez e troca de tela sem recarregar.</td></tr>
+  <tr><td>Throughput</td><td>Quantidade de trabalho processado por unidade de tempo.</td></tr>
+  <tr><td>WIP</td><td>Work In Progress: trabalho em andamento (Kanban).</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="historico">18. Histórico de atualizações</h2>
+<table>
+  <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>07/12/2026</td><td>Fase 0</td><td>Versão inicial: todas as tecnologias do plano, detalhes da infraestrutura Docker, ADRs e flashcards.</td></tr>
+</table>
+
+</div>
+
+<script>
+  // Busca: filtra cartões, flashcards e linhas de tabela pelo texto
+  const search = document.getElementById('search');
+  const filterables = () => document.querySelectorAll('.card, details.qa');
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    filterables().forEach(el => {
+      el.classList.toggle('hidden', q !== '' && !el.textContent.toLowerCase().includes(q));
+    });
+  });
+
+  // "Estudado": salva no localStorage
+  const KEY = 'novabank-guia-estudado';
+  const saved = new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
+  const cards = document.querySelectorAll('.card[data-id]');
+  const progress = document.getElementById('progress');
+  function updateProgress() {
+    progress.textContent = `${saved.size}/${cards.length} estudados`;
+  }
+  cards.forEach(card => {
+    const cb = card.querySelector('label.done input');
+    if (!cb) return;
+    const id = card.dataset.id;
+    cb.checked = saved.has(id);
+    card.classList.toggle('studied', cb.checked);
+    cb.addEventListener('change', () => {
+      cb.checked ? saved.add(id) : saved.delete(id);
+      card.classList.toggle('studied', cb.checked);
+      localStorage.setItem(KEY, JSON.stringify([...saved]));
+      updateProgress();
+    });
+  });
+  updateProgress();
+
+  // Abre todas as respostas ao imprimir
+  window.addEventListener('beforeprint', () => document.querySelectorAll('details.qa').forEach(d => d.open = true));
+</script>
+</body>
+</html>

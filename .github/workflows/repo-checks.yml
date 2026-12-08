@@ -1,0 +1,38 @@
+# Verificações básicas do repositório (Fase 0).
+# Os pipelines de build/test/deploy dos serviços chegam na Fase 6.
+name: repo-checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Formatação (Prettier)
+        run: npm run format:check
+
+      - name: Mensagens de commit (Conventional Commits)
+        if: github.event_name == 'pull_request'
+        run: npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
+
+      - name: Validar docker-compose
+        run: |
+          cp infra/docker/.env.example infra/docker/.env
+          docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env config --quiet

@@ -1,0 +1,21 @@
+{
+  "name": "novabank",
+  "private": true,
+  "description": "NovaBank — plataforma bancária digital (Angular + .NET + microsserviços)",
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write \"**/*.{md,json,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{md,json,yml,yaml}\"",
+    "infra:up": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env up -d",
+    "infra:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env down",
+    "infra:reset": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env down -v",
+    "infra:ps": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env ps",
+    "infra:logs": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env logs -f"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.10.2"
+  }
+}

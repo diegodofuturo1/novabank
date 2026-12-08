@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Central Package Management: versões de pacotes NuGet definidas em um único lugar.
+    Nos .csproj use apenas <PackageReference Include="X" /> (sem Version).
+    Os pacotes serão adicionados aqui conforme as fases avançam.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+</Project>

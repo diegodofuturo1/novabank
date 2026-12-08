@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+bin
+obj
+.angular
+package-lock.json
+**/*.cs
+infra/docker/keycloak/*.json

@@ -1,0 +1,41 @@
+name: História de usuário
+description: Nova funcionalidade sob a perspectiva do usuário
+labels: ['type: story']
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: História
+      description: Como <persona>, quero <ação> para <benefício>.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Critérios de aceite
+      description: Use o formato Dado / Quando / Então.
+      placeholder: |
+        - Dado que ..., quando ..., então ...
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Fase
+      options:
+        - 'Fase 0 — Fundação'
+        - 'Fase 1 — Accounts API'
+        - 'Fase 2 — Angular'
+        - 'Fase 3 — Segurança'
+        - 'Fase 4 — Microsserviços e mensageria'
+        - 'Fase 5 — Qualidade'
+        - 'Fase 6 — CI/CD'
+        - 'Fase 7 — Kubernetes'
+        - 'Fase 8 — Observabilidade'
+        - 'Fase 9 — AWS e Serverless'
+        - 'Fase 10 — Volumetria e SRE'
+  - type: dropdown
+    id: size
+    attributes:
+      label: Estimativa (story points)
+      options: ['1', '2', '3', '5', '8', '13']
