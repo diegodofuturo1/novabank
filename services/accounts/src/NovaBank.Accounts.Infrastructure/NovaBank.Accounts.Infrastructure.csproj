@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Adaptadores: implementa as portas da Application usando EF Core + PostgreSQL. -->
+  <ItemGroup>
+    <ProjectReference Include="..\NovaBank.Accounts.Application\NovaBank.Accounts.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="EFCore.NamingConventions" />
+  </ItemGroup>
+</Project>

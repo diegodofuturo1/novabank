@@ -1,0 +1,98 @@
+using MediatR;
+using NovaBank.Accounts.Api.Extensions;
+using NovaBank.Accounts.Application.Accounts;
+using NovaBank.Accounts.Application.Accounts.Deposit;
+using NovaBank.Accounts.Application.Accounts.GetAccount;
+using NovaBank.Accounts.Application.Accounts.ListAccounts;
+using NovaBank.Accounts.Application.Accounts.OpenAccount;
+using NovaBank.Accounts.Application.Accounts.Withdraw;
+
+namespace NovaBank.Accounts.Api.Endpoints;
+
+public sealed record OpenAccountRequest(string Cpf, string HolderName);
+
+public sealed record AmountRequest(decimal Amount);
+
+/// <summary>
+/// Endpoints REST de contas. Os endpoints são "finos": traduzem HTTP → comando/query e Result → HTTP.
+/// Toda regra fica na Application/Domain.
+/// </summary>
+public static class AccountsEndpoints
+{
+    private const string GetAccountRoute = "GetAccount";
+
+    public static IEndpointRouteBuilder MapAccountsEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/v1/accounts").WithTags("Accounts");
+
+        group.MapPost("/", OpenAccount)
+            .WithName("OpenAccount")
+            .WithSummary("Abre uma conta corrente")
+            .Produces<AccountResponse>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapGet("/{id:guid}", GetAccount)
+            .WithName(GetAccountRoute)
+            .WithSummary("Consulta uma conta e seu saldo")
+            .Produces<AccountResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/", ListAccounts)
+            .WithName("ListAccounts")
+            .WithSummary("Lista contas com paginação (filtro opcional por CPF)")
+            .Produces<PagedResult<AccountResponse>>()
+            .ProducesValidationProblem();
+
+        group.MapPost("/{id:guid}/deposits", Deposit)
+            .WithName("Deposit")
+            .WithSummary("Deposita um valor na conta")
+            .Produces<BalanceResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        group.MapPost("/{id:guid}/withdrawals", Withdraw)
+            .WithName("Withdraw")
+            .WithSummary("Saca um valor da conta")
+            .Produces<BalanceResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        return app;
+    }
+
+    private static async Task<IResult> OpenAccount(OpenAccountRequest request, ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new OpenAccountCommand(request.Cpf, request.HolderName), ct);
+        return result.IsSuccess
+            ? Results.CreatedAtRoute(GetAccountRoute, new { id = result.Value.Id }, result.Value)
+            : result.ToProblem();
+    }
+
+    private static async Task<IResult> GetAccount(Guid id, ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetAccountQuery(id), ct);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> ListAccounts(ISender sender, CancellationToken ct, string? cpf = null, int page = 1, int pageSize = 20)
+    {
+        var result = await sender.Send(new ListAccountsQuery(cpf, page, pageSize), ct);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> Deposit(Guid id, AmountRequest request, ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new DepositCommand(id, request.Amount), ct);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> Withdraw(Guid id, AmountRequest request, ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new WithdrawCommand(id, request.Amount), ct);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+}

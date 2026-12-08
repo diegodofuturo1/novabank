@@ -27,11 +27,22 @@ Angular SPA ──► API Gateway (YARP) ──► Accounts · Transfers · Stat
 
 Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 
-| ADR                                         | Decisão                                    |
-| ------------------------------------------- | ------------------------------------------ |
-| [0001](docs/adr/0001-monorepo.md)           | Monorepo                                   |
-| [0002](docs/adr/0002-clean-architecture.md) | Clean Architecture + DDD tático            |
-| [0003](docs/adr/0003-kafka-e-rabbitmq.md)   | Kafka para eventos, RabbitMQ para comandos |
+| ADR                                              | Decisão                                        |
+| ------------------------------------------------ | ---------------------------------------------- |
+| [0001](docs/adr/0001-monorepo.md)                | Monorepo                                       |
+| [0002](docs/adr/0002-clean-architecture.md)      | Clean Architecture + DDD tático                |
+| [0003](docs/adr/0003-kafka-e-rabbitmq.md)        | Kafka para eventos, RabbitMQ para comandos     |
+| [0004](docs/adr/0004-licencas-de-bibliotecas.md) | Bibliotecas que mudaram para licença comercial |
+
+## Status
+
+| Fase | Entrega                                                                                | Status     |
+| ---- | -------------------------------------------------------------------------------------- | ---------- |
+| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                     | ✅         |
+| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL | ✅         |
+| 2    | Frontend Angular                                                                       | ⏳ próxima |
+
+Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
 ## Stack
 
@@ -79,6 +90,30 @@ npm run infra:up
 | Mailpit    | SMTP `localhost:1025` · UI http://localhost:8025              | —                           |
 
 Outros comandos: `npm run infra:ps`, `infra:logs`, `infra:down`, `infra:reset` (apaga os volumes).
+
+### 3. Rodar a Accounts API
+
+```bash
+dotnet run --project services/accounts/src/NovaBank.Accounts.Api
+```
+
+- API: http://localhost:5101 · documentação interativa (Scalar): http://localhost:5101/scalar
+- As migrations são aplicadas automaticamente em desenvolvimento.
+- Exemplos de requisição: [accounts.http](services/accounts/src/NovaBank.Accounts.Api/accounts.http)
+- Rodar em container: `npm run apps:up` (e `npm run apps:down` para remover)
+
+### 4. Testes
+
+```bash
+dotnet test NovaBank.slnx    # unitários + integração (Testcontainers sobe um PostgreSQL descartável; requer Docker)
+```
+
+Para criar uma migration nova:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add NomeDaMigration -p services/accounts/src/NovaBank.Accounts.Infrastructure -s services/accounts/src/NovaBank.Accounts.Api -o Persistence/Migrations
+```
 
 ## Estrutura
 

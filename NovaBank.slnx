@@ -1,2 +1,17 @@
 <Solution>
+  <Folder Name="/building-blocks/">
+    <Project Path="building-blocks/NovaBank.SharedKernel/NovaBank.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/services/" />
+  <Folder Name="/services/accounts/" />
+  <Folder Name="/services/accounts/src/">
+    <Project Path="services/accounts/src/NovaBank.Accounts.Api/NovaBank.Accounts.Api.csproj" />
+    <Project Path="services/accounts/src/NovaBank.Accounts.Application/NovaBank.Accounts.Application.csproj" />
+    <Project Path="services/accounts/src/NovaBank.Accounts.Domain/NovaBank.Accounts.Domain.csproj" />
+    <Project Path="services/accounts/src/NovaBank.Accounts.Infrastructure/NovaBank.Accounts.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/services/accounts/tests/">
+    <Project Path="services/accounts/tests/NovaBank.Accounts.IntegrationTests/NovaBank.Accounts.IntegrationTests.csproj" />
+    <Project Path="services/accounts/tests/NovaBank.Accounts.UnitTests/NovaBank.Accounts.UnitTests.csproj" />
+  </Folder>
 </Solution>
