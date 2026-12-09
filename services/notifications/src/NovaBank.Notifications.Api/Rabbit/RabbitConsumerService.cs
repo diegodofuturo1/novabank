@@ -142,15 +142,36 @@ public sealed partial class RabbitConsumerService<T>(
             }
             : 0;
 
+    /// <summary>
+    /// Fechar o canal no desligamento é cortesia, não garantia: mensagens sem ack voltam para a fila sozinhas quando
+    /// o canal cai. Por isso uma falha aqui (canal já fechado pelo broker, prazo de desligamento esgotado com uma
+    /// mensagem em processamento) vira log, e não exceção: senão o host inteiro "falha ao parar" e, no Kubernetes,
+    /// o pod sai com erro a cada rolling update.
+    /// </summary>
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
-        if (_channel is not null)
+        if (_channel is null)
+        {
+            return;
+        }
+
+        try
         {
             await _channel.CloseAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or RabbitMQ.Client.Exceptions.RabbitMQClientException or ObjectDisposedException)
+        {
+            LogCloseFailed(ex, queue);
+        }
+        finally
+        {
             await _channel.DisposeAsync();
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Canal da fila {Queue} não fechou de forma limpa no desligamento; mensagens sem ack voltam para a fila")]
+    private partial void LogCloseFailed(Exception exception, string queue);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Worker RabbitMQ iniciado: fila {Queue}")]
     private partial void LogStarted(string queue);
