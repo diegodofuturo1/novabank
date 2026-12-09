@@ -1,71 +1,95 @@
-import { computed } from '@angular/core';
-import {
-  patchState,
-  signalStore,
-  withComputed,
-  withHooks,
-  withMethods,
-  withState,
-} from '@ngrx/signals';
+import { computed, inject } from '@angular/core';
+import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
 
 export type Role = 'customer' | 'admin';
 
+const KNOWN_ROLES: readonly Role[] = ['customer', 'admin'];
+const RETURN_URL_KEY = 'novabank.returnUrl';
+const DEFAULT_ROUTE = '/inicio';
+
 export interface Session {
+  username: string;
   name: string;
-  /** Somente dígitos. */
+  /** Somente dígitos. Vazio se o usuário não tiver CPF cadastrado no Keycloak. */
   cpf: string;
-  role: Role;
+  roles: Role[];
 }
-
-interface AuthState {
-  session: Session | null;
-}
-
-const STORAGE_KEY = 'novabank.session';
 
 /**
- * Sessão do usuário (login SIMULADO).
- * Na Fase 3 a sessão passa a vir do Keycloak (OAuth2 + PKCE), mas a interface pública deste store
- * (isAuthenticated, hasRole, login/logout) continua a mesma: guards e telas não precisam mudar.
+ * Sessão do usuário, vinda do Keycloak (OIDC). Este store é uma fachada sobre a biblioteca
+ * angular-auth-oidc-client: telas, guards e diretivas só conhecem isAuthenticated/hasRole/login/logout.
+ * Trocar de biblioteca (ou de provedor de identidade) muda só este arquivo.
  *
- * SignalStore = estado (withState) + derivados (withComputed) + ações (withMethods) + ciclo de vida (withHooks).
+ * ATENÇÃO: papéis no frontend servem para a EXPERIÊNCIA (esconder menu, redirecionar).
+ * Quem garante a segurança é a API, que valida o token e o dono de cada conta.
  */
 export const AuthStore = signalStore(
   { providedIn: 'root' },
-  withState<AuthState>({ session: null }),
-  withComputed(({ session }) => ({
-    isAuthenticated: computed(() => session() !== null),
-    isAdmin: computed(() => session()?.role === 'admin'),
-    firstName: computed(() => session()?.name.split(' ')[0] ?? ''),
-  })),
-  withMethods((store) => ({
-    login(session: Session): void {
-      patchState(store, { session });
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-    },
-    logout(): void {
-      patchState(store, { session: null });
-      sessionStorage.removeItem(STORAGE_KEY);
-    },
-    hasRole(roles: Role | Role[]): boolean {
-      const role = store.session()?.role;
-      return role !== undefined && ([] as Role[]).concat(roles).includes(role);
-    },
-  })),
-  withHooks({
-    // Restaura a sessão ao recarregar a página (sessionStorage some ao fechar a aba)
-    onInit(store) {
-      const saved = readSession();
-      if (saved) patchState(store, { session: saved });
-    },
+  withProps(() => ({ _oidc: inject(OidcSecurityService) })),
+  withComputed(({ _oidc }) => {
+    const session = computed<Session | null>(() =>
+      _oidc.authenticated().isAuthenticated ? toSession(_oidc.userData().userData) : null,
+    );
+    return {
+      session,
+      isAuthenticated: computed(() => session() !== null),
+      isAdmin: computed(() => session()?.roles.includes('admin') ?? false),
+      firstName: computed(() => session()?.name.split(' ')[0] ?? ''),
+    };
   }),
+  withMethods((store) => ({
+    /** Vai para a página de login do Keycloak. Depois do login, volta para `returnUrl`. */
+    login(returnUrl: string = DEFAULT_ROUTE): void {
+      sessionStorage.setItem(RETURN_URL_KEY, safeInternalUrl(returnUrl));
+      store._oidc.authorize();
+    },
+
+    /** Lê (e apaga) o destino guardado antes do login. */
+    consumeReturnUrl(): string {
+      const url = sessionStorage.getItem(RETURN_URL_KEY);
+      sessionStorage.removeItem(RETURN_URL_KEY);
+      return safeInternalUrl(url);
+    },
+
+    /**
+     * Sai de verdade: revoga o refresh token no Keycloak e encerra a sessão SSO de lá
+     * (senão o próximo "Entrar" logaria direto, sem pedir senha).
+     */
+    logout(): void {
+      store._oidc.logoffAndRevokeTokens().subscribe();
+    },
+
+    /** Esquece os tokens só neste navegador (ex.: a API respondeu 401). */
+    endLocalSession(): void {
+      store._oidc.logoffLocal();
+    },
+
+    hasRole(roles: Role | Role[]): boolean {
+      const mine = store.session()?.roles ?? [];
+      return ([] as Role[]).concat(roles).some((role) => mine.includes(role));
+    },
+  })),
 );
 
-function readSession(): Session | null {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Session) : null;
-  } catch {
-    return null;
-  }
+/** Converte as claims (dados externos, tipo `any`) em uma Session validada. */
+function toSession(claims: unknown): Session | null {
+  if (!claims || typeof claims !== 'object') return null;
+  const c = claims as Record<string, unknown>;
+
+  const roles = Array.isArray(c['roles'])
+    ? c['roles'].filter((role): role is Role => KNOWN_ROLES.includes(role as Role))
+    : [];
+  const cpf = typeof c['cpf'] === 'string' && /^\d{11}$/.test(c['cpf']) ? c['cpf'] : '';
+  const username = typeof c['preferred_username'] === 'string' ? c['preferred_username'] : '';
+  const name = typeof c['name'] === 'string' && c['name'].trim() ? c['name'] : username;
+
+  return { username, name, cpf, roles };
+}
+
+/** Só aceita caminho interno: evita "open redirect" (?returnUrl=https://site-malicioso). */
+export function safeInternalUrl(url: string | null | undefined): string {
+  return url?.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')
+    ? url
+    : DEFAULT_ROUTE;
 }

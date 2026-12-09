@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/building-blocks/">
+    <Project Path="building-blocks/NovaBank.ServiceDefaults/NovaBank.ServiceDefaults.csproj" />
     <Project Path="building-blocks/NovaBank.SharedKernel/NovaBank.SharedKernel.csproj" />
+    <Project Path="building-blocks/NovaBank.Testing/NovaBank.Testing.csproj" />
   </Folder>
   <Folder Name="/services/" />
   <Folder Name="/services/accounts/" />
@@ -13,5 +15,12 @@
   <Folder Name="/services/accounts/tests/">
     <Project Path="services/accounts/tests/NovaBank.Accounts.IntegrationTests/NovaBank.Accounts.IntegrationTests.csproj" />
     <Project Path="services/accounts/tests/NovaBank.Accounts.UnitTests/NovaBank.Accounts.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/services/gateway/" />
+  <Folder Name="/services/gateway/src/">
+    <Project Path="services/gateway/src/NovaBank.Gateway/NovaBank.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/services/gateway/tests/">
+    <Project Path="services/gateway/tests/NovaBank.Gateway.Tests/NovaBank.Gateway.Tests.csproj" />
   </Folder>
 </Solution>

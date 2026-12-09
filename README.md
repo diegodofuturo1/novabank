@@ -34,15 +34,17 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | [0003](docs/adr/0003-kafka-e-rabbitmq.md)           | Kafka para eventos, RabbitMQ para comandos          |
 | [0004](docs/adr/0004-licencas-de-bibliotecas.md)    | Bibliotecas que mudaram para licença comercial      |
 | [0005](docs/adr/0005-frontend-estado-e-contrato.md) | Frontend: SignalStore e contrato tipado via OpenAPI |
+| [0006](docs/adr/0006-seguranca-oauth2-gateway.md)   | Segurança: Keycloak, JWT em duas camadas e YARP     |
 
 ## Status
 
-| Fase | Entrega                                                                                | Status     |
-| ---- | -------------------------------------------------------------------------------------- | ---------- |
-| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                     | ✅         |
-| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL | ✅         |
-| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest             | ✅         |
-| 3    | Segurança: Keycloak (OAuth2/OIDC), JWT, API Gateway                                    | ⏳ próxima |
+| Fase | Entrega                                                                                             | Status     |
+| ---- | --------------------------------------------------------------------------------------------------- | ---------- |
+| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                                  | ✅         |
+| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL              | ✅         |
+| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest                          | ✅         |
+| 3    | Segurança: [Keycloak](infra/docker/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway) | ✅         |
+| 4    | Microsserviços e mensageria: Transfers, Kafka, Saga, RabbitMQ                                       | ⏳ próxima |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
@@ -88,21 +90,33 @@ npm run infra:up
 | Kafka      | `localhost:9092`                                              | —                           |
 | Kafka UI   | http://localhost:8085                                         | —                           |
 | RabbitMQ   | `localhost:5672` · UI http://localhost:15672                  | `novabank` / `novabank_dev` |
-| Keycloak   | http://localhost:8080                                         | `admin` / `admin`           |
+| Keycloak   | http://localhost:8080 (realm `novabank`)                      | `admin` / `admin`           |
 | Mailpit    | SMTP `localhost:1025` · UI http://localhost:8025              | —                           |
 
 Outros comandos: `npm run infra:ps`, `infra:logs`, `infra:down`, `infra:reset` (apaga os volumes).
 
-### 3. Rodar a Accounts API
+### 3. Rodar a Accounts API e o Gateway
+
+Em dois terminais:
 
 ```bash
-dotnet run --project services/accounts/src/NovaBank.Accounts.Api
+dotnet run --project services/accounts/src/NovaBank.Accounts.Api   # http://localhost:5101
+dotnet run --project services/gateway/src/NovaBank.Gateway          # http://localhost:5100
 ```
 
-- API: http://localhost:5101 · documentação interativa (Scalar): http://localhost:5101/scalar
+- O frontend fala só com o **gateway** (5100), que valida o token e encaminha para a Accounts API.
+- Documentação interativa (Scalar): http://localhost:5101/scalar. Use o botão **Authorize** para entrar no Keycloak e testar as rotas protegidas.
 - As migrations são aplicadas automaticamente em desenvolvimento.
 - Exemplos de requisição: [accounts.http](services/accounts/src/NovaBank.Accounts.Api/accounts.http)
 - Rodar em container: `npm run apps:up` (e `npm run apps:down` para remover)
+
+Usuários de teste do Keycloak (senha `Senha@123`):
+
+| Usuário | Papéis          | CPF            |
+| ------- | --------------- | -------------- |
+| `ana`   | customer        | 529.982.247-25 |
+| `bruno` | customer        | 111.444.777-35 |
+| `carla` | customer, admin | 390.533.447-05 |
 
 ### 4. Rodar o frontend
 
@@ -110,14 +124,14 @@ dotnet run --project services/accounts/src/NovaBank.Accounts.Api
 cd frontend && npm install && npm start
 ```
 
-- App: http://localhost:4200. Entre com qualquer nome e um CPF válido (ex.: `529.982.247-25`); escolha **Administrador** para ver o backoffice.
-- O `ng serve` encaminha `/api` para a Accounts API (`proxy.conf.json`), então ela precisa estar rodando.
+- App: http://localhost:4200. **Entrar** leva à página de login do Keycloak; use um dos usuários acima (`carla` vê o backoffice).
+- O `ng serve` encaminha `/api` para o gateway (`proxy.conf.json`), então gateway e Accounts API precisam estar rodando.
 - Detalhes em [frontend/README.md](frontend/README.md).
 
 ### 5. Testes
 
 ```bash
-dotnet test NovaBank.slnx    # unitários + integração (Testcontainers sobe um PostgreSQL descartável; requer Docker)
+dotnet test NovaBank.slnx    # unitários + integração + gateway (Testcontainers sobe um PostgreSQL descartável; requer Docker)
 npm run web:test             # frontend: Vitest com cobertura
 ```
 

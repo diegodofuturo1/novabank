@@ -3,23 +3,31 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NovaBank.Accounts.Application.Accounts;
+using NovaBank.Testing;
 
 namespace NovaBank.Accounts.IntegrationTests;
 
+/// <summary>Fluxos de negócio da API, cada teste autenticado como um cliente novo (CPF próprio).</summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class AccountsApiTests(AccountsApiFactory factory)
+public sealed class AccountsApiTests
 {
     private const string BaseUrl = "/api/v1/accounts";
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly AccountsApiFactory _factory;
+    private readonly HttpClient _client;
+    private readonly string _cpf;
+
+    public AccountsApiTests(AccountsApiFactory factory)
+    {
+        _factory = factory;
+        (_client, _cpf) = factory.CreateCustomer();
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task FluxoCompleto_AbrirDepositarSacarConsultar()
     {
-        var cpf = CpfGenerator.Next();
-
-        var created = await _client.PostAsJsonAsync(BaseUrl, new { cpf, holderName = "Ana Souza" }, Ct);
+        var created = await _client.PostAsJsonAsync(BaseUrl, new { cpf = _cpf, holderName = "Ana Souza" }, Ct);
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var account = await Read<AccountResponse>(created);
         created.Headers.Location!.ToString().Should().EndWith($"{BaseUrl}/{account.Id}");
@@ -40,10 +48,9 @@ public sealed class AccountsApiTests(AccountsApiFactory factory)
     [Fact]
     public async Task AbrirConta_ComCpfDuplicado_Retorna409()
     {
-        var cpf = CpfGenerator.Next();
-        await _client.PostAsJsonAsync(BaseUrl, new { cpf, holderName = "Primeira" }, Ct);
+        await _client.PostAsJsonAsync(BaseUrl, new { cpf = _cpf, holderName = "Primeira" }, Ct);
 
-        var response = await _client.PostAsJsonAsync(BaseUrl, new { cpf, holderName = "Segunda" }, Ct);
+        var response = await _client.PostAsJsonAsync(BaseUrl, new { cpf = _cpf, holderName = "Segunda" }, Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ReadProblem(response)).Extensions["code"]!.ToString().Should().Be("account.cpf_already_has_account");
@@ -79,14 +86,15 @@ public sealed class AccountsApiTests(AccountsApiFactory factory)
     }
 
     [Fact]
-    public async Task Listar_FiltrandoPorCpfFormatado_RetornaSomenteAConta()
+    public async Task Listar_AdminFiltrandoPorCpfFormatado_RetornaSomenteAConta()
     {
+        var admin = _factory.CreateClient(TestTokens.Admin());
         var cpf = CpfGenerator.Next();
-        await OpenAccountAsync(cpf);
-        await OpenAccountAsync();
+        await admin.PostAsJsonAsync(BaseUrl, new { cpf, holderName = "Cliente A" }, Ct);
+        await admin.PostAsJsonAsync(BaseUrl, new { cpf = CpfGenerator.Next(), holderName = "Cliente B" }, Ct);
         var formatted = $"{cpf[..3]}.{cpf[3..6]}.{cpf[6..9]}-{cpf[9..]}";
 
-        var page = await _client.GetFromJsonAsync<PagedResult<AccountResponse>>($"{BaseUrl}?cpf={formatted}", Ct);
+        var page = await admin.GetFromJsonAsync<PagedResult<AccountResponse>>($"{BaseUrl}?cpf={formatted}", Ct);
 
         page!.TotalCount.Should().Be(1);
         page.Items.Should().ContainSingle();
@@ -126,17 +134,17 @@ public sealed class AccountsApiTests(AccountsApiFactory factory)
     [Theory]
     [InlineData("/health/live")]
     [InlineData("/health/ready")]
-    public async Task HealthChecks_RetornamHealthy(string url)
+    public async Task HealthChecks_SaoPublicosERetornamHealthy(string url)
     {
-        var response = await _client.GetAsync(url, Ct);
+        var response = await _factory.CreateClient().GetAsync(url, Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync(Ct)).Should().Be("Healthy");
     }
 
-    private async Task<AccountResponse> OpenAccountAsync(string? cpf = null)
+    private async Task<AccountResponse> OpenAccountAsync()
     {
-        var response = await _client.PostAsJsonAsync(BaseUrl, new { cpf = cpf ?? CpfGenerator.Next(), holderName = "Cliente Teste" }, Ct);
+        var response = await _client.PostAsJsonAsync(BaseUrl, new { cpf = _cpf, holderName = "Cliente Teste" }, Ct);
         response.EnsureSuccessStatusCode();
         return await Read<AccountResponse>(response);
     }

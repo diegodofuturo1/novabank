@@ -1,0 +1,43 @@
+import { LogLevel, OpenIdConfiguration } from 'angular-auth-oidc-client';
+
+/** Realm do Keycloak (infra/docker/keycloak). Em produção vem da configuração do ambiente (Fase 6). */
+export const AUTH_AUTHORITY = 'http://localhost:8080/realms/novabank';
+
+/** Rota que recebe a volta do Keycloak com o ?code=... */
+export const AUTH_CALLBACK_PATH = '/callback';
+
+/**
+ * OAuth2 Authorization Code Flow + PKCE (o fluxo recomendado para SPAs):
+ * 1. authorize() gera um segredo aleatório (code_verifier), guarda na sessão e manda ao Keycloak só o
+ *    hash dele (code_challenge).
+ * 2. O usuário faz login NA PÁGINA DO KEYCLOAK (a SPA nunca vê a senha) e volta com um ?code=...
+ * 3. A SPA troca o code + code_verifier pelos tokens. Quem interceptou só o code não tem o verifier.
+ */
+export function buildAuthConfig(origin: string): OpenIdConfiguration {
+  return {
+    authority: AUTH_AUTHORITY,
+    clientId: 'novabank-web',
+    redirectUrl: origin + AUTH_CALLBACK_PATH,
+    postLogoutRedirectUri: origin + '/login',
+    scope: 'openid profile email',
+    responseType: 'code',
+
+    // Renovação silenciosa com refresh token (sem iframe, que cookies de terceiros bloqueiam).
+    // O access token dura 5 min; 30 s antes de vencer a biblioteca troca por um novo.
+    silentRenew: true,
+    useRefreshToken: true,
+    renewTimeBeforeTokenExpiresInSeconds: 30,
+    ignoreNonceAfterRefresh: true,
+
+    // Sem isto a biblioteca navega sozinha para "/" depois do login e o destino guardado se perde.
+    // Com isto, quem decide é a nossa rota /callback (authCallbackRedirect).
+    triggerAuthorizationResultEvent: true,
+
+    // O token só é anexado às chamadas da NOSSA API: nunca vaza para outros domínios.
+    secureRoutes: ['/api/'],
+
+    // Busca nome, CPF e papéis no endpoint userinfo depois do login
+    autoUserInfo: true,
+    logLevel: LogLevel.Warn,
+  };
+}

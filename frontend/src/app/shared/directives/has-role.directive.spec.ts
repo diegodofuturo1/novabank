@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { render, screen } from '@testing-library/angular';
-import { AuthStore } from '../../core/auth/auth.store';
+import { FakeOidc, provideFakeOidc } from '../../testing/fake-oidc';
 import { HasRoleDirective } from './has-role.directive';
 
 @Component({
@@ -11,31 +11,35 @@ import { HasRoleDirective } from './has-role.directive';
 class HostComponent {}
 
 describe('HasRoleDirective', () => {
-  beforeEach(() => sessionStorage.clear());
+  let oidc: FakeOidc;
+
+  async function setup() {
+    oidc = new FakeOidc();
+    return render(HostComponent, { providers: provideFakeOidc(oidc) });
+  }
 
   it('mostra o conteúdo para quem tem o papel', async () => {
-    await render(HostComponent);
-    TestBed.inject(AuthStore).login({ name: 'Ana', cpf: '52998224725', role: 'admin' });
+    await setup();
+    oidc.signIn({ roles: ['customer', 'admin'] });
 
     expect(await screen.findByText('Backoffice')).toBeTruthy();
   });
 
   it('esconde para quem não tem', async () => {
-    await render(HostComponent);
-    TestBed.inject(AuthStore).login({ name: 'Ana', cpf: '52998224725', role: 'customer' });
+    await setup();
+    oidc.signIn({ roles: ['customer'] });
     TestBed.tick();
 
     expect(screen.queryByText('Backoffice')).toBeNull();
   });
 
   it('reage ao logout', async () => {
-    const { fixture } = await render(HostComponent);
-    const auth = TestBed.inject(AuthStore);
-    auth.login({ name: 'Ana', cpf: '52998224725', role: 'admin' });
+    const { fixture } = await setup();
+    oidc.signIn({ roles: ['admin'] });
     await fixture.whenStable();
     expect(screen.queryByText('Backoffice')).toBeTruthy();
 
-    auth.logout();
+    oidc.signOut();
     await fixture.whenStable();
 
     expect(screen.queryByText('Backoffice')).toBeNull();

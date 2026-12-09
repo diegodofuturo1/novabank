@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Route, Router, UrlSegment, UrlTree, provideRouter } from '@angular/router';
-import { AuthStore } from './auth.store';
-import { authGuard, guestGuard, roleGuard } from './auth.guards';
 import type { CanMatchFn } from '@angular/router';
+import { FakeOidc, provideFakeOidc } from '../../testing/fake-oidc';
+import { authCallbackRedirect, authGuard, guestGuard, roleGuard } from './auth.guards';
 
 /** Guards funcionais rodam dentro de um contexto de injeção: runInInjectionContext simula isso. */
 function run(guard: CanMatchFn, path = 'contas/nova') {
@@ -11,15 +11,16 @@ function run(guard: CanMatchFn, path = 'contas/nova') {
   return TestBed.runInInjectionContext(() => guard({} as Route, segments, snapshot));
 }
 
-const urlOf = (result: unknown) => TestBed.inject(Router).serializeUrl(result as UrlTree);
+const urlOf = (result: unknown) =>
+  typeof result === 'string' ? result : TestBed.inject(Router).serializeUrl(result as UrlTree);
 
 describe('auth guards', () => {
-  let auth: InstanceType<typeof AuthStore>;
+  let oidc: FakeOidc;
 
   beforeEach(() => {
     sessionStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
-    auth = TestBed.inject(AuthStore);
+    oidc = new FakeOidc();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideFakeOidc(oidc)] });
   });
 
   it('authGuard manda para o login guardando o destino', () => {
@@ -27,22 +28,44 @@ describe('auth guards', () => {
   });
 
   it('authGuard libera quem está logado', () => {
-    auth.login({ name: 'Ana', cpf: '52998224725', role: 'customer' });
+    oidc.signIn();
     expect(run(authGuard)).toBe(true);
   });
 
   it('guestGuard tira do login quem já entrou', () => {
-    auth.login({ name: 'Ana', cpf: '52998224725', role: 'customer' });
+    expect(run(guestGuard)).toBe(true);
+    oidc.signIn();
     expect(urlOf(run(guestGuard))).toBe('/inicio');
   });
 
-  it('roleGuard bloqueia cliente na área admin', () => {
-    auth.login({ name: 'Ana', cpf: '52998224725', role: 'customer' });
+  it('roleGuard barra cliente na área admin', () => {
+    oidc.signIn({ roles: ['customer'] });
     expect(urlOf(run(roleGuard('admin')))).toBe('/inicio');
   });
 
   it('roleGuard libera admin', () => {
-    auth.login({ name: 'Ana', cpf: '52998224725', role: 'admin' });
+    oidc.signIn({ roles: ['customer', 'admin'] });
     expect(run(roleGuard('admin'))).toBe(true);
+  });
+
+  describe('authCallbackRedirect (volta do Keycloak)', () => {
+    const callback = () => urlOf(TestBed.runInInjectionContext(authCallbackRedirect));
+
+    it('login concluído: vai para o destino guardado', () => {
+      sessionStorage.setItem('novabank.returnUrl', '/admin');
+      oidc.signIn();
+
+      expect(callback()).toBe('/admin');
+    });
+
+    it('login falhou: volta ao login com aviso', () => {
+      expect(callback()).toBe('/login?falha=1');
+    });
+
+    it('sem destino guardado: início', () => {
+      oidc.signIn();
+
+      expect(callback()).toBe('/inicio');
+    });
   });
 });

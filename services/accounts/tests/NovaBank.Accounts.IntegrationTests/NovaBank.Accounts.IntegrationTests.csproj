@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\NovaBank.Accounts.Api\NovaBank.Accounts.Api.csproj" />
+    <ProjectReference Include="..\..\..\..\building-blocks\NovaBank.Testing\NovaBank.Testing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

@@ -120,6 +120,7 @@
     <li><a href="#fase0">O que foi feito na Fase 0 (arquivo por arquivo)</a></li>
     <li><a href="#fase1">O que foi feito na Fase 1: Accounts API</a></li>
     <li><a href="#fase2">O que foi feito na Fase 2: Frontend Angular</a></li>
+    <li><a href="#fase3">O que foi feito na Fase 3: Segurança e Gateway</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -142,8 +143,8 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 0 — Fundação</b>Git, Docker Compose, ADRs, padrões</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 1 — Accounts API</b>.NET, Clean Arch, EF Core</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
-  <div class="phase"><span class="badge plan">Próxima</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
-  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
+  <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
+  <div class="phase"><span class="badge plan">Próxima</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
@@ -351,11 +352,12 @@ public sealed class OpenAccountValidator : AbstractValidator&lt;OpenAccountComma
 </div>
 
 <div class="card" data-id="yarp">
-  <div class="card-head"><h4>API Gateway (YARP)</h4><span class="badge plan">Fase 3</span></div>
+  <div class="card-head"><h4>API Gateway (YARP)</h4><span class="badge ok">Em uso — Fase 3</span></div>
   <dl>
     <dt>O que é</dt><dd>YARP (Yet Another Reverse Proxy) é um proxy reverso da Microsoft escrito em .NET.</dd>
     <dt>Para que serve</dt><dd>Ser a <b>porta única de entrada</b>: o frontend fala com um só endereço, e o gateway roteia para o serviço certo. Ele também centraliza autenticação, rate limiting, CORS e correlation-id.</dd>
     <dt>Analogia</dt><dd><div class="analogy">A recepção de um prédio comercial: confere o crachá e indica o andar certo.</div></dd>
+    <dt>No NovaBank</dt><dd><code>services/gateway</code> na porta 5100. As rotas ficam no <code>appsettings.json</code> (seção <code>ReverseProxy</code>): <code>/api/v1/accounts/**</code> vai para a Accounts API (5101). Cada rota tem <code>"AuthorizationPolicy": "authenticated"</code> e <code>"RateLimiterPolicy": "per-user"</code>. Para incluir um microsserviço novo, basta adicionar uma rota e um cluster, sem mudar código.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -575,7 +577,7 @@ export class AccountCard {
 <h2 id="seguranca">10. Segurança</h2>
 
 <div class="card" data-id="oauth2-oidc">
-  <div class="card-head"><h4>OAuth2 e OpenID Connect (OIDC)</h4><span class="badge plan">Fase 3</span></div>
+  <div class="card-head"><h4>OAuth2 e OpenID Connect (OIDC)</h4><span class="badge ok">Em uso — Fase 3</span></div>
   <dl>
     <dt>O que é</dt><dd>O <b>OAuth2</b> é um protocolo de <b>autorização</b>: permite que uma aplicação acesse recursos em nome do usuário sem conhecer a senha dele. O <b>OIDC</b> é uma camada sobre o OAuth2 que adiciona <b>autenticação</b> (quem é o usuário), por meio do <i>ID Token</i>.</dd>
     <dt>Analogia</dt><dd><div class="analogy">Num hotel, a recepção (Authorization Server) confere seu documento e entrega um cartão-chave (access token). O cartão abre só o seu quarto e a academia (escopos) e expira no check-out. As portas (APIs) não precisam saber quem você é; só validam o cartão.</div></dd>
@@ -588,32 +590,34 @@ export class AccountCard {
 </div>
 
 <div class="card" data-id="jwt">
-  <div class="card-head"><h4>JWT (JSON Web Token)</h4><span class="badge plan">Fase 3</span></div>
+  <div class="card-head"><h4>JWT (JSON Web Token)</h4><span class="badge ok">Em uso — Fase 3</span></div>
   <dl>
     <dt>O que é</dt><dd>Formato de token com três partes em Base64URL separadas por ponto: <code>header.payload.signature</code>.</dd>
     <dt>Para que serve</dt><dd>Transportar <b>claims</b> (quem é o usuário, papéis, expiração) de forma que a API valide <b>sozinha</b>, conferindo a assinatura com a chave pública do Keycloak, sem consultar banco a cada requisição.</dd>
     <dt>Cuidados</dt><dd>O payload é <b>legível por qualquer um</b>: está codificado, não criptografado. Nunca coloque segredos nele. Valide a assinatura, a expiração (<code>exp</code>), o emissor (<code>iss</code>) e a audiência (<code>aud</code>). Use access tokens de vida curta.</dd>
-<pre><code>{ "sub": "c0a8...", "preferred_username": "ana", "realm_access": { "roles": ["customer"] },
-  "iss": "http://localhost:8080/realms/novabank", "aud": "novabank-api", "exp": 1765130000 }</code></pre>
+    <dt>Token real do NovaBank (payload)</dt><dd>Gerado pelo Keycloak para a usuária <code>ana</code>. As claims <code>roles</code> e <code>cpf</code> vêm de <i>mappers</i> configurados no realm.</dd>
+<pre><code>{ "iss": "http://localhost:8080/realms/novabank", "aud": ["novabank-api", "account"],
+  "sub": "752a4be5-...", "azp": "novabank-web", "preferred_username": "ana", "name": "Ana Souza",
+  "cpf": "52998224725", "roles": ["customer", "offline_access", ...], "exp": ..., "iat": ... }   // exp - iat = 300 s</code></pre>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
 
 <div class="card" data-id="keycloak">
-  <div class="card-head"><h4>Keycloak</h4><span class="badge ok">Em uso — Fase 0 (container) · Fase 3</span></div>
+  <div class="card-head"><h4>Keycloak</h4><span class="badge ok">Em uso — Fase 3</span></div>
   <dl>
     <dt>O que é</dt><dd>Servidor de identidade open source que implementa OAuth2, OIDC e SAML: login, cadastro, MFA, papéis e federação (Google, AD).</dd>
-    <dt>No NovaBank</dt><dd>Roda em http://localhost:8080 (admin/admin) e usa o banco <code>keycloak</code> no Postgres. Na Fase 3 criaremos o <b>realm</b> <code>novabank</code> como código (um JSON importado automaticamente da pasta <code>infra/docker/keycloak</code>), com clients e as roles <code>customer</code> e <code>admin</code>.</dd>
+    <dt>No NovaBank</dt><dd>Roda em http://localhost:8080 (admin/admin) e usa o banco <code>keycloak</code> no Postgres. O <b>realm</b> <code>novabank</code> é código: <code>infra/docker/keycloak/novabank-realm.json</code>, importado na primeira subida. Ele tem os clients <code>novabank-web</code> (SPA pública + PKCE) e <code>novabank-api</code> (audiência), as roles <code>customer</code> e <code>admin</code>, o atributo <code>cpf</code> e três usuários de teste (<code>ana</code>, <code>bruno</code>, <code>carla</code>; senha <code>Senha@123</code>).</dd>
     <dt>Conceitos-chave</dt><dd><b>Realm</b> (espaço isolado de usuários e configurações), <b>Client</b> (aplicação registrada), <b>Roles</b>, <b>Scopes</b>, <b>Mappers</b> (o que vai dentro do token).</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
 
 <div class="card" data-id="owasp">
-  <div class="card-head"><h4>Boas práticas de segurança (OWASP)</h4><span class="badge plan">Fase 3</span></div>
+  <div class="card-head"><h4>Boas práticas de segurança (OWASP)</h4><span class="badge ok">Em uso — Fase 3</span></div>
   <dl>
     <dt>OWASP Top 10</dt><dd>Lista das falhas web mais comuns: controle de acesso quebrado, falhas criptográficas, injeção (SQL, XSS), design inseguro, configuração incorreta, componentes vulneráveis, falhas de autenticação, falhas de integridade, falhas de log e monitoramento, e SSRF.</dd>
-    <dt>No NovaBank</dt><dd>Autorização por recurso (o cliente só vê a própria conta), headers de segurança (CSP, HSTS), segredos fora do código, rate limiting e scan de imagens com Trivy (Fase 6).</dd>
+    <dt>No NovaBank</dt><dd>Já implementado: autorização por recurso contra <b>BOLA</b> (OWASP API1, o cliente só vê a própria conta), headers de segurança (CSP, nosniff, frame DENY, no-referrer, HSTS fora de dev), rate limiting, proteção contra <i>open redirect</i> e <i>log injection</i>, bloqueio por força bruta no Keycloak e nenhum segredo no código (o client da SPA é público). Ainda virá o scan de imagens com Trivy (Fase 6).</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -1282,7 +1286,205 @@ public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova cl
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">18. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase3">18. O que foi feito na Fase 3: Segurança e Gateway</h2>
+<p>O login simulado deu lugar ao <b>Keycloak</b>. Agora cada chamada leva um <b>JWT</b>, passa por um <b>API Gateway</b> (YARP) e a Accounts API decide <b>quem pode fazer o quê em qual conta</b>. A Ana não enxerga a conta do Bruno nem trocando o id na URL.</p>
+
+<h3>18.1 O login, passo a passo (Authorization Code + PKCE)</h3>
+<pre><code>1. Ana abre /contas/nova sem estar logada
+   ▼ authGuard → /login?returnUrl=/contas/nova
+2. Clica "Entrar" → AuthStore.login() guarda o returnUrl e chama oidc.authorize()
+   ▼ a biblioteca gera um code_verifier aleatório (fica no navegador) e manda ao Keycloak só o HASH dele:
+     GET :8080/realms/novabank/protocol/openid-connect/auth?response_type=code&amp;client_id=novabank-web
+         &amp;code_challenge=&lt;SHA-256 do verifier&gt;&amp;code_challenge_method=S256&amp;state=...&amp;redirect_uri=.../callback
+3. Ana digita usuário e senha NA PÁGINA DO KEYCLOAK (o Angular nunca vê a senha)
+   ▼ Keycloak redireciona: /callback?code=abc&amp;state=...
+4. withAppInitializerAuthCheck() (antes da 1ª navegação) troca code + code_verifier por tokens:
+     POST /token → { access_token (5 min), id_token, refresh_token }
+   ▼ rota /callback → authCallbackRedirect → volta para /contas/nova
+5. Cada chamada à API: authInterceptor anexa "Authorization: Bearer &lt;access_token&gt;"
+6. Aos 4min30s a biblioteca usa o refresh_token para pegar um token novo, sem o usuário perceber</code></pre>
+
+<h3>18.2 Uma chamada atravessando o sistema</h3>
+<pre><code>Angular ── GET /api/v1/accounts + Bearer JWT + X-Correlation-Id ──►  proxy do ng serve
+  ▼ Gateway YARP (:5100)
+    CorrelationIdMiddleware   → valida o id recebido (ou cria um) e põe no escopo de log
+    SecurityHeadersMiddleware → nosniff, CSP, frame DENY, no-referrer, no-store
+    CORS                      → só origens da lista (em dev nem precisa: o proxy é mesma origem)
+    Authentication (JWT)      → assinatura (JWKS do Keycloak), iss, aud=novabank-api, exp → senão 401
+    RateLimiter               → balde de fichas do usuário (sub) → vazio? 429 + Retry-After
+    Authorization             → rota exige usuário autenticado
+    YARP                      → encaminha para http://localhost:5101 (com o mesmo token e correlation id)
+  ▼ Accounts API (:5101)
+    JWT validado DE NOVO      → zero trust: a rede interna não é confiável
+    Fallback policy           → todo endpoint exige login, salvo AllowAnonymous explícito
+    Política "customer"       → abrir, depositar e sacar exigem o papel customer (senão 403)
+    Handler + ICurrentUser    → autorização POR RECURSO: esta conta é desta pessoa? (senão 404 ou 403)</code></pre>
+
+<h3>18.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Camada</th><th>Para que serve</th></tr>
+  <tr><td><code>infra/docker/keycloak/novabank-realm.json</code></td><td>Identidade</td><td>Realm como código: clients, roles, mappers (<code>roles</code>, <code>cpf</code>, audiência), user profile, usuários de teste, política de senha, força bruta.</td></tr>
+  <tr><td><code>building-blocks/NovaBank.ServiceDefaults</code></td><td>Compartilhado</td><td><code>AddNovaBankJwtBearer</code> (validação do JWT), <code>CorrelationIdMiddleware</code> e <code>SecurityHeadersMiddleware</code>. Todo serviço usa o mesmo código.</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Testing</code></td><td>Testes</td><td><code>TestTokens</code>: emite JWTs assinados com uma chave RSA local, inclusive tokens expirados, falsificados e com outra audiência.</td></tr>
+  <tr><td><code>services/gateway/</code></td><td>Gateway</td><td>YARP + JWT + rate limiting (token bucket) + CORS. Rotas no <code>appsettings.json</code>.</td></tr>
+  <tr><td><code>Application/Accounts/AccountAccess.cs</code></td><td>Application</td><td>Regras de autorização por recurso (<code>Owns</code>, <code>CanView</code>, <code>GetForMovementAsync</code>) e erros <code>access.*</code>.</td></tr>
+  <tr><td><code>Application/Abstractions/Ports.cs</code></td><td>Application</td><td>Nova porta <code>ICurrentUser</code> (Cpf, IsAdmin). A Application não sabe que existe JWT.</td></tr>
+  <tr><td><code>Api/Auth/HttpCurrentUser.cs</code></td><td>Api</td><td>Adaptador: lê as claims do token e implementa <code>ICurrentUser</code>.</td></tr>
+  <tr><td><code>Api/Auth/OAuth2SecuritySchemeTransformer.cs</code></td><td>Api</td><td>Declara o OAuth2 no OpenAPI. O Scalar ganha o botão de login.</td></tr>
+  <tr><td><code>Api/Program.cs</code></td><td>Api</td><td>Fallback policy, política <code>customer</code>, ordem do pipeline, HSTS, sem header <code>Server</code>.</td></tr>
+  <tr><td><code>frontend/.../core/auth/auth.config.ts</code></td><td>Frontend</td><td>Configuração OIDC: authority, client, PKCE, refresh token, <code>secureRoutes</code>.</td></tr>
+  <tr><td><code>frontend/.../core/auth/auth.store.ts</code></td><td>Frontend</td><td>Fachada sobre a biblioteca OIDC: a interface das telas e guards não mudou.</td></tr>
+  <tr><td><code>frontend/.../testing/fake-oidc.ts</code></td><td>Frontend</td><td>Dublê da biblioteca com os mesmos signals: o AuthStore real roda nos testes.</td></tr>
+  <tr><td><code>docs/adr/0006-...</code></td><td>Docs</td><td>As decisões e as alternativas (BFF, validar só no gateway, Ocelot, Duende).</td></tr>
+</table>
+
+<h3>18.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="authn-authz">
+  <div class="card-head"><h4>Autenticação × autorização (401 × 403 × 404)</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>Autenticação</dt><dd>"Quem é você?" O token prova a identidade. Sem token, ou com token inválido: <b>401 Unauthorized</b> (o nome é histórico; significa "não autenticado").</dd>
+    <dt>Autorização</dt><dd>"O que você pode fazer?" Usuário conhecido, mas sem permissão: <b>403 Forbidden</b>.</dd>
+    <dt>Por que às vezes 404?</dt><dd>Se a Ana pede a conta do Bruno, responder 403 confirmaria que aquele id existe. Para quem não pode ver, a conta simplesmente "não existe": <b>404</b>. Já o admin, que <i>pode ver</i> mas não movimentar, recebe 403.</dd>
+    <dt>Analogia</dt><dd><div class="analogy">No hotel, sem cartão você nem entra no elevador (401). Com cartão, mas tentando a academia VIP (403). E o recepcionista não diz em que quarto mora outro hóspede (404).</div></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="bola">
+  <div class="card-head"><h4>BOLA / IDOR: autorização por recurso</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>O que é</dt><dd><b>Broken Object Level Authorization</b> (OWASP API Security nº 1), também chamada de IDOR. A API confere se você está logado, mas não se o <i>objeto</i> pedido é seu. Basta trocar o id na URL.</dd>
+    <dt>Exemplo do ataque</dt><dd>A Ana vê a URL <code>/contas/5f2c...</code>, troca pelo id de outra conta e passa a ver o saldo de outra pessoa ou a sacar dela.</dd>
+    <dt>No NovaBank</dt><dd>As regras ficam em <code>AccountAccess.cs</code>, na <b>Application</b>, não no endpoint. Assim são testáveis com dublês e valem para qualquer entrada futura (HTTP, mensageria). Na consulta, o filtro vai <b>no SQL</b>: <code>WHERE id = @id AND holder_cpf = @cpfDoToken</code>, então a conta alheia nem é lida.</dd>
+<pre><code>// AccountAccess.GetForMovementAsync
+if (account is null || !user.CanView(account.HolderCpf)) return AccountErrors.NotFound(id); // 404
+return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;                      // 403</code></pre>
+    <dt>Cuidado clássico</dt><dd>Nunca confie no CPF que vem na URL ou no corpo. Na listagem, para o cliente, o filtro é <b>obrigatório e vem do token</b>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="pkce-pratica">
+  <div class="card-head"><h4>PKCE na prática e por que a SPA é um client público</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>Client público</dt><dd>O código da SPA é baixado por qualquer um: um "client secret" ali não seria segredo. Por isso <code>novabank-web</code> é <b>público</b> (sem segredo).</dd>
+    <dt>O problema</dt><dd>O <code>code</code> volta na URL e pode vazar (histórico, extensão maliciosa, outro app registrado no mesmo esquema de URL no celular). Sem proteção, quem pegasse o code trocaria por tokens.</dd>
+    <dt>A solução</dt><dd>A cada login, a SPA sorteia um <code>code_verifier</code> e manda só o <code>code_challenge = SHA-256(verifier)</code>. Na troca do code, precisa apresentar o verifier original. Quem só interceptou o code não tem o verifier, e não dá para "desfazer" o hash.</dd>
+    <dt>Fluxos proibidos no realm</dt><dd><b>Implicit</b> (token direto na URL) e <b>password grant</b> (a SPA pegaria a senha) estão desligados, como recomenda o OAuth 2.1.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="jwt-validacao">
+  <div class="card-head"><h4>Como a API valida um JWT sem chamar o Keycloak</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>Assinatura</dt><dd>O Keycloak assina com uma chave <b>privada</b> (RS256). A API baixa as chaves <b>públicas</b> uma vez (<code>/protocol/openid-connect/certs</code>, o "JWKS"), guarda em cache e confere a assinatura localmente. Alterar uma vírgula do payload invalida a assinatura.</dd>
+    <dt>Claims conferidas</dt><dd><code>iss</code> (quem emitiu: nosso realm?), <code>aud</code> (para quem: <code>novabank-api</code>?), <code>exp</code>/<code>nbf</code> (está no prazo?). Um token de outro sistema do mesmo Keycloak é recusado pela audiência.</dd>
+    <dt>Detalhes do .NET</dt><dd><code>MapInboundClaims = false</code> mantém os nomes originais (<code>sub</code>, <code>roles</code>), sem as URIs longas do WS-Federation. <code>RoleClaimType = "roles"</code> faz o <code>[Authorize(Roles)]</code>/<code>RequireRole</code> funcionar. <code>ClockSkew</code> de 30 s, porque o padrão de 5 min dobraria a vida de um token de 5 min.</dd>
+    <dt>Em Docker</dt><dd>O <code>iss</code> é a URL pública (<code>KC_HOSTNAME=http://localhost:8080</code>), e os containers buscam as chaves por <code>http://keycloak:8080</code> (<code>KC_HOSTNAME_BACKCHANNEL_DYNAMIC</code>). Sem isso, o token emitido para o navegador seria recusado pelo container.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="defesa-profundidade">
+  <div class="card-head"><h4>Defesa em profundidade e zero trust</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>Ideia</dt><dd>Várias camadas independentes de proteção. Se uma falha ou é contornada, a próxima segura.</dd>
+    <dt>No NovaBank</dt><dd>O <b>gateway</b> valida o token (barra cedo, sem gastar recurso dos serviços). Cada <b>serviço</b> valida de novo e faz a autorização fina. Alguém que chegue à Accounts API direto, sem passar pelo gateway, continua barrado.</dd>
+    <dt>Zero trust</dt><dd>"Nunca confie, sempre verifique": estar na rede interna não dá privilégio. Por isso o gateway <b>não</b> repassa headers como <code>X-User-Id</code> para o serviço confiar; o serviço lê o próprio token.</dd>
+    <dt>Analogia</dt><dd><div class="analogy">Num banco físico, a porta giratória (gateway) barra quem está armado, mas o cofre (serviço) tem a própria fechadura e a própria lista de quem pode abrir.</div></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="rate-limiting-token-bucket">
+  <div class="card-head"><h4>Rate limiting com token bucket</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>Como funciona</dt><dd>Cada usuário tem um "balde" de fichas (20). Cada requisição gasta uma ficha, e o balde recarrega 10 por segundo. Rajadas curtas passam (abrir uma tela faz várias chamadas); abuso contínuo esvazia o balde e recebe <b>429 Too Many Requests</b> com <code>Retry-After</code>.</dd>
+    <dt>Partição</dt><dd>Pelo <code>sub</code> do token: um usuário abusivo não afeta os outros. Sem token, pelo IP. Por isso o rate limiter roda <b>depois</b> da autenticação (para saber quem é) e <b>antes</b> da autorização.</dd>
+    <dt>Outros algoritmos</dt><dd><b>Fixed window</b> (N por minuto; permite o dobro na virada da janela), <b>sliding window</b> (suaviza a virada) e <b>concurrency</b> (N simultâneas). Todos estão em <code>System.Threading.RateLimiting</code>.</dd>
+    <dt>Para que serve</dt><dd>Força bruta, scraping, scripts em loop, custos e proteção dos serviços atrás do gateway.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="cors-pratica">
+  <div class="card-head"><h4>CORS de verdade (e por que o proxy dispensa)</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O navegador bloqueia JavaScript de um site lendo respostas de <b>outra origem</b> (domínio, porta ou protocolo diferentes), a não ser que o servidor autorize com headers <code>Access-Control-Allow-*</code>.</dd>
+    <dt>Preflight</dt><dd>Antes de um POST com JSON ou com header customizado (<code>Authorization</code>, <code>X-Correlation-Id</code>), o navegador manda um <code>OPTIONS</code> perguntando se pode.</dd>
+    <dt>Bug evitado</dt><dd>O interceptor de correlation id punha o header em <b>toda</b> requisição, inclusive na renovação de token no Keycloak. Isso dispararia um preflight que o Keycloak recusaria, e o login quebraria depois de 5 minutos. Agora o header só vai para <code>/api/</code>.</dd>
+    <dt>No gateway</dt><dd>Lista explícita de origens (nunca <code>*</code> numa API autenticada). Em dev, o <code>proxy.conf.json</code> faz o navegador achar que é a mesma origem, então nem precisa.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="security-headers">
+  <div class="card-head"><h4>Headers de segurança e CSP</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>API (gateway e serviços)</dt><dd><code>X-Content-Type-Options: nosniff</code> (um JSON nunca é executado como script), <code>Content-Security-Policy: default-src 'none'; frame-ancestors 'none'</code> e <code>X-Frame-Options: DENY</code> (nada de iframe, contra clickjacking), <code>Referrer-Policy: no-referrer</code>, <code>Cache-Control: no-store</code> (saldo não fica em cache) e <b>HSTS</b> fora de desenvolvimento (só HTTPS por 1 ano). O header <code>Server: Kestrel</code> foi removido.</dd>
+    <dt>SPA</dt><dd>O build de produção usa <code>autoCsp</code>: o Angular calcula o hash de cada script inline e gera uma CSP com <code>'strict-dynamic'</code>. Se um XSS injetar um <code>&lt;script&gt;</code>, ele não terá hash válido e não roda.</dd>
+    <dt>Correlation id seguro</dt><dd>O id que vem do cliente só é aceito se casar com <code>^[A-Za-z0-9-]{8,64}$</code>. Um id com quebra de linha permitiria forjar linhas de log (<b>log injection</b>).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="oidc-angular">
+  <div class="card-head"><h4>OIDC no Angular: fachada, refresh token e armadilhas</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>Fachada</dt><dd>O <code>AuthStore</code> continua com <code>isAuthenticated</code>, <code>hasRole</code>, <code>login</code> e <code>logout</code>; só a fonte mudou (signals <code>authenticated</code> e <code>userData</code> da <code>angular-auth-oidc-client</code>). Guards, telas e a diretiva <code>*appHasRole</code> não mudaram.</dd>
+    <dt>App initializer</dt><dd><code>withAppInitializerAuthCheck()</code> roda <b>antes</b> da primeira navegação: restaura a sessão ou conclui o login. Assim o guard já sabe se o usuário está logado.</dd>
+    <dt>Refresh token, não iframe</dt><dd>A renovação silenciosa por iframe depende de cookies de terceiros, que os navegadores bloqueiam. Usamos refresh token <b>rotativo</b>: cada um vale uma vez.</dd>
+    <dt>Bug real encontrado</dt><dd>No teste de ponta a ponta, a Ana caía em <code>/inicio</code> em vez de voltar para <code>/contas/nova</code>. Lendo o código da biblioteca, ela faz <code>router.navigateByUrl('/')</code> depois do login. <b>Correção:</b> <code>triggerAuthorizationResultEvent: true</code>, e a nossa rota <code>/callback</code> decide o destino.</dd>
+    <dt>Logout de verdade</dt><dd><code>logoffAndRevokeTokens()</code> revoga o refresh token e encerra a sessão <b>no Keycloak</b>. Só apagar os tokens locais faria o próximo "Entrar" logar direto, sem senha.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<div class="card" data-id="testes-seguranca">
+  <div class="card-head"><h4>Testando segurança sem Keycloak</h4><span class="badge ok">Em uso — Fase 3</span></div>
+  <dl>
+    <dt>Ideia</dt><dd>Os testes de integração não sobem o Keycloak. <code>TestTokens</code> faz o papel dele: assina JWTs com uma chave RSA gerada na hora, e <code>UseTestTokens()</code> diz à API para confiar nessa chave. As <b>regras de validação são as mesmas</b> de produção; só a origem da chave muda.</dd>
+    <dt>O que está coberto</dt><dd>Sem token, token expirado, assinatura falsificada, outra audiência e lixo (401). Sem papel (403). BOLA: ver e sacar da conta alheia (404). Abrir conta e listar no CPF de outro (403). Admin vendo tudo, mas sem movimentar (403). Headers e correlation id.</dd>
+    <dt>Gateway</dt><dd>O teste sobe um serviço falso de verdade (Kestrel numa porta livre) que devolve o que recebeu. Assim prova que o gateway encaminhou o token e o correlation id. O rate limit é testado com um balde de 3 fichas.</dd>
+    <dt>E o Keycloak real?</dt><dd>Coberto pelo teste de ponta a ponta no Chrome: login na página do Keycloak, PKCE, chamadas com Bearer, tentativas indevidas, logout e renovação do token.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+
+<h3>18.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Testes .NET</td><td>104 (69 unitários, 24 de integração com PostgreSQL real, 11 do gateway). Eram 65.</td></tr>
+  <tr><td>Testes do frontend</td><td>93 (Vitest), 92,7% de cobertura de linhas. Eram 73.</td></tr>
+  <tr><td>Teste de ponta a ponta</td><td>29 verificações no Chrome com Keycloak, gateway e API reais: PKCE S256, retorno ao destino, Bearer em toda chamada, correlation id ida e volta, 403/404/401 nas tentativas indevidas, logout encerrando o SSO e backoffice só para admin.</td></tr>
+  <tr><td>Containers</td><td>Imagens do gateway e da Accounts API construídas e testadas com token real do Keycloak.</td></tr>
+  <tr><td>Bundle inicial</td><td>116 kB comprimidos (eram 92): a biblioteca OIDC precisa estar presente antes da primeira tela.</td></tr>
+</table>
+
+<h3>18.6 Como explorar sozinho</h3>
+<ol>
+  <li>Suba a infra (<code>npm run infra:up</code>), a Accounts API, o gateway e o frontend (README, seções 3 e 4). Entre como <code>ana</code> / <code>Senha@123</code>.</li>
+  <li>No DevTools → Network, copie o token de uma chamada <code>/api/v1/accounts</code> (header <code>Authorization</code>) e cole em <a href="https://jwt.io">jwt.io</a>. Ache <code>iss</code>, <code>aud</code>, <code>exp</code>, <code>roles</code> e <code>cpf</code>. Repare que qualquer um consegue ler o conteúdo.</li>
+  <li>Teste a BOLA: entre como <code>carla</code> (admin), copie o id de uma conta que não é da Ana no backoffice e, logado como <code>ana</code>, abra <code>/contas/&lt;esse-id&gt;</code>. Resultado esperado: "não encontrada".</li>
+  <li>Abra http://localhost:5101/scalar, clique em <b>Authorize</b>, faça login e chame as rotas pelo navegador.</li>
+  <li>No console do Keycloak (http://localhost:8080/admin), em <i>Clients → novabank-web → Client scopes → Evaluate</i>, gere um token de exemplo para cada usuário.</li>
+  <li><b>Exercício:</b> crie o endpoint <code>POST /api/v1/accounts/{id}/block</code>, que só um <code>admin</code> pode chamar. Use uma política nova (<code>RequireRole("admin")</code>), o método <code>Block</code> que já existe no agregado e escreva os testes de integração para cliente (403), admin (200) e sem token (401).</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">19. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -1363,63 +1565,91 @@ public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova cl
 <p>A <b>liveness</b> pergunta se o processo está vivo; se falhar, o Kubernetes reinicia o pod. A <b>readiness</b> pergunta se o pod está pronto para receber tráfego; se falhar, ele é tirado do balanceamento, mas não reiniciado. Isso é útil enquanto o pod aquece ou quando uma dependência está fora.</p></details>
 <details class="qa"><summary>Por que usar Authorization Code + PKCE em SPAs?</summary>
 <p>Um SPA não consegue guardar um <i>client secret</i>, porque o código roda no navegador do usuário. O PKCE substitui o segredo por um desafio gerado a cada login, impedindo que um código de autorização interceptado seja trocado por tokens.</p></details>
+<details class="qa"><summary>Qual a diferença entre 401 e 403? E quando responder 404 em vez de 403?</summary>
+<p>O <b>401</b> quer dizer "não sei quem você é" (sem token ou token inválido). O <b>403</b> quer dizer "sei quem você é, mas você não pode". Quando o usuário nem deveria saber que o recurso existe (a conta de outro cliente), responda <b>404</b>: um 403 confirmaria que o id é válido e ajudaria um atacante a enumerar ids.</p></details>
+<details class="qa"><summary>O que é BOLA (IDOR) e como você evita?</summary>
+<p>É a falha nº 1 do OWASP API Top 10: a API checa se o usuário está logado, mas não se o <i>objeto</i> pedido pertence a ele. Basta trocar o id na URL. Evita-se com autorização por recurso em todo acesso: comparar o dono do recurso com a identidade do <b>token</b> (nunca com dados da URL ou do corpo), de preferência filtrando no próprio SQL, e com testes automatizados que tentam acessar o recurso de outro usuário.</p></details>
+<details class="qa"><summary>Como uma API valida um JWT? Ela consulta o Keycloak a cada requisição?</summary>
+<p>Não. Ela baixa as chaves públicas (JWKS) do emissor uma vez e as mantém em cache. A cada requisição confere localmente a <b>assinatura</b>, o <b>emissor</b> (<code>iss</code>), a <b>audiência</b> (<code>aud</code>) e a <b>validade</b> (<code>exp</code>/<code>nbf</code>). O lado ruim: um token roubado vale até expirar. Por isso o access token é curto (5 min) e a revogação atua no refresh token.</p></details>
+<details class="qa"><summary>Por que validar o token no gateway E nos serviços?</summary>
+<p><b>Defesa em profundidade / zero trust.</b> O gateway barra cedo o tráfego sem token e protege os serviços de carga inútil. O serviço valida de novo porque não deve confiar na rede: se alguém chegar até ele sem passar pelo gateway (erro de configuração, outro serviço comprometido), continua barrado. Além disso, só o serviço conhece as regras de negócio para a autorização fina.</p></details>
+<details class="qa"><summary>Onde guardar o token numa SPA? localStorage, sessionStorage, memória ou cookie?</summary>
+<p>Não há opção perfeita. O <b>localStorage</b> persiste e é legível por qualquer script (risco de XSS). O <b>sessionStorage</b> tem o mesmo risco, mas some ao fechar a aba. A <b>memória</b> se perde no F5. O mais seguro é o padrão <b>BFF</b>: um backend guarda os tokens e o navegador recebe só um cookie <code>HttpOnly</code>/<code>Secure</code>/<code>SameSite</code>, que o JS não lê (exige proteção CSRF). No NovaBank usamos sessionStorage com mitigações (token de 5 min, refresh rotativo, CSP) e o BFF está planejado (ADR 0006).</p></details>
+<details class="qa"><summary>O que é rate limiting e qual algoritmo você usaria?</summary>
+<p>Limitar quantas requisições um cliente faz num período, respondendo <b>429</b> com <code>Retry-After</code>. O <b>token bucket</b> é bom para APIs de usuário: permite rajadas curtas e limita o ritmo sustentado. A <b>janela fixa</b> é simples, mas deixa passar o dobro na virada. A partição deve ser por usuário (claim <code>sub</code>), ou por IP para anônimos, para um abusador não derrubar os outros. Em vários servidores, o contador precisa ser compartilhado (ex.: Redis).</p></details>
+<details class="qa"><summary>O que é refresh token rotativo e que ataque ele mitiga?</summary>
+<p>A cada renovação o servidor emite um refresh token <b>novo</b> e invalida o anterior. Se um refresh token vazado for usado depois do legítimo (ou vice-versa), o reuso é detectado e a sessão pode ser revogada. Assim um token roubado vale no máximo uma vez, e o roubo vira evidência.</p></details>
+<details class="qa"><summary>O que é CORS? CORS protege a API?</summary>
+<p>É um mecanismo do <b>navegador</b> que impede um site de ler respostas de outra origem sem autorização do servidor (<code>Access-Control-Allow-Origin</code>). Ele protege o <b>usuário</b> (outro site não lê os dados dele usando a sessão dele), mas <b>não protege a API</b>: curl, Postman ou um script ignoram CORS. Quem protege a API é autenticação e autorização.</p></details>
 <details class="qa"><summary>O que são SLI, SLO e error budget?</summary>
 <p>O SLI é o que se mede (latência p99, taxa de sucesso). O SLO é a meta (99,9%). O error budget é a margem de falha permitida (0,1%). Ele equilibra a velocidade de entrega de features com a confiabilidade.</p></details>
 <details class="qa"><summary>Os três pilares da observabilidade?</summary>
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">19. Glossário rápido</h2>
+<h2 id="glossario">20. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
   <tr><td>ADR</td><td>Architecture Decision Record: registro de uma decisão de arquitetura e do seu porquê.</td></tr>
   <tr><td>API</td><td>Interface para um programa conversar com outro.</td></tr>
-  <tr><td>BEM</td><td>Block, Element, Modifier: convenção de nomes CSS (<code>.card__title--active</code>).</td></tr>
+  <tr><td>Audiência (aud)</td><td>Claim do JWT que diz para qual API o token foi emitido. Uma API recusa tokens emitidos para outra.</td></tr>
   <tr><td>Backoff exponencial</td><td>Esperar cada vez mais entre as tentativas (1s, 2s, 4s…).</td></tr>
+  <tr><td>BEM</td><td>Block, Element, Modifier: convenção de nomes CSS (<code>.card__title--active</code>).</td></tr>
+  <tr><td>BFF</td><td>Backend for Frontend: backend dedicado a uma interface. Em segurança, guarda os tokens no servidor e dá ao navegador só um cookie HttpOnly.</td></tr>
+  <tr><td>BOLA / IDOR</td><td>Broken Object Level Authorization / Insecure Direct Object Reference: acessar objetos de outra pessoa trocando o id.</td></tr>
   <tr><td>Bounded Context</td><td>Fronteira onde um modelo de domínio é válido.</td></tr>
-  <tr><td>CDN</td><td>Rede de servidores que entrega arquivos estáticos perto do usuário.</td></tr>
   <tr><td>Bundle / chunk</td><td>Arquivo JS gerado pelo build. O inicial carrega primeiro; os chunks lazy, sob demanda.</td></tr>
+  <tr><td>CDN</td><td>Rede de servidores que entrega arquivos estáticos perto do usuário.</td></tr>
+  <tr><td>Claim</td><td>Uma informação dentro do token (ex.: <code>sub</code>, <code>roles</code>, <code>cpf</code>).</td></tr>
   <tr><td>CLS / LCP</td><td>Métricas Core Web Vitals: estabilidade do layout (Cumulative Layout Shift) e tempo até o maior elemento aparecer (Largest Contentful Paint).</td></tr>
   <tr><td>Cold start</td><td>Atraso da primeira execução de uma função serverless.</td></tr>
   <tr><td>Correlation-id</td><td>Identificador que acompanha uma requisição por todos os serviços.</td></tr>
+  <tr><td>CSP</td><td>Content Security Policy: header que diz ao navegador de onde scripts e outros recursos podem vir.</td></tr>
   <tr><td>CVA</td><td>ControlValueAccessor: ponte entre um elemento de tela e o Angular Forms.</td></tr>
   <tr><td>Debounce</td><td>Esperar o usuário parar (ex.: de digitar) antes de agir.</td></tr>
   <tr><td>Design token</td><td>Decisão visual com nome (cor, espaço, raio), usada no lugar de valores soltos.</td></tr>
   <tr><td>DLQ</td><td>Dead Letter Queue: fila de mensagens que falharam.</td></tr>
   <tr><td>DTO</td><td>Data Transfer Object: objeto só para transportar dados.</td></tr>
+  <tr><td>Fallback policy</td><td>Regra de autorização aplicada a todo endpoint sem regra explícita. No NovaBank, "exige login" (seguro por padrão).</td></tr>
   <tr><td>Health check</td><td>Endpoint que informa se o serviço está saudável.</td></tr>
   <tr><td>IaC</td><td>Infrastructure as Code.</td></tr>
   <tr><td>Idempotente</td><td>Repetir a operação tem o mesmo efeito de executá-la uma vez.</td></tr>
+  <tr><td>JWKS</td><td>JSON Web Key Set: endpoint com as chaves públicas usadas para validar a assinatura dos tokens.</td></tr>
   <tr><td>KRaft</td><td>Modo do Kafka sem Zookeeper.</td></tr>
-  <tr><td>LTS</td><td>Long-Term Support: versão com suporte estendido.</td></tr>
   <tr><td>Lost update</td><td>Duas operações simultâneas leem o mesmo dado e uma sobrescreve a alteração da outra.</td></tr>
-  <tr><td>Mobile-first</td><td>Escrever o CSS para o celular primeiro e ampliar para telas maiores com <code>min-width</code>.</td></tr>
+  <tr><td>LTS</td><td>Long-Term Support: versão com suporte estendido.</td></tr>
   <tr><td>Migration</td><td>Script versionado que altera o esquema do banco (criar tabela, coluna, índice).</td></tr>
+  <tr><td>Mobile-first</td><td>Escrever o CSS para o celular primeiro e ampliar para telas maiores com <code>min-width</code>.</td></tr>
   <tr><td>Monorepo</td><td>Um único repositório com vários projetos.</td></tr>
   <tr><td>ORM</td><td>Mapeia objetos do código para tabelas do banco.</td></tr>
+  <tr><td>p99</td><td>Percentil 99: 99% das requisições são mais rápidas que esse valor.</td></tr>
+  <tr><td>PKCE</td><td>Proof Key for Code Exchange: prova de que quem troca o código pelo token é quem iniciou o login.</td></tr>
   <tr><td>Porta / Adaptador</td><td>Porta é a interface definida pela aplicação; adaptador é a implementação concreta (EF Core, Kafka…).</td></tr>
   <tr><td>Primitive obsession</td><td>Usar tipos primitivos (string, decimal) onde caberia um Value Object (Cpf, Money).</td></tr>
-  <tr><td>Sequence</td><td>Contador atômico do banco de dados (<code>nextval</code>).</td></tr>
-  <tr><td>Vertical slice</td><td>Organizar o código por caso de uso (comando, validador e handler juntos) em vez de por tipo técnico.</td></tr>
-  <tr><td>p99</td><td>Percentil 99: 99% das requisições são mais rápidas que esse valor.</td></tr>
   <tr><td>Rate limiting</td><td>Limite de requisições por período.</td></tr>
   <tr><td>Read model</td><td>Cópia dos dados otimizada para leitura (CQRS).</td></tr>
+  <tr><td>Realm</td><td>No Keycloak, um espaço isolado de usuários, clients, papéis e configurações.</td></tr>
   <tr><td>Reverse proxy</td><td>Servidor que recebe requisições e as repassa aos serviços internos.</td></tr>
   <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
+  <tr><td>Sequence</td><td>Contador atômico do banco de dados (<code>nextval</code>).</td></tr>
   <tr><td>Skeleton</td><td>Forma cinza que ocupa o lugar do conteúdo enquanto ele carrega.</td></tr>
   <tr><td>SPA</td><td>Single Page Application: app web que carrega uma vez e troca de tela sem recarregar.</td></tr>
   <tr><td>Supply chain (ataque)</td><td>Comprometer uma dependência para atingir quem a instala.</td></tr>
   <tr><td>Throughput</td><td>Quantidade de trabalho processado por unidade de tempo.</td></tr>
+  <tr><td>Token bucket</td><td>Algoritmo de rate limiting: um balde de fichas que recarrega num ritmo fixo.</td></tr>
+  <tr><td>Vertical slice</td><td>Organizar o código por caso de uso (comando, validador e handler juntos) em vez de por tipo técnico.</td></tr>
   <tr><td>WCAG</td><td>Diretrizes de acessibilidade web do W3C. Bancos costumam exigir o nível AA.</td></tr>
   <tr><td>WIP</td><td>Work In Progress: trabalho em andamento (Kanban).</td></tr>
+  <tr><td>Zero trust</td><td>"Nunca confie, sempre verifique": estar dentro da rede não concede privilégio.</td></tr>
   <tr><td>Zoneless</td><td>Angular sem zone.js: a tela atualiza a partir de signals e eventos de template.</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">20. Histórico de atualizações</h2>
+<h2 id="historico">21. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>08/12/2026</td><td>Fase 3</td><td>Seção 18 (Segurança e Gateway): o login com PKCE passo a passo, uma chamada atravessando gateway e API, arquivos, 10 cartões novos (401×403×404, BOLA, PKCE, validação de JWT, defesa em profundidade, token bucket, CORS, headers/CSP, OIDC no Angular, testes de segurança) e números. 8 flashcards de segurança; cartões de OAuth2, JWT (com token real), Keycloak, OWASP e YARP marcados como em uso; glossário ampliado e ordenado.</td></tr>
   <tr><td>08/12/2026</td><td>Fase 2</td><td>Seção 17 (Frontend Angular): fluxo de um depósito, arquivos, 10 cartões novos (zoneless, SignalStore, CVA, interceptors, @defer, contrato OpenAPI, acessibilidade, tokens, Vitest, bugs reais) e números (Lighthouse, axe). 9 flashcards de Angular; cartões de Angular, TypeScript, Sass, Signals e Testes atualizados com código real; glossário ampliado.</td></tr>
   <tr><td>08/12/2026</td><td>Fase 1</td><td>Seção 16 (Accounts API arquivo por arquivo), cartões de Value Object, Result pattern, ProblemDetails, concorrência otimista, Minimal APIs e Testcontainers; 9 flashcards novos de backend; selos atualizados.</td></tr>
   <tr><td>07/12/2026</td><td>Fase 0</td><td>Versão inicial: todas as tecnologias do plano, detalhes da infraestrutura Docker, ADRs e flashcards.</td></tr>

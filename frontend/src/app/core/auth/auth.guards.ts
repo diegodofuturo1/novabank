@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, Router } from '@angular/router';
+import { CanMatchFn, Router, UrlTree } from '@angular/router';
 import { AuthStore, Role } from './auth.store';
 
 /**
@@ -22,3 +22,15 @@ export const roleGuard =
   (...roles: Role[]): CanMatchFn =>
   () =>
     inject(AuthStore).hasRole(roles) || inject(Router).createUrlTree(['/inicio']);
+
+/**
+ * Destino da rota /callback (volta do Keycloak). Quando o roteador chega aqui, o
+ * withAppInitializerAuthCheck() já trocou o ?code=... pelos tokens, antes da primeira navegação.
+ * Deu certo: vai para onde o usuário queria ir. Falhou (state inválido, code expirado): volta ao login.
+ */
+export const authCallbackRedirect = (): UrlTree | string => {
+  const auth = inject(AuthStore);
+  return auth.isAuthenticated()
+    ? auth.consumeReturnUrl()
+    : inject(Router).createUrlTree(['/login'], { queryParams: { falha: 1 } });
+};

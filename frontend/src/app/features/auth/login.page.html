@@ -8,53 +8,22 @@
       <h1 id="login-title">Entrar no NovaBank</h1>
     </header>
 
-    <p class="alert alert--info">
-      <strong>Login simulado.</strong> Não há senha: informe um nome e um CPF válido. Na Fase 3 este
-      passo será feito pelo Keycloak (OAuth2 + PKCE).
-    </p>
-
-    <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-      <div class="field">
-        <label class="field__label" for="name">Nome completo</label>
-        <input
-          id="name"
-          class="field__input"
-          formControlName="name"
-          autocomplete="name"
-          aria-describedby="name-error"
-          [attr.aria-invalid]="form.controls.name.invalid && form.controls.name.touched"
-        />
-        <app-field-error id="name-error" [control]="form.controls.name" />
+    @if (falha()) {
+      <div class="alert alert--danger" role="alert">
+        Não foi possível concluir o login. Tente de novo.
       </div>
+    }
 
-      <div class="field">
-        <label class="field__label" for="cpf">CPF</label>
-        <input
-          id="cpf"
-          class="field__input"
-          formControlName="cpf"
-          appCpfInput
-          placeholder="000.000.000-00"
-          aria-describedby="cpf-hint cpf-error"
-          [attr.aria-invalid]="form.controls.cpf.invalid && form.controls.cpf.touched"
-        />
-        <span id="cpf-hint" class="field__hint">Para testar, use 529.982.247-25.</span>
-        <app-field-error id="cpf-error" [control]="form.controls.cpf" />
-      </div>
+    <p>Você será levado à página segura de login do NovaBank e voltará para cá em seguida.</p>
 
-      <fieldset class="choice-group">
-        <legend>Entrar como</legend>
-        <label class="choice">
-          <input type="radio" formControlName="role" value="customer" />
-          Cliente
-        </label>
-        <label class="choice">
-          <input type="radio" formControlName="role" value="admin" />
-          Administrador
-        </label>
-      </fieldset>
+    <button type="button" class="btn btn--primary btn--block" (click)="signIn()">Entrar</button>
 
-      <button type="submit" class="btn btn--primary btn--block">Entrar</button>
-    </form>
+    @if (devMode) {
+      <aside class="alert alert--info" aria-label="Usuários de teste">
+        <strong>Ambiente local.</strong> Usuários do Keycloak (senha <code>Senha@123</code>):
+        <code>ana</code> e <code>bruno</code> (clientes), <code>carla</code> (cliente e
+        administradora).
+      </aside>
+    }
   </section>
 </main>

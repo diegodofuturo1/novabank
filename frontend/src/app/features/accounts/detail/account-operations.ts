@@ -17,6 +17,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'account.insufficient_funds': 'Saldo insuficiente para este saque.',
   'account.not_active': 'Esta conta não está ativa para movimentações.',
   concurrency_conflict: 'O saldo mudou durante a operação. Confira e tente de novo.',
+  'access.not_owner': 'Somente o titular pode movimentar esta conta.',
 };
 
 @Component({

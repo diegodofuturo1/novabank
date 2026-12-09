@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NovaBank.Accounts.Application\NovaBank.Accounts.Application.csproj" />
     <ProjectReference Include="..\NovaBank.Accounts.Infrastructure\NovaBank.Accounts.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\..\building-blocks\NovaBank.ServiceDefaults\NovaBank.ServiceDefaults.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

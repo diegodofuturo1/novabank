@@ -16,7 +16,13 @@ import {
   withPreloading,
   withViewTransitions,
 } from '@angular/router';
+import {
+  authInterceptor,
+  provideAuth,
+  withAppInitializerAuthCheck,
+} from 'angular-auth-oidc-client';
 import { routes } from './app.routes';
+import { buildAuthConfig } from './core/auth/auth.config';
 import { correlationIdInterceptor } from './core/http/correlation-id.interceptor';
 import { errorInterceptor } from './core/http/error.interceptor';
 import { loadingInterceptor } from './core/http/loading';
@@ -40,10 +46,19 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions(), // animação nativa do navegador entre páginas
       withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
     ),
+    // OIDC com o Keycloak. O app initializer roda ANTES da primeira navegação: restaura a sessão
+    // (ou conclui o login, se a URL tem ?code=...), então guards já sabem se o usuário está logado.
+    provideAuth({ config: buildAuthConfig(window.location.origin) }, withAppInitializerAuthCheck()),
     // A ordem importa: na ida executam de cima para baixo; na volta (resposta), de baixo para cima.
+    // authInterceptor anexa "Authorization: Bearer <access token>" às rotas seguras (/api/).
     provideHttpClient(
       withFetch(),
-      withInterceptors([correlationIdInterceptor, loadingInterceptor, errorInterceptor]),
+      withInterceptors([
+        authInterceptor(),
+        correlationIdInterceptor,
+        loadingInterceptor,
+        errorInterceptor,
+      ]),
     ),
     { provide: TitleStrategy, useClass: AppTitleStrategy },
     { provide: LOCALE_ID, useValue: 'pt-BR' },

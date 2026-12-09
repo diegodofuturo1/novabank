@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    API Gateway (YARP): porta de entrada única do frontend para os microsserviços.
+    Faz o que é transversal (rotear, validar JWT, limitar taxa, CORS, correlation id);
+    a regra de negócio e a autorização fina continuam em cada serviço.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\building-blocks\NovaBank.ServiceDefaults\NovaBank.ServiceDefaults.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Yarp.ReverseProxy" />
+  </ItemGroup>
+</Project>
