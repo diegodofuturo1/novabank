@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Adaptadores: EF Core + PostgreSQL, outbox → Kafka e idempotência no Redis. -->
+  <ItemGroup>
+    <ProjectReference Include="..\NovaBank.Transfers.Application\NovaBank.Transfers.Application.csproj" />
+    <ProjectReference Include="..\..\..\..\building-blocks\NovaBank.Messaging\NovaBank.Messaging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="StackExchange.Redis" />
+  </ItemGroup>
+</Project>

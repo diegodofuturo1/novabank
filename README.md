@@ -27,24 +27,26 @@ Angular SPA ──► API Gateway (YARP) ──► Accounts · Transfers · Stat
 
 Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 
-| ADR                                                 | Decisão                                             |
-| --------------------------------------------------- | --------------------------------------------------- |
-| [0001](docs/adr/0001-monorepo.md)                   | Monorepo                                            |
-| [0002](docs/adr/0002-clean-architecture.md)         | Clean Architecture + DDD tático                     |
-| [0003](docs/adr/0003-kafka-e-rabbitmq.md)           | Kafka para eventos, RabbitMQ para comandos          |
-| [0004](docs/adr/0004-licencas-de-bibliotecas.md)    | Bibliotecas que mudaram para licença comercial      |
-| [0005](docs/adr/0005-frontend-estado-e-contrato.md) | Frontend: SignalStore e contrato tipado via OpenAPI |
-| [0006](docs/adr/0006-seguranca-oauth2-gateway.md)   | Segurança: Keycloak, JWT em duas camadas e YARP     |
+| ADR                                                      | Decisão                                             |
+| -------------------------------------------------------- | --------------------------------------------------- |
+| [0001](docs/adr/0001-monorepo.md)                        | Monorepo                                            |
+| [0002](docs/adr/0002-clean-architecture.md)              | Clean Architecture + DDD tático                     |
+| [0003](docs/adr/0003-kafka-e-rabbitmq.md)                | Kafka para eventos, RabbitMQ para comandos          |
+| [0004](docs/adr/0004-licencas-de-bibliotecas.md)         | Bibliotecas que mudaram para licença comercial      |
+| [0005](docs/adr/0005-frontend-estado-e-contrato.md)      | Frontend: SignalStore e contrato tipado via OpenAPI |
+| [0006](docs/adr/0006-seguranca-oauth2-gateway.md)        | Segurança: Keycloak, JWT em duas camadas e YARP     |
+| [0007](docs/adr/0007-outbox-idempotencia-e-contratos.md) | Outbox, Idempotency-Key e contratos de eventos      |
 
 ## Status
 
-| Fase | Entrega                                                                                             | Status     |
-| ---- | --------------------------------------------------------------------------------------------------- | ---------- |
-| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                                  | ✅         |
-| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL              | ✅         |
-| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest                          | ✅         |
-| 3    | Segurança: [Keycloak](infra/docker/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway) | ✅         |
-| 4    | Microsserviços e mensageria: Transfers, Kafka, Saga, RabbitMQ                                       | ⏳ próxima |
+| Fase | Entrega                                                                                             | Status |
+| ---- | --------------------------------------------------------------------------------------------------- | ------ |
+| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                                  | ✅     |
+| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL              | ✅     |
+| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest                          | ✅     |
+| 3    | Segurança: [Keycloak](infra/docker/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway) | ✅     |
+| 4    | Microsserviços e mensageria: Transfers, Kafka, Saga, RabbitMQ                                       | 🚧     |
+| 4.1  | [Transfers API](services/transfers): Transactional Outbox → Kafka, Idempotency-Key (Redis + banco)  | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
@@ -95,19 +97,21 @@ npm run infra:up
 
 Outros comandos: `npm run infra:ps`, `infra:logs`, `infra:down`, `infra:reset` (apaga os volumes).
 
-### 3. Rodar a Accounts API e o Gateway
+### 3. Rodar as APIs e o Gateway
 
-Em dois terminais:
+Em três terminais:
 
 ```bash
 dotnet run --project services/accounts/src/NovaBank.Accounts.Api   # http://localhost:5101
+dotnet run --project services/transfers/src/NovaBank.Transfers.Api # http://localhost:5102
 dotnet run --project services/gateway/src/NovaBank.Gateway          # http://localhost:5100
 ```
 
-- O frontend fala só com o **gateway** (5100), que valida o token e encaminha para a Accounts API.
+- O frontend fala só com o **gateway** (5100), que valida o token e encaminha para a Accounts API (`/api/v1/accounts`) ou a Transfers API (`/api/v1/transfers`).
 - Documentação interativa (Scalar): http://localhost:5101/scalar. Use o botão **Authorize** para entrar no Keycloak e testar as rotas protegidas.
 - As migrations são aplicadas automaticamente em desenvolvimento.
-- Exemplos de requisição: [accounts.http](services/accounts/src/NovaBank.Accounts.Api/accounts.http)
+- Exemplos de requisição: [accounts.http](services/accounts/src/NovaBank.Accounts.Api/accounts.http) e [transfers.http](services/transfers/src/NovaBank.Transfers.Api/transfers.http)
+- Os eventos publicados pela Transfers aparecem no Kafka UI: http://localhost:8085
 - Rodar em container: `npm run apps:up` (e `npm run apps:down` para remover)
 
 Usuários de teste do Keycloak (senha `Senha@123`):
@@ -131,7 +135,7 @@ cd frontend && npm install && npm start
 ### 5. Testes
 
 ```bash
-dotnet test NovaBank.slnx    # unitários + integração + gateway (Testcontainers sobe um PostgreSQL descartável; requer Docker)
+dotnet test NovaBank.slnx    # unitários + integração + gateway (Testcontainers sobe PostgreSQL, Redis e Kafka descartáveis; requer Docker)
 npm run web:test             # frontend: Vitest com cobertura
 ```
 

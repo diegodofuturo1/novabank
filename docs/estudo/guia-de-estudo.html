@@ -121,6 +121,7 @@
     <li><a href="#fase1">O que foi feito na Fase 1: Accounts API</a></li>
     <li><a href="#fase2">O que foi feito na Fase 2: Frontend Angular</a></li>
     <li><a href="#fase3">O que foi feito na Fase 3: Segurança e Gateway</a></li>
+    <li><a href="#fase4-1">O que foi feito na Fase 4.1: Transfers, Outbox e Kafka</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -144,7 +145,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 1 — Accounts API</b>.NET, Clean Arch, EF Core</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
-  <div class="phase"><span class="badge plan">Próxima</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
+  <div class="phase"><span class="badge plan">Em andamento (4.1 ✓)</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
@@ -504,7 +505,7 @@ export class AccountCard {
 </div>
 
 <div class="card" data-id="redis">
-  <div class="card-head"><h4>Redis</h4><span class="badge ok">Em uso — Fase 0 (container)</span></div>
+  <div class="card-head"><h4>Redis</h4><span class="badge ok">Em uso — Fase 4.1 (Idempotency-Key)</span></div>
   <dl>
     <dt>O que é</dt><dd>Banco chave-valor <b>em memória</b>, extremamente rápido.</dd>
     <dt>No NovaBank</dt><dd>Três usos: <b>cache</b> de consultas, controle de <b>Idempotency-Key</b> (não processar a mesma transferência duas vezes) e contadores do <b>antifraude</b> (quantas transferências esta conta fez no último minuto).</dd>
@@ -519,12 +520,12 @@ export class AccountCard {
 <div class="analogy"><b>Evento vs Comando:</b> um <i>evento</i> é um fato no passado (“TransferênciaConcluída”), anunciado para quem quiser ouvir. Um <i>comando</i> é uma ordem no imperativo (“EnviarEmail”), dirigida a um destinatário específico. O NovaBank usa o Kafka para eventos e o RabbitMQ para comandos. Veja o ADR-0003.</div>
 
 <div class="card" data-id="kafka">
-  <div class="card-head"><h4>Apache Kafka</h4><span class="badge ok">Em uso — Fase 0 (container) · Fase 4</span></div>
+  <div class="card-head"><h4>Apache Kafka</h4><span class="badge ok">Em uso — Fase 4.1 (outbox → transfers.requested)</span></div>
   <dl>
     <dt>O que é</dt><dd>Plataforma de <b>event streaming</b>: um log distribuído, persistente e particionado onde mensagens são gravadas em sequência e lidas por vários consumidores.</dd>
     <dt>Para que serve</dt><dd>Alto volume de eventos, retenção (as mensagens ficam guardadas por dias e podem ser relidas), vários consumidores independentes e ordem garantida dentro de uma partição.</dd>
     <dt>Analogia</dt><dd><div class="analogy">Um livro-razão contábil em que só se escreve no final. Cada leitor tem seu próprio marcador de página (o <i>offset</i>) e pode reler desde o início.</div></dd>
-    <dt>No NovaBank</dt><dd>Tópicos <code>accounts.events</code>, <code>transfers.requested</code>, <code>transfers.completed</code> e <code>transfers.rejected</code>, cada um com 6 partições, criados automaticamente pelo container <code>kafka-init</code>. A chave das mensagens é o <code>accountId</code>, para que os eventos de uma conta fiquem em ordem. A interface Kafka UI fica em http://localhost:8085.</dd>
+    <dt>No NovaBank</dt><dd>Tópicos <code>accounts.events</code>, <code>transfers.requested</code>, <code>transfers.completed</code> e <code>transfers.rejected</code>, cada um com 6 partições, criados automaticamente pelo container <code>kafka-init</code>. A chave das mensagens é o id da conta (em <code>transfers.requested</code>, a conta de origem), para que os eventos de uma conta fiquem em ordem. A Transfers API publica pelo Outbox (seção 19). A interface Kafka UI fica em http://localhost:8085.</dd>
     <dt>Conceitos-chave</dt><dd>
       <ul>
         <li><b>Broker:</b> servidor Kafka. <b>Tópico:</b> categoria de mensagens.</li>
@@ -565,10 +566,11 @@ export class AccountCard {
 </div>
 
 <div class="card" data-id="masstransit">
-  <div class="card-head"><h4>MassTransit</h4><span class="badge plan">Fase 4</span></div>
+  <div class="card-head"><h4>MassTransit</h4><span class="badge plan">Avaliado — não usado no Kafka</span></div>
   <dl>
     <dt>O que é</dt><dd>Biblioteca .NET que abstrai brokers (RabbitMQ, Kafka, Amazon SQS…). Cuida de serialização, retry, DLQ, sagas e outbox.</dd>
     <dt>Para que serve</dt><dd>Evitar escrever na mão o código de baixo nível de conexão e consumo.</dd>
+    <dt>Decisão no NovaBank</dt><dd>A v9 passou a ter licença comercial (ADR-0004). Na Fase 4.1 o outbox foi escrito à mão com Confluent.Kafka (ADR-0007), o que também ajuda a entender o que essas bibliotecas fazem por dentro.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -809,7 +811,7 @@ npm run infra:reset   # para e APAGA volumes</code></pre></dd>
 </div>
 
 <div class="card" data-id="eda">
-  <div class="card-head"><h4>Arquitetura Orientada a Eventos (EDA)</h4><span class="badge plan">Fase 4</span></div>
+  <div class="card-head"><h4>Arquitetura Orientada a Eventos (EDA)</h4><span class="badge ok">Em uso — Fase 4.1</span></div>
   <dl>
     <dt>O que é</dt><dd>Os serviços se comunicam <b>publicando e reagindo a eventos</b>, em vez de chamar uns aos outros.</dd>
     <dt>Benefício</dt><dd>Para adicionar uma função nova (ex.: gerar comprovante), basta criar um novo consumidor do evento <code>TransferCompleted</code>, sem mexer em quem o publica.</dd>
@@ -857,7 +859,7 @@ Infrastructure ┘   (implementa interfaces definidas em Application)</code></pr
 </div>
 
 <div class="card" data-id="outbox-saga">
-  <div class="card-head"><h4>Outbox, Inbox, Saga e Idempotência</h4><span class="badge plan">Fase 4</span></div>
+  <div class="card-head"><h4>Outbox, Inbox, Saga e Idempotência</h4><span class="badge ok">Outbox e Idempotência: Fase 4.1 · Inbox e Saga: 4.2</span></div>
   <dl>
     <dt>Problema</dt><dd>Gravar no banco e publicar no Kafka são duas operações. Se a primeira der certo e a segunda falhar, o sistema fica inconsistente. Esse é o problema da <i>escrita dupla</i>.</dd>
     <dt>Transactional Outbox</dt><dd>Grava o dado e o evento (numa tabela <code>outbox</code>) <b>na mesma transação</b>. Um processo em background lê a outbox e publica no broker.</dd>
@@ -1484,7 +1486,152 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">19. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase4-1">19. O que foi feito na Fase 4.1: Transfers, Outbox e Kafka</h2>
+<p>Nasce o segundo microsserviço, a <b>Transfers API</b>, e com ele a primeira comunicação por <b>eventos</b>. Ela não move dinheiro: só <b>registra o pedido</b>, responde <b>202 Accepted</b> e publica o evento <code>transfers.requested</code> no Kafka. Quem debita, credita e checa fraude são os consumidores (Fase 4.2). A fase resolve dois problemas clássicos de sistemas financeiros: <b>não perder eventos</b> (Transactional Outbox) e <b>não duplicar transferências</b> (Idempotency-Key).</p>
+<div class="analogy"><b>Analogia:</b> a Transfers é o caixa que carimba o seu pedido de TED e entrega um protocolo (202 + id). O protocolo vai para uma bandeja de saída (outbox) na mesma hora em que o pedido é arquivado. Um office-boy (o publicador) leva a bandeja ao malote (Kafka) de tempos em tempos. Se o malote não passar, os papéis continuam na bandeja. Se você entregar o mesmo formulário duas vezes (mesma Idempotency-Key), o caixa reconhece e devolve o mesmo protocolo.</div>
+
+<h3>19.1 Uma transferência, passo a passo</h3>
+<pre><code>Cliente ── POST /api/v1/transfers + Bearer + Idempotency-Key: 7f3c… ──► Gateway (:5100) ──► Transfers API (:5102)
+  ▼ IdempotencyFilter
+    Redis: SET idempotency:transfers:{sub}:7f3c… "processing" NX EX 30
+      ├─ já "completed" com o mesmo corpo  → devolve a resposta guardada + Idempotent-Replayed: true
+      ├─ mesma chave, corpo diferente      → 422 idempotency.key_reused
+      └─ outra requisição ainda executando → 409 + Retry-After: 1
+  ▼ RequestTransferHandler
+    valida → já existe essa chave no banco? (2ª linha de defesa) → Transfer.Request(...) levanta TransferRequested
+  ▼ TransfersDbContext.SaveChangesAsync  ── UMA transação ──
+    INSERT INTO transfers (...)
+    INSERT INTO outbox_messages (topic, key=sourceAccountId, payload=envelope JSON, ...)
+    COMMIT
+  ▼ 202 Accepted + Location: /api/v1/transfers/{id}  { "status": "Requested", ... }
+    (o filtro guarda esta resposta no Redis por 24h)
+
+… até 1 segundo depois, em background …
+  OutboxPublisher: BEGIN; SELECT … FROM outbox_messages WHERE processed_at IS NULL … FOR UPDATE SKIP LOCKED
+                   → Kafka (acks=all, idempotente), chave = conta de origem → partição fixa por conta
+                   → UPDATE processed_at = now(); COMMIT</code></pre>
+
+<h3>19.2 E se algo der errado?</h3>
+<table>
+  <tr><th>Falha</th><th>O que acontece</th><th>Testado?</th></tr>
+  <tr><td>Kafka fora do ar</td><td>A API continua respondendo 202. O evento espera no outbox (<code>attempts</code> e <code>last_error</code> preenchidos) e é publicado quando o Kafka volta.</td><td>Sim, parando o container de verdade</td></tr>
+  <tr><td>Processo cai depois do commit, antes de publicar</td><td>A linha continua pendente no banco e outro ciclo (ou outra réplica) publica.</td><td>Pela construção (SKIP LOCKED + processed_at)</td></tr>
+  <tr><td>Processo cai depois de publicar, antes de marcar</td><td>A mensagem é publicada <b>de novo</b>: at-least-once. Por isso os consumidores terão Inbox (4.2).</td><td>Documentado</td></tr>
+  <tr><td>Cliente reenvia (timeout, duplo clique)</td><td>Mesma resposta, sem nova transferência.</td><td>Sim, inclusive 8 requisições simultâneas</td></tr>
+  <tr><td>Redis fora do ar</td><td><b>Fail-open</b>: segue sem cache; o índice único do banco impede a duplicata.</td><td>Sim, apontando para uma porta vazia</td></tr>
+  <tr><td>Mensagem "envenenada" (sempre falha)</td><td>Depois de 10 tentativas sai da fila, com log <code>Critical</code>, para não travar as outras.</td><td>Pela configuração (MaxAttempts)</td></tr>
+</table>
+
+<h3>19.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Camada</th><th>Para que serve</th></tr>
+  <tr><td><code>building-blocks/NovaBank.Contracts</code></td><td>Contratos</td><td><code>EventEnvelope&lt;T&gt;</code>, <code>TransferRequestedV1</code>, nomes dos tópicos e o JSON Schema do evento. É a "API pública" assíncrona.</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Messaging/Outbox/</code></td><td>Compartilhado</td><td><code>OutboxMessage</code> (a linha), <code>AddOutbox()</code> (mapeamento + índice parcial) e <code>OutboxPublisher&lt;TContext&gt;</code> (BackgroundService).</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Messaging/Kafka/KafkaProducer.cs</code></td><td>Compartilhado</td><td>Produtor Confluent.Kafka com <code>Acks.All</code> e <code>EnableIdempotence</code>.</td></tr>
+  <tr><td><code>Transfers.Domain/Transfers/Transfer.cs</code></td><td>Domain</td><td>Agregado: nasce <code>Requested</code>, valida contas e valor, levanta <code>TransferRequested</code>.</td></tr>
+  <tr><td><code>Transfers.Application/Transfers/TransferUseCases.cs</code></td><td>Application</td><td>Casos de uso injetados direto (sem MediatR: com dois casos de uso, o mediator não se paga).</td></tr>
+  <tr><td><code>Transfers.Infrastructure/Persistence/TransfersDbContext.cs</code></td><td>Infrastructure</td><td>No <code>SaveChanges</code>, transforma eventos de domínio em linhas do outbox, na mesma transação.</td></tr>
+  <tr><td><code>Transfers.Infrastructure/Messaging/TransferEventMapper.cs</code></td><td>Infrastructure</td><td>Evento de domínio → evento de integração V1 (chave, tópico, envelope).</td></tr>
+  <tr><td><code>Transfers.Infrastructure/Idempotency/RedisIdempotencyStore.cs</code></td><td>Infrastructure</td><td>Estados "processing" e "completed" no Redis, com fail-open.</td></tr>
+  <tr><td><code>Transfers.Api/Idempotency/IdempotencyFilter.cs</code></td><td>Api</td><td>Endpoint filter: valida a chave, compara o hash do corpo, executa num buffer e guarda os bytes exatos da resposta.</td></tr>
+  <tr><td><code>services/gateway/.../appsettings.json</code></td><td>Gateway</td><td>Rota <code>/api/v1/transfers/**</code> e CORS liberando o header <code>Idempotency-Key</code>.</td></tr>
+  <tr><td><code>docs/adr/0007-...</code></td><td>Docs</td><td>Decisões e alternativas (publicar direto, CDC/Debezium, MassTransit, idempotência só no banco).</td></tr>
+</table>
+
+<h3>19.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="outbox-pratica">
+  <div class="card-head"><h4>Transactional Outbox na prática</h4><span class="badge ok">Em uso — Fase 4.1</span></div>
+  <dl>
+    <dt>O problema (dual write)</dt><dd>Banco e Kafka não compartilham transação. "Salvar e depois publicar" perde o evento se o processo cair no meio. "Publicar e depois salvar" cria um evento de algo que não existe.</dd>
+    <dt>A solução</dt><dd>O evento vira uma <b>linha</b> na tabela <code>outbox_messages</code>, gravada no mesmo <code>COMMIT</code> da transferência. Ou os dois existem, ou nenhum.</dd>
+    <dt>O publicador</dt><dd>Um <code>BackgroundService</code> lê lotes com <code>FOR UPDATE SKIP LOCKED</code>: cada réplica trava as linhas que pegou e as outras <b>pulam</b> essas linhas, sem esperar. Publicou, marca <code>processed_at</code>.</dd>
+    <dt>Ordem</dt><dd>Se uma mensagem falha, o lote <b>para ali</b>. Publicar as seguintes passaria eventos novos na frente dos antigos.</dd>
+    <dt>Índice parcial</dt><dd><code>CREATE INDEX … WHERE processed_at IS NULL</code>: o índice só contém as pendentes, então continua pequeno mesmo com milhões de linhas já publicadas.</dd>
+    <dt>Garantia</dt><dd><b>At-least-once</b>: nunca perde, mas pode repetir. Quem consome precisa ser idempotente (Inbox).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="idempotency-key">
+  <div class="card-head"><h4>Idempotency-Key em duas camadas</h4><span class="badge ok">Em uso — Fase 4.1</span></div>
+  <dl>
+    <dt>Ideia</dt><dd>O <b>cliente</b> gera uma chave por operação (um UUID) e reenvia a mesma em toda retentativa. O servidor usa a chave para reconhecer "é o mesmo pedido".</dd>
+    <dt>Camada 1: Redis</dt><dd><code>SET chave "processing" NX EX 30</code> é atômico: entre 8 requisições simultâneas, só uma ganha. Ao terminar, grava a resposta pronta (status, corpo, Location) por 24h.</dd>
+    <dt>Hash do corpo</dt><dd>Guardamos o SHA-256 do corpo. Mesma chave com valor diferente não é retentativa, é erro do cliente: 422.</dd>
+    <dt>Camada 2: banco</dt><dd>Índice único <code>(requested_by, idempotency_key)</code>. Se o Redis perder a chave ou estiver fora, o banco ainda impede a duplicata.</dd>
+    <dt>Fail-open × fail-closed</dt><dd>Com o Redis fora, preferimos <b>seguir</b> (fail-open), porque existe a segunda camada. Sem ela, o certo seria recusar (fail-closed). A escolha depende de haver outra garantia.</dd>
+    <dt>O que não fica guardado</dt><dd>Erros 5xx e exceções (inclusive validação) <b>liberam</b> a chave: o cliente pode corrigir e tentar de novo.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="contratos-eventos">
+  <div class="card-head"><h4>Contratos de eventos: envelope, versão e JSON Schema</h4><span class="badge ok">Em uso — Fase 4.1</span></div>
+  <dl>
+    <dt>Domínio × integração</dt><dd><code>TransferRequested</code> é interno e pode mudar à vontade. <code>TransferRequestedV1</code> é público e congelado. O <code>TransferEventMapper</code> traduz um no outro.</dd>
+    <dt>Envelope</dt><dd>Inspirado no CloudEvents: <code>id</code> (para deduplicar), <code>type</code>, <code>version</code>, <code>occurredAt</code>, <code>correlationId</code> e <code>data</code>.</dd>
+    <dt>Versionamento</dt><dd>Adicionar campo opcional é compatível. Renomear ou remover <b>não é</b>: vira <code>V2</code>, publicada em paralelo até os consumidores migrarem.</dd>
+    <dt>Teste de contrato</dt><dd>O JSON real é validado contra o schema (<code>additionalProperties: false</code>). Renomear uma propriedade quebra o teste <b>no CI</b>, antes de quebrar o serviço de outro time.</dd>
+    <dt>Chave de partição</dt><dd><code>sourceAccountId</code>: todos os eventos de uma conta caem na mesma partição e são consumidos em ordem.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="api-assincrona">
+  <div class="card-head"><h4>API assíncrona: 202 Accepted</h4><span class="badge ok">Em uso — Fase 4.1</span></div>
+  <dl>
+    <dt>201 × 202</dt><dd><b>201 Created</b>: o recurso existe e está pronto. <b>202 Accepted</b>: o pedido foi aceito, mas o processamento ainda vai acontecer. O <code>Location</code> aponta onde acompanhar.</dd>
+    <dt>Por que assíncrono</dt><dd>Se a Transfers chamasse a Accounts por HTTP, uma queda da Accounts derrubaria as transferências (<b>acoplamento temporal</b>). Com eventos, o pedido espera no Kafka.</dd>
+    <dt>Para o frontend (4.5)</dt><dd>Mostrar "Transferência em processamento" e consultar o status (polling) ou receber por push (SignalR).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="kafka-producer">
+  <div class="card-head"><h4>Produtor Kafka confiável</h4><span class="badge ok">Em uso — Fase 4.1</span></div>
+  <dl>
+    <dt><code>Acks = All</code></dt><dd>O broker só confirma depois que todas as réplicas em sincronia gravaram. Com <code>acks=1</code>, a queda do líder logo após confirmar perde a mensagem.</dd>
+    <dt><code>EnableIdempotence</code></dt><dd>Cada mensagem leva um número de sequência; se o produtor reenviar por timeout, o broker descarta a cópia. Também mantém a ordem dentro da partição.</dd>
+    <dt>Singleton</dt><dd>O produtor mantém conexões e um buffer interno: é caro de criar e thread-safe. Um por processo.</dd>
+    <dt>Headers</dt><dd><code>message-id</code>, <code>event-type</code> e <code>correlation-id</code>: dá para filtrar e rastrear sem abrir o corpo.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="bug-throw-on-bad-request">
+  <div class="card-head"><h4>Bug real: 500 em vez de 400 só em Development</h4><span class="badge ok">Corrigido — Fase 4.1</span></div>
+  <dl>
+    <dt>Sintoma</dt><dd>No teste de ponta a ponta, um POST sem <code>Idempotency-Key</code> devolveu <b>500</b>. Nos testes de integração, o mesmo caso dava 400.</dd>
+    <dt>Causa</dt><dd>Em <code>Development</code>, o ASP.NET liga <code>RouteHandlerOptions.ThrowOnBadRequest</code>: falhas de binding (header obrigatório ausente, JSON quebrado) viram <code>BadHttpRequestException</code>. O nosso <code>GlobalExceptionHandler</code> não conhecia essa exceção e a tratava como erro inesperado. Os testes rodam em <code>Testing</code>, onde a opção fica desligada.</dd>
+    <dt>Correção</dt><dd>O handler mapeia <code>BadHttpRequestException</code> para o status que vem nela (400). O header ficou opcional no binding, e quem o exige é o filtro, com mensagem clara. A <b>Accounts tinha o mesmo bug</b> (JSON inválido em dev dava 500) e foi corrigida junto.</dd>
+    <dt>Lição</dt><dd>As fábricas de teste agora ligam <code>ThrowOnBadRequest</code>, igual ao dev. Sem a correção, 2 testes da Accounts falham: o teste passou a enxergar o problema. <b>Ambiente de teste diferente do real esconde bugs.</b></dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>19.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Testes .NET</td><td>143 (eram 104): Transfers com 19 unitários (incluindo o contrato contra o JSON Schema) e 19 de integração com <b>PostgreSQL, Redis e Kafka reais</b> (Testcontainers, sobem em paralelo em ~8s); gateway com 12.</td></tr>
+  <tr><td>Teste de ponta a ponta</td><td>Token real do Keycloak, via gateway: 401 sem token, 202, replay idêntico, 422, 400 sem chave, 400 com JSON quebrado, 404 para outro cliente; evento lido no Kafka real (partição, chave, headers, mesmo correlation id).</td></tr>
+  <tr><td>Resiliência</td><td>Kafka parado → API respondeu 202, evento ficou pendente (1 tentativa, erro registrado) e foi entregue <b>uma vez</b> quando o Kafka voltou.</td></tr>
+  <tr><td>Container</td><td>Imagem <code>novabank/transfers-api</code> (chiseled, com a lib nativa do Kafka) rodando no compose com <code>npm run apps:up</code>.</td></tr>
+</table>
+
+<h3>19.6 Como explorar sozinho</h3>
+<ol>
+  <li>Suba a infra e rode a Transfers (<code>dotnet run --project services/transfers/src/NovaBank.Transfers.Api</code>). Abra http://localhost:5102/scalar, faça login em <b>Authorize</b> e chame o POST com um header <code>Idempotency-Key</code>.</li>
+  <li>Repita o mesmo POST: veja o header <code>Idempotent-Replayed: true</code> e o mesmo id. Troque o valor mantendo a chave: 422.</li>
+  <li>No Kafka UI (http://localhost:8085), abra o tópico <code>transfers.requested</code>: veja a partição, a chave (conta de origem), os headers e o envelope.</li>
+  <li>No PostgreSQL (<code>docker exec -it novabank-postgres-1 psql -U novabank -d transfers</code>): <code>SELECT topic, processed_at, attempts FROM outbox_messages;</code></li>
+  <li>Pare o Kafka (<code>docker stop novabank-kafka-1</code>), faça um POST, olhe o outbox (<code>processed_at</code> nulo, <code>last_error</code>), religue o Kafka e veja a linha ser publicada.</li>
+  <li>No Redis (<code>docker exec -it novabank-redis-1 redis-cli -a novabank_dev</code>): <code>KEYS idempotency:*</code> e <code>TTL &lt;chave&gt;</code>.</li>
+  <li><b>Exercício:</b> crie o evento <code>TransferRequestedV2</code> com um campo novo obrigatório <code>description</code>, o schema v2 e um teste de contrato. Depois responda: por que não basta adicionar o campo na V1?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">20. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -1522,7 +1669,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <details class="qa"><summary>Quais os tempos de vida da injeção de dependência no ASP.NET Core?</summary>
 <p><b>Transient</b>: nova instância a cada injeção. <b>Scoped</b>: uma por requisição HTTP (o DbContext é scoped). <b>Singleton</b>: uma para toda a aplicação. Cuidado com a <i>captive dependency</i>: um singleton que guarda um scoped.</p></details>
 <details class="qa"><summary>Como evitar transferência duplicada se o cliente reenviar a requisição?</summary>
-<p>Com uma <b>Idempotency-Key</b> enviada pelo cliente. O servidor grava a chave (no Redis ou numa tabela com constraint única) junto com o resultado. Se a mesma chave chegar de novo, devolve o resultado salvo sem reprocessar.</p></details>
+<p>Com uma <b>Idempotency-Key</b> enviada pelo cliente. O servidor grava a chave (no Redis ou numa tabela com constraint única) junto com o resultado. Se a mesma chave chegar de novo, devolve o resultado salvo sem reprocessar. No NovaBank (seção 19) são duas camadas: Redis com <code>SET NX</code> (resposta exata, trata concorrência) e índice único no banco (garantia final). Mesma chave com outro corpo dá 422.</p></details>
 <details class="qa"><summary>Concorrência otimista vs pessimista?</summary>
 <p>A <b>pessimista</b> trava o registro (<code>SELECT ... FOR UPDATE</code>) enquanto usa. É segura, mas reduz o paralelismo. A <b>otimista</b> não trava: grava uma versão e, ao salvar, confere se ela não mudou. Se mudou, lança um conflito e a operação é refeita. O EF Core suporta a otimista com concurrency tokens.</p></details>
 <details class="qa"><summary>O que é Clean Architecture e qual a regra de dependência?</summary>
@@ -1553,6 +1700,18 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <p>A ordem só é garantida <b>dentro de uma partição</b>. Use uma chave consistente (ex.: <code>accountId</code>) para que todos os eventos de uma entidade caiam na mesma partição. Habilite também a idempotência do producer.</p></details>
 <details class="qa"><summary>O que é o padrão Outbox e que problema resolve?</summary>
 <p>Resolve a <b>escrita dupla</b> (banco + broker). O evento é gravado numa tabela outbox na mesma transação do dado de negócio, e um relay publica no broker depois. Isso garante que todo dado salvo gere o seu evento.</p></details>
+<details class="qa"><summary>O que acontece no seu Outbox se o processo cair depois de publicar no Kafka, mas antes de marcar a linha como processada?</summary>
+<p>A linha continua pendente e é publicada <b>de novo</b> no próximo ciclo. Por isso a garantia é <b>at-least-once</b>, não exactly-once. A responsabilidade passa para o consumidor: ele deduplica pelo <code>id</code> do envelope (padrão Inbox), gravando os ids processados na mesma transação do efeito.</p></details>
+<details class="qa"><summary>Para que serve <code>FOR UPDATE SKIP LOCKED</code> no publicador do outbox?</summary>
+<p>Para rodar <b>várias réplicas</b> sem publicar a mesma linha em paralelo. <code>FOR UPDATE</code> trava as linhas lidas até o fim da transação; <code>SKIP LOCKED</code> faz as outras réplicas <b>pularem</b> as linhas travadas em vez de esperar. Cada réplica pega um lote diferente. É o mesmo truque usado para filas em cima do PostgreSQL.</p></details>
+<details class="qa"><summary>Qual a diferença entre evento de domínio e evento de integração?</summary>
+<p>O <b>de domínio</b> é interno ao serviço (ex.: <code>TransferRequested</code>), pode carregar tipos do domínio e mudar a qualquer momento. O <b>de integração</b> é um contrato público entre serviços (ex.: <code>TransferRequestedV1</code>): formato estável, versionado, validado por schema. Traduzir um no outro evita que uma refatoração interna quebre outros times.</p></details>
+<details class="qa"><summary>Por que a API de transferência responde 202 e não 201?</summary>
+<p>Porque o resultado ainda não existe: o pedido foi registrado, mas débito, crédito e antifraude acontecem depois, de forma assíncrona. <b>202 Accepted</b> + <code>Location</code> diz "aceitei, acompanhe aqui". Responder 201 daria a impressão de que o dinheiro já foi movido.</p></details>
+<details class="qa"><summary>O Redis de idempotência caiu. A API deve recusar as transferências ou seguir?</summary>
+<p>Depende de existir outra garantia. No NovaBank há um índice único <code>(usuário, chave)</code> no banco, então a API <b>segue</b> (fail-open) e o banco impede a duplicata; perde-se só o replay exato da resposta. Sem essa segunda camada, o correto seria <b>fail-closed</b> (503), porque duplicar dinheiro é pior que ficar indisponível.</p></details>
+<details class="qa"><summary>Como você impede que uma mudança no formato de um evento quebre outros serviços?</summary>
+<p>Contrato explícito e versionado (<code>V1</code>, <code>V2</code>) num projeto próprio, JSON Schema estrito e <b>teste de contrato</b> no CI validando o JSON real. Só mudanças compatíveis (campo opcional novo) entram na mesma versão; as incompatíveis viram uma nova versão publicada em paralelo. Em escala, um Schema Registry faz essa checagem no próprio broker.</p></details>
 <details class="qa"><summary>O que é uma Dead Letter Queue?</summary>
 <p>Uma fila para onde vão as mensagens que falharam após N tentativas (mensagens “envenenadas”). Ela evita bloquear a fila principal e permite inspecionar e reprocessar depois.</p></details>
 <details class="qa"><summary>Saga: coreografia vs orquestração?</summary>
@@ -1587,12 +1746,13 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">20. Glossário rápido</h2>
+<h2 id="glossario">21. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
   <tr><td>ADR</td><td>Architecture Decision Record: registro de uma decisão de arquitetura e do seu porquê.</td></tr>
   <tr><td>API</td><td>Interface para um programa conversar com outro.</td></tr>
+  <tr><td>At-least-once</td><td>Garantia de entrega “pelo menos uma vez”: nada se perde, mas pode repetir. Exige consumidor idempotente.</td></tr>
   <tr><td>Audiência (aud)</td><td>Claim do JWT que diz para qual API o token foi emitido. Uma API recusa tokens emitidos para outra.</td></tr>
   <tr><td>Backoff exponencial</td><td>Esperar cada vez mais entre as tentativas (1s, 2s, 4s…).</td></tr>
   <tr><td>BEM</td><td>Block, Element, Modifier: convenção de nomes CSS (<code>.card__title--active</code>).</td></tr>
@@ -1611,10 +1771,15 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Design token</td><td>Decisão visual com nome (cor, espaço, raio), usada no lugar de valores soltos.</td></tr>
   <tr><td>DLQ</td><td>Dead Letter Queue: fila de mensagens que falharam.</td></tr>
   <tr><td>DTO</td><td>Data Transfer Object: objeto só para transportar dados.</td></tr>
+  <tr><td>Dual write</td><td>Escrever em dois sistemas sem transação comum (ex.: banco e Kafka). Se um falhar, ficam inconsistentes. O Outbox resolve.</td></tr>
+  <tr><td>Envelope (de evento)</td><td>Metadados que acompanham os dados do evento: id, tipo, versão, data e correlation id.</td></tr>
+  <tr><td>Fail-open / fail-closed</td><td>Quando uma dependência auxiliar cai: seguir sem ela (open) ou recusar a operação (closed).</td></tr>
   <tr><td>Fallback policy</td><td>Regra de autorização aplicada a todo endpoint sem regra explícita. No NovaBank, "exige login" (seguro por padrão).</td></tr>
   <tr><td>Health check</td><td>Endpoint que informa se o serviço está saudável.</td></tr>
   <tr><td>IaC</td><td>Infrastructure as Code.</td></tr>
+  <tr><td>Idempotency-Key</td><td>Header com uma chave única por operação, gerada pelo cliente. Repetir a chave devolve o mesmo resultado, sem reprocessar.</td></tr>
   <tr><td>Idempotente</td><td>Repetir a operação tem o mesmo efeito de executá-la uma vez.</td></tr>
+  <tr><td>JSON Schema</td><td>Especificação que descreve o formato de um JSON (campos, tipos, padrões). Usada para validar contratos de eventos.</td></tr>
   <tr><td>JWKS</td><td>JSON Web Key Set: endpoint com as chaves públicas usadas para validar a assinatura dos tokens.</td></tr>
   <tr><td>KRaft</td><td>Modo do Kafka sem Zookeeper.</td></tr>
   <tr><td>Lost update</td><td>Duas operações simultâneas leem o mesmo dado e uma sobrescreve a alteração da outra.</td></tr>
@@ -1623,6 +1788,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Mobile-first</td><td>Escrever o CSS para o celular primeiro e ampliar para telas maiores com <code>min-width</code>.</td></tr>
   <tr><td>Monorepo</td><td>Um único repositório com vários projetos.</td></tr>
   <tr><td>ORM</td><td>Mapeia objetos do código para tabelas do banco.</td></tr>
+  <tr><td>Outbox (Transactional)</td><td>Tabela onde o evento é gravado na mesma transação do dado; um processo em background publica depois.</td></tr>
   <tr><td>p99</td><td>Percentil 99: 99% das requisições são mais rápidas que esse valor.</td></tr>
   <tr><td>PKCE</td><td>Proof Key for Code Exchange: prova de que quem troca o código pelo token é quem iniciou o login.</td></tr>
   <tr><td>Porta / Adaptador</td><td>Porta é a interface definida pela aplicação; adaptador é a implementação concreta (EF Core, Kafka…).</td></tr>
@@ -1634,6 +1800,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
   <tr><td>Sequence</td><td>Contador atômico do banco de dados (<code>nextval</code>).</td></tr>
   <tr><td>Skeleton</td><td>Forma cinza que ocupa o lugar do conteúdo enquanto ele carrega.</td></tr>
+  <tr><td>SKIP LOCKED</td><td>Opção do PostgreSQL que pula linhas travadas por outra transação em vez de esperar. Permite vários publicadores em paralelo.</td></tr>
   <tr><td>SPA</td><td>Single Page Application: app web que carrega uma vez e troca de tela sem recarregar.</td></tr>
   <tr><td>Supply chain (ataque)</td><td>Comprometer uma dependência para atingir quem a instala.</td></tr>
   <tr><td>Throughput</td><td>Quantidade de trabalho processado por unidade de tempo.</td></tr>
@@ -1646,9 +1813,10 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">21. Histórico de atualizações</h2>
+<h2 id="historico">22. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>09/12/2026</td><td>Fase 4.1</td><td>Seção 19 (Transfers, Outbox e Kafka): uma transferência passo a passo, tabela "e se algo der errado?", arquivos, 6 cartões novos (Outbox na prática, Idempotency-Key em duas camadas, contratos de eventos, 202 Accepted, produtor Kafka confiável, bug real do ThrowOnBadRequest) e números. 6 flashcards de mensageria; cartões de Kafka, Redis, EDA, Outbox e MassTransit atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 20, glossário 21, histórico 22).</td></tr>
   <tr><td>08/12/2026</td><td>Fase 3</td><td>Seção 18 (Segurança e Gateway): o login com PKCE passo a passo, uma chamada atravessando gateway e API, arquivos, 10 cartões novos (401×403×404, BOLA, PKCE, validação de JWT, defesa em profundidade, token bucket, CORS, headers/CSP, OIDC no Angular, testes de segurança) e números. 8 flashcards de segurança; cartões de OAuth2, JWT (com token real), Keycloak, OWASP e YARP marcados como em uso; glossário ampliado e ordenado.</td></tr>
   <tr><td>08/12/2026</td><td>Fase 2</td><td>Seção 17 (Frontend Angular): fluxo de um depósito, arquivos, 10 cartões novos (zoneless, SignalStore, CVA, interceptors, @defer, contrato OpenAPI, acessibilidade, tokens, Vitest, bugs reais) e números (Lighthouse, axe). 9 flashcards de Angular; cartões de Angular, TypeScript, Sass, Signals e Testes atualizados com código real; glossário ampliado.</td></tr>
   <tr><td>08/12/2026</td><td>Fase 1</td><td>Seção 16 (Accounts API arquivo por arquivo), cartões de Value Object, Result pattern, ProblemDetails, concorrência otimista, Minimal APIs e Testcontainers; 9 flashcards novos de backend; selos atualizados.</td></tr>

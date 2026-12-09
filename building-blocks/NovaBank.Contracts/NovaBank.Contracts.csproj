@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Contratos de integração entre microsserviços: os eventos que trafegam no Kafka.
+    São a "API pública" assíncrona de cada serviço: mudanças incompatíveis exigem uma nova versão (V2),
+    nunca alterar a V1 em uso. Os JSON Schemas em Schemas/ documentam e validam o formato.
+  -->
+  <ItemGroup>
+    <None Include="Schemas\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

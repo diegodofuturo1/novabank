@@ -181,6 +181,30 @@ services:
     ports:
       - '${ACCOUNTS_API_PORT:-5101}:8080'
 
+  transfers-api:
+    profiles: ['apps']
+    build:
+      context: ../..
+      dockerfile: services/transfers/src/NovaBank.Transfers.Api/Dockerfile
+    image: novabank/transfers-api:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully # tópicos criados antes do outbox publicar
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__TransfersDb: Host=postgres;Port=5432;Database=transfers;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
+      Kafka__BootstrapServers: kafka:29092 # listener INTERNAL (entre containers)
+      Database__ApplyMigrationsOnStartup: 'true'
+      Auth__Authority: http://keycloak:8080/realms/novabank
+      Auth__RequireHttpsMetadata: 'false'
+    ports:
+      - '${TRANSFERS_API_PORT:-5102}:8080'
+
   gateway:
     profiles: ['apps']
     build:
@@ -189,12 +213,14 @@ services:
     image: novabank/gateway:dev
     depends_on:
       - accounts-api
+      - transfers-api
       - keycloak
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Auth__Authority: http://keycloak:8080/realms/novabank
       Auth__RequireHttpsMetadata: 'false'
       ReverseProxy__Clusters__accounts__Destinations__primary__Address: http://accounts-api:8080
+      ReverseProxy__Clusters__transfers__Destinations__primary__Address: http://transfers-api:8080
     ports:
       - '${GATEWAY_PORT:-5100}:8080'
 

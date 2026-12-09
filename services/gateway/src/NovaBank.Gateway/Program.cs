@@ -23,8 +23,9 @@ var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(allowedOrigins)
     .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-    .WithHeaders("Authorization", "Content-Type", CorrelationIdMiddleware.HeaderName)
-    .WithExposedHeaders(CorrelationIdMiddleware.HeaderName, "Retry-After")
+    // Idempotency-Key: POSTs de dinheiro (transferências) | Location/Idempotent-Replayed: respostas do 202
+    .WithHeaders("Authorization", "Content-Type", CorrelationIdMiddleware.HeaderName, "Idempotency-Key")
+    .WithExposedHeaders(CorrelationIdMiddleware.HeaderName, "Retry-After", "Location", "Idempotent-Replayed")
     .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
 
 // ---- Proxy reverso: rotas e destinos vêm do appsettings (seção ReverseProxy) ----

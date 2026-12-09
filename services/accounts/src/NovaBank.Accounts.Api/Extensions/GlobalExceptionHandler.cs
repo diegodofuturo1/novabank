@@ -28,6 +28,14 @@ public sealed partial class GlobalExceptionHandler(IProblemDetailsService proble
                 Title = "Requisição inválida",
             },
 
+            // Falha de binding (JSON mal formado, parâmetro obrigatório ausente). Em Development o ASP.NET
+            // lança esta exceção (ThrowOnBadRequest) em vez de responder 400 direto: o status certo vem nela.
+            BadHttpRequestException badRequest => Problem(
+                badRequest.StatusCode,
+                "Requisição inválida",
+                "O corpo ou os parâmetros da requisição estão em formato inválido.",
+                "bad_request"),
+
             // Outro processo alterou o registro entre a leitura e a gravação (concorrência otimista).
             DbUpdateConcurrencyException => Problem(
                 StatusCodes.Status409Conflict,
