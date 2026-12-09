@@ -126,6 +126,7 @@
     <li><a href="#fase4-3">O que foi feito na Fase 4.3: Extrato (CQRS) em MongoDB</a></li>
     <li><a href="#fase4-4">O que foi feito na Fase 4.4: Notificações com RabbitMQ e SignalR</a></li>
     <li><a href="#fase4-5">O que foi feito na Fase 4.5: Telas de transferência, extrato e notificações</a></li>
+    <li><a href="#fase5-1">O que foi feito na Fase 5.1: Testes de arquitetura</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -150,7 +151,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
-  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
+  <div class="phase"><span class="badge plan">Em andamento (5.1 ✓)</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 8 — Observabilidade</b>OpenTelemetry, Grafana</div>
@@ -789,7 +790,7 @@ npm run infra:reset   # para e APAGA volumes</code></pre></dd>
         <tr><th>Ferramenta</th><th>Tipo</th><th>Uso</th></tr>
         <tr><td>xUnit + AwesomeAssertions + NSubstitute</td><td>Unitário .NET</td><td>Regras de domínio, handlers</td></tr>
         <tr><td>Testcontainers</td><td>Integração</td><td>Sobe Postgres/Kafka reais em Docker durante o teste</td></tr>
-        <tr><td>NetArchTest</td><td>Arquitetura</td><td>Garante que o Domain não depende de Infrastructure</td></tr>
+        <tr><td>NetArchTest (eNhancedEdition)</td><td>Arquitetura</td><td>Garante que o Domain não depende de Infrastructure, que serviços não se referenciam e mais (38 testes, seção 24)</td></tr>
         <tr><td>Pact</td><td>Contrato</td><td>Produtor e consumidor concordam com o formato da API ou evento</td></tr>
         <tr><td>Vitest + Angular Testing Library</td><td>Unitário Angular</td><td>Componentes, diretivas, pipes, stores e interceptors (73 testes na Fase 2)</td></tr>
         <tr><td>Playwright</td><td>E2E</td><td>Login → transferência → extrato no navegador</td></tr>
@@ -2143,7 +2144,97 @@ Em paralelo, no Shell (área logada):
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">24. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase5-1">24. O que foi feito na Fase 5.1: Testes de arquitetura</h2>
+<p>As regras de arquitetura estavam escritas nos ADRs e dependiam de lembrança e de code review: "o Domain não conhece o banco", "um serviço não referencia outro", "adapters são internos". Agora são <b>testes</b>: se alguém quebrar uma regra, o <code>dotnet test</code> (e o CI) falha e mostra o tipo culpado. É o "SOLID verificável" que o plano pede.</p>
+<div class="analogy"><b>Analogia:</b> a planta de um prédio diz que a parede da escada é corta-fogo. Sem fiscalização, um dia alguém abre uma porta nela para ganhar espaço. O teste de arquitetura é o fiscal que passa todo dia: não constrói nada, mas não deixa a planta virar só um desenho.</div>
+
+<h3>24.1 O que o compilador não pega</h3>
+<pre><code>Compilador:  Accounts.Domain NÃO referencia o projeto Infrastructure → impossível usar tipos de lá ✔
+             mas... alguém adiciona o pacote do EF Core no Domain e escreve
+             "using Microsoft.EntityFrameworkCore;"  → compila! ✘
+
+Teste:       Types.InAssembly(Domain)
+               .Should().NotHaveDependencyOnAny("Microsoft.EntityFrameworkCore", ...)
+               → falha: "NovaBank.Accounts.Domain.Accounts.Account depende de EF Core"</code></pre>
+<p>Nos serviços de projeto único (Statement, Notifications, Fraud) é ainda mais importante: tudo está no mesmo projeto, então só o teste protege a fronteira entre pastas (namespaces).</p>
+
+<h3>24.2 As regras</h3>
+<table>
+  <tr><th>Grupo</th><th>Exemplos</th></tr>
+  <tr><td>Clean Architecture</td><td>Domain sem frameworks e sem conhecer as outras camadas; Application sem EF Core, Kafka, Redis ou HTTP; endpoints não acessam o banco.</td></tr>
+  <tr><td>Convenções</td><td>Domain sem setter público (o estado só muda pelos métodos de negócio); classes <code>sealed</code>; handlers só na Application; adapters <code>internal</code>.</td></tr>
+  <tr><td>Fronteiras de serviço</td><td>Nenhum serviço referencia outro (falam por HTTP ou eventos em <code>NovaBank.Contracts</code>); <code>Contracts</code> e <code>SharedKernel</code> só usam a biblioteca padrão.</td></tr>
+  <tr><td>Projeto único</td><td>Regras de antifraude (Strategy) não conhecem o Redis; só a <code>Projection</code> do Statement fala com o MongoDB.</td></tr>
+</table>
+
+<h3>24.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>tests/architecture/.../Architecture.cs</code></td><td>Catálogo dos assemblies por <b>tipo âncora</b> e o helper <code>ShouldPass</code> (mensagem com os culpados).</td></tr>
+  <tr><td><code>CleanArchitectureTests.cs</code></td><td>Regra da Dependência, rodando para Accounts e Transfers (<code>[Theory]</code>).</td></tr>
+  <tr><td><code>ConventionsTests.cs</code></td><td>Setters, <code>sealed</code>, handlers, validadores, adapters internos.</td></tr>
+  <tr><td><code>ServiceBoundaryTests.cs</code></td><td>Quem referencia quem entre serviços e building blocks (reflexão).</td></tr>
+  <tr><td><code>SingleProjectServicesTests.cs</code></td><td>Fronteiras por namespace nos serviços de projeto único.</td></tr>
+  <tr><td><code>RulesSanityTests.cs</code></td><td>"Teste do teste": as regras falham onde devem falhar.</td></tr>
+  <tr><td><code>docs/adr/0011-testes-de-arquitetura.md</code></td><td>Por que NetArchTest (fork mantido), as regras e as exceções.</td></tr>
+</table>
+
+<h3>24.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="testes-de-arquitetura">
+  <div class="card-head"><h4>Testes de arquitetura (NetArchTest)</h4><span class="badge ok">Em uso — Fase 5.1</span></div>
+  <dl>
+    <dt>O que testam</dt><dd>A <b>estrutura</b> do código, não o comportamento: quem depende de quem, nomes, visibilidade, imutabilidade. Leem os assemblies compilados (com Mono.Cecil), sem executar nada.</dd>
+    <dt>A API</dt><dd>Fluente, como uma frase: <code>Types.InAssembly(x).That().ResideInNamespace("...").Should().NotHaveDependencyOnAny("...").GetResult()</code>.</dd>
+    <dt>Fork mantido</dt><dd>O NetArchTest original parou em 2021; o <code>NetArchTest.eNhancedEdition</code> tem a mesma API, é MIT e explica <b>por que</b> cada tipo falhou.</dd>
+    <dt>Custo</dt><dd>38 testes em menos de 1 s, sem Docker. É barato rodar em todo PR.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="teste-do-teste">
+  <div class="card-head"><h4>"Teste do teste": regra que nunca falha é suspeita</h4><span class="badge ok">Em uso — Fase 5.1</span></div>
+  <dl>
+    <dt>O risco</dt><dd>Uma regra com o namespace digitado errado ("NovaBank.Acounts.Domain") seleciona <b>zero</b> tipos e passa para sempre, protegendo nada.</dd>
+    <dt>Defesa 1</dt><dd><code>ShouldPass</code> falha se a seleção estiver vazia.</dd>
+    <dt>Defesa 2</dt><dd><code>RulesSanityTests</code> aplica as regras onde elas <b>têm</b> que falhar (EF Core na Infrastructure, Redis no adapter).</dd>
+    <dt>Defesa 3</dt><dd><b>Mutação manual</b>: um setter público no <code>Account</code> e um <code>AccountQueries</code> público, de propósito. As duas regras certas falharam, com o nome do tipo; o código foi restaurado. É a ideia do mutation testing (Fase 5.5), feita à mão.</dd>
+    <dt>Tipos âncora</dt><dd><code>typeof(Account).Assembly</code> em vez do nome do assembly em texto: se o tipo mudar de lugar, o teste nem compila.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="excecoes-documentadas">
+  <div class="card-head"><h4>Exceções documentadas e o bug encontrado</h4><span class="badge ok">Em uso — Fase 5.1</span></div>
+  <dl>
+    <dt>Primeira execução: 4 falhas</dt><dd>Duas eram regras largas demais; duas eram uma violação real.</dd>
+    <dt>Regra larga 1</dt><dd>"Nada fora da Application termina em Handler" pegou o <code>GlobalExceptionHandler</code>, que é a convenção do próprio ASP.NET (<code>IExceptionHandler</code>). Virou exceção explícita na regra.</dd>
+    <dt>Regra larga 2</dt><dd>"Adapters são internal" pegou o <code>DbContext</code>, que implementa a porta <code>IUnitOfWork</code> mas precisa ser público para o <code>dotnet ef</code> e o health check. Também virou exceção, com o motivo num comentário.</dd>
+    <dt>Violação real</dt><dd>O <code>RedisIdempotencyStore</code> era público só por descuido (ninguém fora da Infrastructure o usa). Virou <code>internal</code> e os 22 testes de integração da Transfers continuaram verdes.</dd>
+    <dt>A lição</dt><dd>Exceção não é "desligar a regra": fica no código, explicada, e só para o caso específico.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>24.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Testes de arquitetura</td><td>38 casos: 19 regras (várias rodando uma vez por serviço) + 3 testes de sanidade, em menos de 1 s.</td></tr>
+  <tr><td>Testes .NET no total</td><td>292 (eram 254).</td></tr>
+  <tr><td>Violação real encontrada</td><td>1 (<code>RedisIdempotencyStore</code> público), corrigida.</td></tr>
+  <tr><td>CI</td><td>O workflow do .NET também roda quando só <code>tests/architecture/**</code> muda.</td></tr>
+</table>
+
+<h3>24.6 Como explorar sozinho</h3>
+<ol>
+  <li>Rode <code>dotnet test tests/architecture/NovaBank.ArchitectureTests</code> e veja os nomes dos casos (<code>service: Accounts</code>, <code>service: Transfers</code>).</li>
+  <li>Troque <code>private set</code> por <code>set</code> em <code>Account.HolderName</code> e rode de novo. Leia a mensagem: ela aponta o tipo. Desfaça.</li>
+  <li>No <code>StatementEndpoints</code>, adicione <code>using MongoDB.Driver;</code> e use um tipo dele. Qual regra falha?</li>
+  <li><b>Exercício:</b> escreva a regra "eventos de domínio (<code>AccountEvents.cs</code>) são <code>record</code>s imutáveis". Dica: <code>BeImmutableExternally</code> e <code>ResideInNamespace</code>. Ela passa hoje?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">25. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -2215,6 +2306,12 @@ Em paralelo, no Shell (área logada):
 <details class="qa"><summary>Qual a diferença entre 401 e 403?</summary>
 <p>O <b>401</b> significa que você não está autenticado (sem token ou com token inválido). O <b>403</b> significa que você está autenticado, mas não tem permissão para aquele recurso.</p></details>
 
+<details class="qa"><summary>Como garantir que a Clean Architecture não se degrade com o tempo?</summary>
+<p>Com <b>testes de arquitetura</b> (NetArchTest ou ArchUnitNET) rodando no CI. O compilador só barra referências entre projetos; o teste olha o uso de tipos e bibliotecas: "o Domain não depende de EF Core", "a Application não conhece a Infrastructure", "adapters são internal". No NovaBank são 38 testes, em menos de 1 s, e na primeira execução já acharam um adapter público por descuido.</p></details>
+<details class="qa"><summary>Como você sabe que um teste de arquitetura não está passando "sem testar nada"?</summary>
+<p>Três defesas: a regra falha se a seleção de tipos vier vazia (namespace digitado errado); há testes que aplicam as regras onde elas <b>devem</b> falhar; e fiz mutação manual (um setter público de propósito) para ver a regra certa falhar com o nome do tipo. Os assemblies são achados por tipos âncora (<code>typeof(Account).Assembly</code>), então mover um tipo quebra a compilação, em vez de passar silenciosamente.</p></details>
+<details class="qa"><summary>Como impedir que microsserviços virem um "monólito distribuído"?</summary>
+<p>Nenhum serviço referencia o código de outro: eles conversam por HTTP ou por eventos cujo formato fica num projeto de contratos que só depende da biblioteca padrão. No NovaBank, um teste de arquitetura confere as referências de todos os assemblies de serviço. Se a Transfers referenciasse a Accounts, uma mudança interna numa quebraria a outra, e elas teriam que ser implantadas juntas.</p></details>
 <h3>Mensageria e Arquitetura</h3>
 <details class="qa"><summary>Quando usar Kafka e quando usar RabbitMQ?</summary>
 <p>Use o Kafka para <b>eventos</b>: alto volume, vários consumidores independentes, replay e ordem por chave. Use o RabbitMQ para <b>tarefas e comandos</b>: roteamento flexível, retry, DLQ e consumo competitivo. Veja o ADR-0003.</p></details>
@@ -2303,7 +2400,7 @@ Em paralelo, no Shell (área logada):
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">25. Glossário rápido</h2>
+<h2 id="glossario">26. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -2378,6 +2475,9 @@ Em paralelo, no Shell (área logada):
   <tr><td>Push</td><td>O servidor avisa o cliente na hora (no NovaBank, SignalR sobre WebSocket).</td></tr>
   <tr><td>Scroll virtual</td><td>Renderizar só as linhas visíveis de uma lista longa, reciclando-as ao rolar.</td></tr>
   <tr><td>Wizard (assistente)</td><td>Fluxo dividido em passos curtos (destinatário → valor → confirmação → resultado).</td></tr>
+  <tr><td>Teste de arquitetura</td><td>Teste que verifica a estrutura do código (dependências, nomes, visibilidade), não o comportamento.</td></tr>
+  <tr><td>Tipo âncora</td><td>Um tipo usado para achar o assembly no teste (<code>typeof(Account).Assembly</code>): se ele mudar de lugar, o teste nem compila.</td></tr>
+  <tr><td>Monólito distribuído</td><td>Microsserviços tão acoplados (código compartilhado, deploy conjunto) que têm os custos dos dois mundos e os benefícios de nenhum.</td></tr>
   <tr><td>Realm</td><td>No Keycloak, um espaço isolado de usuários, clients, papéis e configurações.</td></tr>
   <tr><td>Reverse proxy</td><td>Servidor que recebe requisições e as repassa aos serviços internos.</td></tr>
   <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
@@ -2398,9 +2498,10 @@ Em paralelo, no Shell (área logada):
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">26. Histórico de atualizações</h2>
+<h2 id="historico">27. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>09/12/2026</td><td>Fase 5.1</td><td>Seção 24 (Testes de arquitetura): o que o compilador não pega, as regras, arquivos, 3 cartões novos (NetArchTest, teste do teste, exceções documentadas e o bug encontrado) e números. 3 flashcards de .NET; Fase 5 em andamento; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 25, glossário 26, histórico 27).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.5</td><td>Seção 23 (Telas de transferência, extrato e notificações): uma transferência pela tela, o endpoint de destinatário no backend, arquivos, 6 cartões novos (push + polling, idempotência no front, scroll virtual, biblioteca sob demanda e budget, atualização otimista, wizard com store de componente) e números. 5 flashcards de Angular; Fase 4 marcada como concluída; glossário ampliado. Seções seguintes renumeradas (entrevista 24, glossário 25, histórico 26).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.4</td><td>Seção 22 (Notificações com RabbitMQ e SignalR): uma transferência virando aviso, testes com containers reais, arquivos, 5 cartões novos (evento × comando, RabbitMQ na prática, retry com TTL e DLQ, SignalR na prática, bug do binder de arrays) e números. 5 flashcards; cartões de RabbitMQ, SignalR e MassTransit atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 23, glossário 24, histórico 25).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.3</td><td>Seção 21 (Extrato em MongoDB): um depósito chegando ao extrato, testes com containers reais, arquivos, 6 cartões novos (CQRS entre serviços, interceptor do EF Core, tolerant reader, paginação por cursor, MongoDB na prática, backfill) e números. 5 flashcards; cartões de MongoDB e CQRS atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 22, glossário 23, histórico 24).</td></tr>
