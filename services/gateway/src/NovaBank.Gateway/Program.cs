@@ -24,7 +24,9 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(allowedOrigins)
     .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
     // Idempotency-Key: POSTs de dinheiro (transferências) | Location/Idempotent-Replayed: respostas do 202
-    .WithHeaders("Authorization", "Content-Type", CorrelationIdMiddleware.HeaderName, "Idempotency-Key")
+    // X-Requested-With e X-SignalR-User-Agent: o cliente SignalR do navegador manda no negotiate (hub de notificações)
+    .WithHeaders(
+        "Authorization", "Content-Type", CorrelationIdMiddleware.HeaderName, "Idempotency-Key", "X-Requested-With", "X-SignalR-User-Agent")
     .WithExposedHeaders(CorrelationIdMiddleware.HeaderName, "Retry-After", "Location", "Idempotent-Replayed")
     .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
 

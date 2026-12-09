@@ -60,6 +60,21 @@ public sealed class GatewayTests(GatewayFactory factory) : IClassFixture<Gateway
     }
 
     [Fact]
+    public async Task Hub_TokenNaQueryString_EAceitoSoNasRotasDeHub()
+    {
+        // WebSocket no navegador não manda header: o cliente SignalR põe o token em ?access_token=
+        var token = Uri.EscapeDataString(TestTokens.Customer("52998224725", $"u{Guid.NewGuid():N}"));
+        var anonymous = factory.CreateClient();
+
+        var hub = await anonymous.PostAsync($"/hubs/notifications/negotiate?negotiateVersion=1&access_token={token}", null, Ct);
+        var api = await anonymous.GetAsync($"/api/v1/notifications?access_token={token}", Ct);
+
+        hub.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await hub.Content.ReadFromJsonAsync<EchoResponse>(Ct))!.Path.Should().Be("/hubs/notifications/negotiate");
+        api.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "fora de /hubs, token na URL vazaria em logs e no Referer");
+    }
+
+    [Fact]
     public async Task SemCorrelationId_GatewayCriaUmEEnviaAoServico()
     {
         var response = await Authenticated().GetAsync(AccountsUrl, Ct);

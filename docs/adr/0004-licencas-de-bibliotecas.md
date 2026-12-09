@@ -24,6 +24,7 @@ Num banco, usar uma biblioteca fora dos termos da licença é risco jurídico. O
 - **FluentAssertions → AwesomeAssertions:** fork comunitário Apache-2.0 com a mesma API (`.Should()`).
 - **MassTransit (Fase 4):** avaliar no início da fase. Opções: v8 (livre, suporte até o fim de 2026), Wolverine, ou o cliente RabbitMQ oficial direto.
   - _Atualização (Fase 4.1):_ o Outbox do Kafka foi implementado à mão (ADR-0007), sem MassTransit.
+  - _Atualização (Fase 4.4):_ RabbitMQ com o cliente oficial **RabbitMQ.Client 7** (ADR-0010). O MassTransit 8 perde o suporte no fim de 2026.
 - **JsonSchema.Net → NJsonSchema (MIT):** usado só nos testes de contrato dos eventos (ADR-0007).
 
 ## Alternativas consideradas

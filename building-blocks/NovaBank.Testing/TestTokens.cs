@@ -36,13 +36,20 @@ public static class TestTokens
         IEnumerable<string> roles,
         string audience = Audience,
         DateTime? expires = null,
-        bool forged = false)
+        bool forged = false,
+        string? subject = null,
+        string? email = null)
     {
         var claims = new List<Claim>
         {
-            new(NovaBankClaims.Subject, Guid.NewGuid().ToString()),
+            new(NovaBankClaims.Subject, subject ?? Guid.NewGuid().ToString()),
             new(NovaBankClaims.Username, username),
         };
+        if (email is not null)
+        {
+            claims.Add(new Claim(NovaBankClaims.Email, email));
+        }
+
         if (cpf is not null)
         {
             claims.Add(new Claim(NovaBankClaims.Cpf, cpf));

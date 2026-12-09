@@ -32,6 +32,13 @@
   <Folder Name="/services/gateway/tests/">
     <Project Path="services/gateway/tests/NovaBank.Gateway.Tests/NovaBank.Gateway.Tests.csproj" />
   </Folder>
+  <Folder Name="/services/notifications/" />
+  <Folder Name="/services/notifications/src/">
+    <Project Path="services/notifications/src/NovaBank.Notifications.Api/NovaBank.Notifications.Api.csproj" />
+  </Folder>
+  <Folder Name="/services/notifications/tests/">
+    <Project Path="services/notifications/tests/NovaBank.Notifications.Tests/NovaBank.Notifications.Tests.csproj" />
+  </Folder>
   <Folder Name="/services/statement/" />
   <Folder Name="/services/statement/src/">
     <Project Path="services/statement/src/NovaBank.Statement.Api/NovaBank.Statement.Api.csproj" />

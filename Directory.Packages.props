@@ -39,6 +39,10 @@
     <PackageVersion Include="StackExchange.Redis" Version="3.5.0" />
     <!-- Read model do extrato (Statement). Apache-2.0 -->
     <PackageVersion Include="MongoDB.Driver" Version="3.14.1" />
+    <!-- Filas de comandos (Notifications). Cliente oficial, Apache-2.0/MPL-2.0; MassTransit 9 é comercial (ADR 0010) -->
+    <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
+    <!-- SMTP (e-mail de notificação). MIT -->
+    <PackageVersion Include="MailKit" Version="5.1.0" />
   </ItemGroup>
 
   <!-- Gateway -->
@@ -60,6 +64,8 @@
     <PackageVersion Include="Testcontainers.Kafka" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MongoDb" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
     <!-- Validação dos contratos de eventos (JSON Schema). MIT; o JsonSchema.Net mudou para licença própria (ADR 0004) -->
     <PackageVersion Include="NJsonSchema" Version="11.6.2" />
   </ItemGroup>

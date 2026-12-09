@@ -45,6 +45,7 @@ public sealed class FraudRulesTests
 
         verdict.Approved.Should().BeFalse();
         verdict.Code.Should().Be("fraud.amount_above_limit");
+        verdict.Reason.Should().Be("O valor ultrapassa o limite de R$ 5.000,00 por transferência.", "formato brasileiro em qualquer servidor");
     }
 
     [Fact]

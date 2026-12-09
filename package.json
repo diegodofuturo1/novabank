@@ -12,7 +12,7 @@
     "infra:ps": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env ps",
     "infra:logs": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env logs -f",
     "apps:up": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps up -d --build",
-    "apps:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps rm --stop --force accounts-api transfers-api fraud-worker statement-api gateway",
+    "apps:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps rm --stop --force accounts-api transfers-api fraud-worker statement-api notifications-api gateway",
     "web:start": "npm --prefix frontend start",
     "web:test": "npm --prefix frontend run test:ci"
   },

@@ -26,6 +26,13 @@ public sealed record FraudVerdict(bool Approved, string? Code = null, string? Re
     public static readonly FraudVerdict Pass = new(true);
 
     public static FraudVerdict Reject(string code, string reason) => new(false, code, reason);
+
+    /// <summary>
+    /// "R$ 5.000,00" sem depender da cultura do servidor: a imagem chiseled roda sem dados de cultura
+    /// (globalization invariant) e "{valor:N2}" sairia "5,000.00" no container e "5.000,00" no Windows.
+    /// </summary>
+    public static string Brl(decimal amount) =>
+        "R$ " + amount.ToString("N2", new System.Globalization.NumberFormatInfo { NumberDecimalSeparator = ",", NumberGroupSeparator = "." });
 }
 
 /// <summary>
@@ -52,7 +59,7 @@ public sealed class MaxAmountRule(IOptions<FraudSettings> settings) : IFraudRule
         ArgumentNullException.ThrowIfNull(transfer);
         var limit = settings.Value.MaxAmountPerTransfer;
         return Task.FromResult(transfer.Amount > limit
-            ? FraudVerdict.Reject("fraud.amount_above_limit", $"O valor ultrapassa o limite de {limit:N2} por transferência.")
+            ? FraudVerdict.Reject("fraud.amount_above_limit", $"O valor ultrapassa o limite de {FraudVerdict.Brl(limit)} por transferência.")
             : FraudVerdict.Pass);
     }
 }
@@ -97,7 +104,7 @@ public sealed class DailyLimitRule(IFraudCounters counters, IOptions<FraudSettin
         }
 
         await counters.IncrementAsync(key, -cents, TimeSpan.FromDays(2), cancellationToken);
-        return FraudVerdict.Reject("fraud.daily_limit_exceeded", $"Limite diário de {settings.Value.DailyLimit:N2} atingido.");
+        return FraudVerdict.Reject("fraud.daily_limit_exceeded", $"Limite diário de {FraudVerdict.Brl(settings.Value.DailyLimit)} atingido.");
     }
 }
 

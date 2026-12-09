@@ -65,6 +65,7 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("ReverseProxy:Clusters:accounts:Destinations:primary:Address", BackendAddress);
         builder.UseSetting("ReverseProxy:Clusters:transfers:Destinations:primary:Address", BackendAddress);
         builder.UseSetting("ReverseProxy:Clusters:statement:Destinations:primary:Address", BackendAddress);
+        builder.UseSetting("ReverseProxy:Clusters:notifications:Destinations:primary:Address", BackendAddress);
         builder.ConfigureTestServices(services => services.UseTestTokens());
     }
 
