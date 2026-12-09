@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
+import { authCallbackRedirect, authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
 import { Shell } from './layout/shell';
 
 /**
@@ -8,6 +8,8 @@ import { Shell } from './layout/shell';
  * As páginas usam `export default`, por isso o import() não precisa de `.then(m => m.Pagina)`.
  */
 export const routes: Routes = [
+  // Volta do Keycloak: o login já foi concluído pelo app initializer; só decide para onde ir
+  { path: 'callback', redirectTo: authCallbackRedirect },
   {
     path: 'login',
     canMatch: [guestGuard],

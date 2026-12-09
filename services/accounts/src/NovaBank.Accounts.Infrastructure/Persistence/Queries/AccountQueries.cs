@@ -10,9 +10,16 @@ namespace NovaBank.Accounts.Infrastructure.Persistence.Queries;
 /// </summary>
 internal sealed class AccountQueries(AccountsDbContext db) : IAccountQueries
 {
-    public async Task<AccountResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<AccountResponse?> GetByIdAsync(Guid id, string? holderCpf, CancellationToken cancellationToken)
     {
-        var account = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+        var query = db.Accounts.AsNoTracking().Where(a => a.Id == id);
+        if (holderCpf is not null)
+        {
+            var holder = Cpf.FromTrusted(holderCpf);
+            query = query.Where(a => a.HolderCpf == holder);
+        }
+
+        var account = await query.FirstOrDefaultAsync(cancellationToken);
         return account is null ? null : AccountResponse.From(account);
     }
 

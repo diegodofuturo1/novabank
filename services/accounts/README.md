@@ -4,14 +4,16 @@ Microsserviço responsável por **contas correntes**: abertura, consulta de sald
 
 ## Endpoints (`/api/v1/accounts`)
 
-| Método | Rota                            | Descrição               | Respostas               |
-| ------ | ------------------------------- | ----------------------- | ----------------------- |
-| POST   | `/`                             | Abre uma conta          | 201, 400, 409           |
-| GET    | `/{id}`                         | Consulta conta e saldo  | 200, 404                |
-| GET    | `/?cpf=&page=&pageSize=`        | Lista contas (paginado) | 200, 400                |
-| POST   | `/{id}/deposits`                | Deposita                | 200, 400, 404, 422      |
-| POST   | `/{id}/withdrawals`             | Saca                    | 200, 400, 404, 409, 422 |
-| GET    | `/health/live`, `/health/ready` | Liveness / readiness    | 200, 503                |
+Todas as rotas exigem `Authorization: Bearer <token do Keycloak>` (401 sem ele). Os health checks são públicos.
+
+| Método | Rota                            | Quem pode                                      | Respostas                         |
+| ------ | ------------------------------- | ---------------------------------------------- | --------------------------------- |
+| POST   | `/`                             | `customer` no próprio CPF; `admin` em qualquer | 201, 400, 401, 403, 409           |
+| GET    | `/{id}`                         | titular ou `admin` (outros recebem 404)        | 200, 401, 404                     |
+| GET    | `/?cpf=&page=&pageSize=`        | `customer`: só as próprias; `admin`: todas     | 200, 400, 401, 403                |
+| POST   | `/{id}/deposits`                | só o titular (`customer`)                      | 200, 400, 401, 403, 404, 422      |
+| POST   | `/{id}/withdrawals`             | só o titular (`customer`)                      | 200, 400, 401, 403, 404, 409, 422 |
+| GET    | `/health/live`, `/health/ready` | público                                        | 200, 503                          |
 
 Erros seguem o padrão **ProblemDetails (RFC 9457)**, com um `code` estável para o frontend:
 
@@ -25,24 +27,26 @@ Erros seguem o padrão **ProblemDetails (RFC 9457)**, com um `code` estável par
 }
 ```
 
-| Status | Quando                                                                 |
-| ------ | ---------------------------------------------------------------------- |
-| 400    | Entrada inválida (FluentValidation ou Value Object inválido, ex.: CPF) |
-| 404    | Conta não encontrada                                                   |
-| 409    | CPF já cadastrado ou conflito de concorrência (tente de novo)          |
-| 422    | Regra de negócio violada (saldo insuficiente, conta inativa)           |
+| Status | Quando                                                                   |
+| ------ | ------------------------------------------------------------------------ |
+| 400    | Entrada inválida (FluentValidation ou Value Object inválido, ex.: CPF)   |
+| 401    | Sem token, ou token inválido (assinatura, emissor, audiência, validade)  |
+| 403    | Sem o papel exigido, ou operação em recurso de outra pessoa (`access.*`) |
+| 404    | Conta não encontrada, ou conta de outro cliente (não revela que existe)  |
+| 409    | CPF já cadastrado ou conflito de concorrência (tente de novo)            |
+| 422    | Regra de negócio violada (saldo insuficiente, conta inativa)             |
 
 ## Arquitetura
 
 ```
 src/
 ├── NovaBank.Accounts.Domain          Account (agregado), Money, Cpf, AccountNumber (value objects), eventos
-├── NovaBank.Accounts.Application     Commands/Queries (MediatR), validadores, behaviors, portas
+├── NovaBank.Accounts.Application     Commands/Queries (MediatR), validadores, behaviors, portas, AccountAccess
 ├── NovaBank.Accounts.Infrastructure  EF Core + PostgreSQL, repositório, sequence, queries
-└── NovaBank.Accounts.Api             Minimal APIs, ProblemDetails, OpenAPI/Scalar, health checks
+└── NovaBank.Accounts.Api             Minimal APIs, JWT + políticas, ProblemDetails, OpenAPI/Scalar, health checks
 tests/
 ├── NovaBank.Accounts.UnitTests         domínio + handlers (NSubstitute) + validadores
-└── NovaBank.Accounts.IntegrationTests  API real + PostgreSQL via Testcontainers
+└── NovaBank.Accounts.IntegrationTests  API real + PostgreSQL via Testcontainers + tokens de teste (SecurityTests)
 ```
 
 Fluxo de uma requisição:

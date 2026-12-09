@@ -121,7 +121,7 @@ novabank/
 │   ├── statement/
 │   ├── fraud-worker/
 │   └── notifications/
-├── building-blocks/                 # pacotes compartilhados (mensageria, observabilidade, outbox)
+├── building-blocks/                 # SharedKernel, ServiceDefaults (JWT, correlation id, headers), Testing; depois mensageria e outbox
 ├── serverless/
 │   └── receipt-lambda/              # Lambda .NET
 ├── infra/

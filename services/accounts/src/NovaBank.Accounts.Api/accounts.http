@@ -1,9 +1,15 @@
 # Requisições de exemplo (VS Code: extensão REST Client · Rider/Visual Studio: suporte nativo)
-@baseUrl = http://localhost:5101
+# Todas as rotas exigem token. Como obter um:
+#   - entre no app (http://localhost:4200) e copie o "Authorization: Bearer ..." de uma chamada no DevTools (aba Network), ou
+#   - em http://localhost:5101/scalar, clique em Authorize e faça login no Keycloak.
+# O token vale 5 minutos.
+@baseUrl = http://localhost:5100
+@token = cole-aqui-o-access-token
 @accountId = cole-aqui-o-id-retornado
 
 ### Abrir conta
 POST {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -13,24 +19,28 @@ Content-Type: application/json
 
 ### Consultar conta
 GET {{baseUrl}}/api/v1/accounts/{{accountId}}
+Authorization: Bearer {{token}}
 
 ### Listar contas (paginado, filtro opcional por CPF)
 GET {{baseUrl}}/api/v1/accounts?page=1&pageSize=10
+Authorization: Bearer {{token}}
 
 ### Depositar
 POST {{baseUrl}}/api/v1/accounts/{{accountId}}/deposits
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "amount": 1500.00 }
 
 ### Sacar
 POST {{baseUrl}}/api/v1/accounts/{{accountId}}/withdrawals
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "amount": 200.50 }
 
-### Health checks
-GET {{baseUrl}}/health/live
+### Health checks (públicos, direto na API, sem passar pelo gateway)
+GET http://localhost:5101/health/live
 
 ###
-GET {{baseUrl}}/health/ready
+GET http://localhost:5101/health/ready

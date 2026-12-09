@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthStore } from '../core/auth/auth.store';
 import { ThemeService } from '../core/theme/theme.service';
 import { AccountsStore } from '../features/accounts/data/accounts.store';
@@ -20,11 +20,10 @@ export class Shell {
   protected readonly auth = inject(AuthStore);
   protected readonly theme = inject(ThemeService);
   private readonly accounts = inject(AccountsStore);
-  private readonly router = inject(Router);
 
+  /** Limpa os dados da tela e vai ao Keycloak encerrar a sessão; ele devolve o usuário em /login. */
   protected logout(): void {
-    this.auth.logout();
     this.accounts.reset();
-    void this.router.navigate(['/login']);
+    this.auth.logout();
   }
 }

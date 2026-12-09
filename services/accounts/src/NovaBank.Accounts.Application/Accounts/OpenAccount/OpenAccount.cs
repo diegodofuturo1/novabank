@@ -23,6 +23,7 @@ public sealed class OpenAccountHandler(
     IAccountRepository accounts,
     IAccountNumberGenerator numberGenerator,
     IUnitOfWork unitOfWork,
+    ICurrentUser currentUser,
     TimeProvider clock) : ICommandHandler<OpenAccountCommand, AccountResponse>
 {
     public async Task<Result<AccountResponse>> Handle(OpenAccountCommand command, CancellationToken cancellationToken)
@@ -31,6 +32,12 @@ public sealed class OpenAccountHandler(
         if (cpf.IsFailure)
         {
             return cpf.Error;
+        }
+
+        // Cliente abre conta só no próprio CPF; o backoffice (admin) pode abrir para qualquer cliente
+        if (!currentUser.IsAdmin && !currentUser.Owns(cpf.Value))
+        {
+            return AccessErrors.OpenForAnotherCpf;
         }
 
         if (await accounts.ExistsByCpfAsync(cpf.Value, cancellationToken))

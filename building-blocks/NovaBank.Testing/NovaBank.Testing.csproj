@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Utilitários compartilhados pelos projetos de teste (não vai para produção). -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NovaBank.ServiceDefaults\NovaBank.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

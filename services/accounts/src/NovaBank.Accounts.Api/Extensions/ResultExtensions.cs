@@ -20,6 +20,7 @@ public static class ResultExtensions
             ErrorType.NotFound => (StatusCodes.Status404NotFound, "Recurso não encontrado"),
             ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflito"),
             ErrorType.BusinessRule => (StatusCodes.Status422UnprocessableEntity, "Regra de negócio violada"),
+            ErrorType.Forbidden => (StatusCodes.Status403Forbidden, "Acesso negado"),
             _ => (StatusCodes.Status500InternalServerError, "Erro inesperado"),
         };
 

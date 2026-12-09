@@ -1,4 +1,5 @@
 using MediatR;
+using NovaBank.Accounts.Api.Auth;
 using NovaBank.Accounts.Api.Extensions;
 using NovaBank.Accounts.Application.Accounts;
 using NovaBank.Accounts.Application.Accounts.Deposit;
@@ -23,11 +24,18 @@ public static class AccountsEndpoints
 
     public static IEndpointRouteBuilder MapAccountsEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/v1/accounts").WithTags("Accounts");
+        // Todo o grupo exige token válido (401 sem ele). Quem pode ver QUAL conta é decidido no handler
+        // (autorização por recurso); escrever exige o papel "customer" (403 sem ele).
+        var group = app.MapGroup("/api/v1/accounts")
+            .WithTags("Accounts")
+            .RequireAuthorization();
 
         group.MapPost("/", OpenAccount)
+            .RequireAuthorization(AccountsPolicies.Customer)
             .WithName("OpenAccount")
             .WithSummary("Abre uma conta corrente")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .Produces<AccountResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -35,26 +43,35 @@ public static class AccountsEndpoints
         group.MapGet("/{id:guid}", GetAccount)
             .WithName(GetAccountRoute)
             .WithSummary("Consulta uma conta e seu saldo")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .Produces<AccountResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("/", ListAccounts)
             .WithName("ListAccounts")
             .WithSummary("Lista contas com paginação (filtro opcional por CPF)")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .Produces<PagedResult<AccountResponse>>()
             .ProducesValidationProblem();
 
         group.MapPost("/{id:guid}/deposits", Deposit)
+            .RequireAuthorization(AccountsPolicies.Customer)
             .WithName("Deposit")
             .WithSummary("Deposita um valor na conta")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .Produces<BalanceResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         group.MapPost("/{id:guid}/withdrawals", Withdraw)
+            .RequireAuthorization(AccountsPolicies.Customer)
             .WithName("Withdraw")
             .WithSummary("Saca um valor da conta")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .Produces<BalanceResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)

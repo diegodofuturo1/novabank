@@ -1,4 +1,5 @@
 using NovaBank.Accounts.Application.Abstractions;
+using NovaBank.Accounts.Application.Accounts;
 using NovaBank.Accounts.Application.Accounts.OpenAccount;
 using NovaBank.Accounts.Domain.Accounts;
 using NSubstitute;
@@ -19,7 +20,7 @@ public sealed class OpenAccountHandlerTests
     public OpenAccountHandlerTests()
     {
         _numbers.NextAsync(Arg.Any<CancellationToken>()).Returns(AccountNumber.FromSequence(7));
-        _handler = new OpenAccountHandler(_accounts, _numbers, _unitOfWork, new FixedTimeProvider(TestData.Now));
+        _handler = new OpenAccountHandler(_accounts, _numbers, _unitOfWork, TestUser.Owner, new FixedTimeProvider(TestData.Now));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -47,6 +48,27 @@ public sealed class OpenAccountHandlerTests
         result.Error.Should().Be(AccountErrors.CpfAlreadyHasAccount);
         _accounts.DidNotReceive().Add(Arg.Any<Account>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ClienteAbrindoContaNoCpfDeOutro_RetornaForbidden()
+    {
+        var handler = new OpenAccountHandler(_accounts, _numbers, _unitOfWork, TestUser.Stranger, new FixedTimeProvider(TestData.Now));
+
+        var result = await handler.Handle(new OpenAccountCommand(TestData.ValidCpf, "Ana"), Ct);
+
+        result.Error.Should().Be(AccessErrors.OpenForAnotherCpf);
+        _accounts.DidNotReceive().Add(Arg.Any<Account>());
+    }
+
+    [Fact]
+    public async Task Handle_AdminAbrindoContaParaCliente_Permite()
+    {
+        var handler = new OpenAccountHandler(_accounts, _numbers, _unitOfWork, TestUser.Admin, new FixedTimeProvider(TestData.Now));
+
+        var result = await handler.Handle(new OpenAccountCommand(TestData.ValidCpf, "Ana"), Ct);
+
+        result.IsSuccess.Should().BeTrue();
     }
 
     [Fact]

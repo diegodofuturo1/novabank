@@ -143,10 +143,14 @@ services:
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
       KC_HEALTH_ENABLED: 'true'
       KC_HTTP_PORT: 8080
+      # O emissor (iss) dos tokens é sempre a URL pública que o navegador usa...
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT}
+      # ...mas os serviços em container podem buscar chaves/discovery por http://keycloak:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
     ports:
       - '${KEYCLOAK_PORT}:8080'
     volumes:
-      # Realm-as-code (configurado na Fase 3)
+      # Realm-as-code: importado na primeira subida (ver keycloak/README.md)
       - ./keycloak:/opt/keycloak/data/import:ro
 
   # ---------------------------------------------------------------- Email
@@ -172,8 +176,27 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__AccountsDb: Host=postgres;Port=5432;Database=accounts;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Database__ApplyMigrationsOnStartup: 'true'
+      Auth__Authority: http://keycloak:8080/realms/novabank
+      Auth__RequireHttpsMetadata: 'false'
     ports:
       - '${ACCOUNTS_API_PORT:-5101}:8080'
+
+  gateway:
+    profiles: ['apps']
+    build:
+      context: ../..
+      dockerfile: services/gateway/src/NovaBank.Gateway/Dockerfile
+    image: novabank/gateway:dev
+    depends_on:
+      - accounts-api
+      - keycloak
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Auth__Authority: http://keycloak:8080/realms/novabank
+      Auth__RequireHttpsMetadata: 'false'
+      ReverseProxy__Clusters__accounts__Destinations__primary__Address: http://accounts-api:8080
+    ports:
+      - '${GATEWAY_PORT:-5100}:8080'
 
 volumes:
   postgres-data:

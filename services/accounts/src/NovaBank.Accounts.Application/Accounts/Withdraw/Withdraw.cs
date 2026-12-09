@@ -21,7 +21,8 @@ public sealed class WithdrawValidator : AbstractValidator<WithdrawCommand>
 /// Saque. Se dois saques simultâneos lerem o mesmo saldo, a concorrência otimista (coluna xmin do Postgres)
 /// faz o segundo SaveChanges falhar — a API responde 409 e o cliente tenta de novo com o saldo atualizado.
 /// </summary>
-public sealed class WithdrawHandler(IAccountRepository accounts, IUnitOfWork unitOfWork, TimeProvider clock)
+public sealed class WithdrawHandler(
+    IAccountRepository accounts, IUnitOfWork unitOfWork, ICurrentUser currentUser, TimeProvider clock)
     : ICommandHandler<WithdrawCommand, BalanceResponse>
 {
     public async Task<Result<BalanceResponse>> Handle(WithdrawCommand command, CancellationToken cancellationToken)
@@ -32,12 +33,13 @@ public sealed class WithdrawHandler(IAccountRepository accounts, IUnitOfWork uni
             return amount.Error;
         }
 
-        var account = await accounts.GetByIdAsync(command.AccountId, cancellationToken);
-        if (account is null)
+        var loaded = await accounts.GetForMovementAsync(command.AccountId, currentUser, cancellationToken);
+        if (loaded.IsFailure)
         {
-            return AccountErrors.NotFound(command.AccountId);
+            return loaded.Error;
         }
 
+        var account = loaded.Value;
         var result = account.Withdraw(amount.Value, clock.GetUtcNow());
         if (result.IsFailure)
         {

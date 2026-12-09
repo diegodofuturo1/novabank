@@ -28,10 +28,26 @@ public interface IAccountNumberGenerator
     Task<AccountNumber> NextAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Quem está fazendo a requisição. Na API vem das claims do token, mas a Application não sabe disso:
+/// nos testes de unidade basta um dublê.
+/// </summary>
+public interface ICurrentUser
+{
+    /// <summary>CPF do usuário, só dígitos. Null se o token não trouxer (o usuário não enxerga conta nenhuma).</summary>
+    string? Cpf { get; }
+
+    /// <summary>Papel de backoffice: enxerga as contas de todos os clientes.</summary>
+    bool IsAdmin { get; }
+}
+
 /// <summary>Consultas de leitura otimizadas (sem carregar o agregado inteiro).</summary>
 public interface IAccountQueries
 {
-    Task<AccountResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    /// <param name="id">Conta procurada.</param>
+    /// <param name="holderCpf">Se informado, só encontra a conta se ela for deste titular (filtro no SQL).</param>
+    /// <param name="cancellationToken">Cancelamento.</param>
+    Task<AccountResponse?> GetByIdAsync(Guid id, string? holderCpf, CancellationToken cancellationToken);
 
     Task<PagedResult<AccountResponse>> ListAsync(string? cpf, int page, int pageSize, CancellationToken cancellationToken);
 }

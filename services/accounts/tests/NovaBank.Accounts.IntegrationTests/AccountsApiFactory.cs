@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
+using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using NovaBank.Testing;
 using Testcontainers.PostgreSql;
 
 namespace NovaBank.Accounts.IntegrationTests;
@@ -28,6 +31,26 @@ public sealed class AccountsApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:AccountsDb", _postgres.GetConnectionString());
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
+        builder.UseSetting("Auth:Authority", TestTokens.Issuer);
+        builder.UseSetting("Auth:Audience", TestTokens.Audience);
+
+        // Os tokens vêm do emissor de teste (mesmas regras de validação, outra chave)
+        builder.ConfigureTestServices(services => services.UseTestTokens());
+    }
+
+    /// <summary>Cliente HTTP que envia "Authorization: Bearer {token}" em toda requisição.</summary>
+    public HttpClient CreateClient(string token)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    /// <summary>Cliente autenticado como um cliente novo (CPF aleatório, papel customer).</summary>
+    public (HttpClient Client, string Cpf) CreateCustomer()
+    {
+        var cpf = CpfGenerator.Next();
+        return (CreateClient(TestTokens.Customer(cpf)), cpf);
     }
 }
 

@@ -17,7 +17,8 @@ public sealed class DepositValidator : AbstractValidator<DepositCommand>
     }
 }
 
-public sealed class DepositHandler(IAccountRepository accounts, IUnitOfWork unitOfWork, TimeProvider clock)
+public sealed class DepositHandler(
+    IAccountRepository accounts, IUnitOfWork unitOfWork, ICurrentUser currentUser, TimeProvider clock)
     : ICommandHandler<DepositCommand, BalanceResponse>
 {
     public async Task<Result<BalanceResponse>> Handle(DepositCommand command, CancellationToken cancellationToken)
@@ -28,12 +29,13 @@ public sealed class DepositHandler(IAccountRepository accounts, IUnitOfWork unit
             return amount.Error;
         }
 
-        var account = await accounts.GetByIdAsync(command.AccountId, cancellationToken);
-        if (account is null)
+        var loaded = await accounts.GetForMovementAsync(command.AccountId, currentUser, cancellationToken);
+        if (loaded.IsFailure)
         {
-            return AccountErrors.NotFound(command.AccountId);
+            return loaded.Error;
         }
 
+        var account = loaded.Value;
         var result = account.Deposit(amount.Value, clock.GetUtcNow());
         if (result.IsFailure)
         {
