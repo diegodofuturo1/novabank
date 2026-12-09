@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NovaBank.Testing;
+using Testcontainers.Kafka;
 using Testcontainers.PostgreSql;
 
 namespace NovaBank.Accounts.IntegrationTests;
@@ -20,12 +21,22 @@ public sealed class AccountsApiFactory : WebApplicationFactory<Program>, IAsyncL
         .WithDatabase("accounts")
         .Build();
 
-    public async ValueTask InitializeAsync() => await _postgres.StartAsync();
+    // Kafka real: a Accounts consome transfers.approved e publica o desfecho (saga de transferência)
+    private readonly KafkaContainer _kafka = new KafkaBuilder("apache/kafka:4.0.0").Build();
+
+    public KafkaTestClient Kafka { get; private set; } = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        await Task.WhenAll(_postgres.StartAsync(), _kafka.StartAsync());
+        Kafka = new KafkaTestClient(_kafka.GetBootstrapAddress());
+        await Kafka.CreateTopicsAsync(KafkaTestClient.AllTopics);
+    }
 
     public override async ValueTask DisposeAsync()
     {
-        await _postgres.DisposeAsync();
         await base.DisposeAsync();
+        await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _kafka.DisposeAsync().AsTask());
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -33,6 +44,8 @@ public sealed class AccountsApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:AccountsDb", _postgres.GetConnectionString());
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
+        builder.UseSetting("Kafka:BootstrapServers", _kafka.GetBootstrapAddress());
+        builder.UseSetting("Outbox:PollingIntervalMs", "200");
         builder.UseSetting("Auth:Authority", TestTokens.Issuer);
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
 

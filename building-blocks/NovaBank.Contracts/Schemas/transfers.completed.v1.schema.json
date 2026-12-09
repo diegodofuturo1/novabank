@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://novabank.local/schemas/transfers.completed.v1.schema.json",
+  "title": "transfers.completed v1",
+  "description": "Débito e crédito executados pela Accounts. Chave da mensagem no Kafka: sourceAccountId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "occurredAt", "data"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "transfers.completed"
+    },
+    "version": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlationId": {
+      "type": ["string", "null"]
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "transferId",
+        "sourceAccountId",
+        "destinationAccountId",
+        "amount",
+        "currency",
+        "requestedBy"
+      ],
+      "properties": {
+        "transferId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceAccountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "destinationAccountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amount": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "multipleOf": 0.01
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "requestedBy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

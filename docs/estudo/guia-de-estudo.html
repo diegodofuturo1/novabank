@@ -122,6 +122,7 @@
     <li><a href="#fase2">O que foi feito na Fase 2: Frontend Angular</a></li>
     <li><a href="#fase3">O que foi feito na Fase 3: Segurança e Gateway</a></li>
     <li><a href="#fase4-1">O que foi feito na Fase 4.1: Transfers, Outbox e Kafka</a></li>
+    <li><a href="#fase4-2">O que foi feito na Fase 4.2: Saga de transferência e antifraude</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -145,7 +146,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 1 — Accounts API</b>.NET, Clean Arch, EF Core</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
-  <div class="phase"><span class="badge plan">Em andamento (4.1 ✓)</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
+  <div class="phase"><span class="badge plan">Em andamento (4.1 e 4.2 ✓)</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
@@ -525,7 +526,7 @@ export class AccountCard {
     <dt>O que é</dt><dd>Plataforma de <b>event streaming</b>: um log distribuído, persistente e particionado onde mensagens são gravadas em sequência e lidas por vários consumidores.</dd>
     <dt>Para que serve</dt><dd>Alto volume de eventos, retenção (as mensagens ficam guardadas por dias e podem ser relidas), vários consumidores independentes e ordem garantida dentro de uma partição.</dd>
     <dt>Analogia</dt><dd><div class="analogy">Um livro-razão contábil em que só se escreve no final. Cada leitor tem seu próprio marcador de página (o <i>offset</i>) e pode reler desde o início.</div></dd>
-    <dt>No NovaBank</dt><dd>Tópicos <code>accounts.events</code>, <code>transfers.requested</code>, <code>transfers.completed</code> e <code>transfers.rejected</code>, cada um com 6 partições, criados automaticamente pelo container <code>kafka-init</code>. A chave das mensagens é o id da conta (em <code>transfers.requested</code>, a conta de origem), para que os eventos de uma conta fiquem em ordem. A Transfers API publica pelo Outbox (seção 19). A interface Kafka UI fica em http://localhost:8085.</dd>
+    <dt>No NovaBank</dt><dd>Tópicos <code>accounts.events</code>, <code>transfers.requested</code>, <code>transfers.approved</code>, <code>transfers.completed</code>, <code>transfers.rejected</code> e <code>novabank.dead-letter</code>, cada um com 6 partições, criados automaticamente pelo container <code>kafka-init</code>. A chave das mensagens é o id da conta (em <code>transfers.requested</code>, a conta de origem), para que os eventos de uma conta fiquem em ordem. A Transfers API publica pelo Outbox (seção 19). A interface Kafka UI fica em http://localhost:8085.</dd>
     <dt>Conceitos-chave</dt><dd>
       <ul>
         <li><b>Broker:</b> servidor Kafka. <b>Tópico:</b> categoria de mensagens.</li>
@@ -859,7 +860,7 @@ Infrastructure ┘   (implementa interfaces definidas em Application)</code></pr
 </div>
 
 <div class="card" data-id="outbox-saga">
-  <div class="card-head"><h4>Outbox, Inbox, Saga e Idempotência</h4><span class="badge ok">Outbox e Idempotência: Fase 4.1 · Inbox e Saga: 4.2</span></div>
+  <div class="card-head"><h4>Outbox, Inbox, Saga e Idempotência</h4><span class="badge ok">Em uso — Fases 4.1 e 4.2</span></div>
   <dl>
     <dt>Problema</dt><dd>Gravar no banco e publicar no Kafka são duas operações. Se a primeira der certo e a segunda falhar, o sistema fica inconsistente. Esse é o problema da <i>escrita dupla</i>.</dd>
     <dt>Transactional Outbox</dt><dd>Grava o dado e o evento (numa tabela <code>outbox</code>) <b>na mesma transação</b>. Um processo em background lê a outbox e publica no broker.</dd>
@@ -1631,7 +1632,134 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">20. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase4-2">20. O que foi feito na Fase 4.2: Saga de transferência e antifraude</h2>
+<p>A transferência agora <b>acontece de verdade</b>. O pedido registrado na 4.1 atravessa três serviços por eventos: o <b>Fraud Worker</b> (novo) decide se pode, a <b>Accounts</b> move o dinheiro e a <b>Transfers</b> grava o desfecho. É uma <b>saga</b>: uma transação de negócio feita de transações locais, uma em cada serviço, ligadas pelo Kafka.</p>
+<div class="analogy"><b>Analogia:</b> uma linha de montagem sem gerente. Cada posto sabe só o seu trabalho: o fiscal (antifraude) carimba "aprovado" ou "recusado" e passa adiante; o caixa (Accounts) move o dinheiro e anuncia o resultado; o balcão de atendimento (Transfers) atualiza o protocolo do cliente. Ninguém dá ordens a ninguém, todos reagem ao que chega na esteira (coreografia).</div>
+
+<h3>20.1 A saga, passo a passo</h3>
+<pre><code>POST /transfers ──► Transfers: grava Requested + outbox ──► Kafka: transfers.requested (chave = conta de origem)
+                                                                   │
+  ▼ Fraud Worker (grupo fraud-worker)
+    decisão já existe no Redis? → repete a mesma (nunca recalcula)
+    senão: MaxAmountRule → VelocityRule → DailyLimitRule (a 1ª recusa vence) → guarda a decisão
+    ├─ aprovou ──► transfers.approved   (id = UUID v5 de transferId + tipo)
+    └─ recusou ──► transfers.rejected   (stage: fraud)
+                                                                   │
+  ▼ Accounts (grupo accounts-transfer-executor)
+    Inbox: já processei esta mensagem? → ignora
+    origem existe? o CPF de quem pediu é o titular? destino existe?
+    FundsTransfer: valida AS DUAS contas e só então debita + credita
+    UMA transação: saldos + inbox + outbox (transfers.completed OU transfers.rejected, stage: accounts)
+                                                                   │
+  ▼ Transfers (grupos transfers-apply-completed / -rejected)
+    Inbox → Complete() ou Reject(stage, code, reason) → GET mostra Completed / Rejected + motivo</code></pre>
+
+<h3>20.2 Os quatro desfechos, testados com os containers reais</h3>
+<table>
+  <tr><th>Cenário</th><th>Quem decide</th><th>Resultado</th></tr>
+  <tr><td>Ana transfere R$ 150 para o Bruno</td><td>Accounts</td><td><b>Completed</b> em ~1s: Ana 1.359,50 → 1.209,50; Bruno 0 → 150</td></tr>
+  <tr><td>R$ 6.000</td><td>Fraud Worker</td><td><b>Rejected</b> <code>fraud.amount_above_limit</code></td></tr>
+  <tr><td>R$ 1.300 (depois dos 150)</td><td>Accounts</td><td><b>Rejected</b> <code>account.insufficient_funds</code>: a ordem por conta garantiu que o débito anterior já valia</td></tr>
+  <tr><td>Bruno tentando tirar da conta da Ana</td><td>Accounts</td><td><b>Rejected</b> <code>transfer.not_account_holder</code></td></tr>
+</table>
+
+<h3>20.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Camada</th><th>Para que serve</th></tr>
+  <tr><td><code>building-blocks/NovaBank.Messaging/Kafka/KafkaConsumerService.cs</code></td><td>Compartilhado</td><td>Consumidor genérico: offset só depois do processamento, retry com backoff, dead letter.</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Messaging/Inbox/InboxMessage.cs</code></td><td>Compartilhado</td><td>Tabela <code>inbox_messages</code> e <code>TryRegisterInboxAsync</code> (consumidor idempotente).</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Contracts/EventIds.cs</code></td><td>Contratos</td><td>Ids de evento determinísticos (UUID v5).</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Contracts/Events/TransferSagaEventsV1.cs</code></td><td>Contratos</td><td><code>TransferApprovedV1</code>, <code>TransferCompletedV1</code>, <code>TransferRejectedV1</code> (+ schemas).</td></tr>
+  <tr><td><code>services/fraud/.../Rules/FraudRules.cs</code></td><td>Fraud Worker</td><td>As regras (Strategy), o motor e as configurações.</td></tr>
+  <tr><td><code>services/fraud/.../Messaging/FraudCheckConsumer.cs</code></td><td>Fraud Worker</td><td>Decide (ou repete a decisão) e publica.</td></tr>
+  <tr><td><code>Accounts.Domain/Accounts/FundsTransfer.cs</code></td><td>Domain</td><td>Domain service: valida as duas contas e move o dinheiro, tudo ou nada.</td></tr>
+  <tr><td><code>Accounts.Application/.../ExecuteTransferCommand.cs</code></td><td>Application</td><td>O passo da saga: recusa é desfecho de negócio (publicado), não exceção.</td></tr>
+  <tr><td><code>Accounts.Infrastructure/Messaging/</code></td><td>Infrastructure</td><td>Consumidor de <code>transfers.approved</code> (Inbox) e publicador do desfecho (outbox).</td></tr>
+  <tr><td><code>Transfers.Infrastructure/Messaging/TransferOutcomeConsumers.cs</code></td><td>Infrastructure</td><td>Aplica <code>completed</code>/<code>rejected</code> no status.</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Testing/KafkaTestClient.cs</code></td><td>Testes</td><td>Cria tópicos, publica eventos fazendo o papel de outro serviço e lê tópicos nos testes.</td></tr>
+  <tr><td><code>docs/adr/0008-...</code></td><td>Docs</td><td>Coreografia × orquestração, por que não há compensação, Inbox, dead letter, fail-closed.</td></tr>
+</table>
+
+<h3>20.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="saga-coreografia">
+  <div class="card-head"><h4>Saga por coreografia (e por que não há compensação)</h4><span class="badge ok">Em uso — Fase 4.2</span></div>
+  <dl>
+    <dt>O problema</dt><dd>Três serviços, três bancos. Não existe <code>BEGIN TRANSACTION</code> que abranja todos (2PC não escala e não funciona com Kafka).</dd>
+    <dt>Saga</dt><dd>Divide a operação em <b>transações locais</b>, cada uma num serviço, encadeadas por eventos. Se um passo recusa, os anteriores são desfeitos por <b>compensação</b>, que é uma nova ação, não um rollback.</dd>
+    <dt>Coreografia</dt><dd>Cada serviço reage a um evento e publica o próximo; não há chefe. Com 3 passos lineares é o mais simples. <b>Orquestração</b> (um coordenador com máquina de estados) vale a pena quando há ramificações, timeouts e muitos passos.</dd>
+    <dt>Sem compensação</dt><dd>As duas contas estão no mesmo serviço: débito e crédito vão na <b>mesma transação</b>. O estado "debitado sem creditar" nunca existe. <b>A melhor compensação é a que você não precisa escrever.</b> Ela entraria se o destino fosse outro banco (Pix): aí um estorno compensaria um crédito que falhou.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="inbox-idempotente">
+  <div class="card-head"><h4>Consumidor idempotente: Inbox + ids determinísticos</h4><span class="badge ok">Em uso — Fase 4.2</span></div>
+  <dl>
+    <dt>Por que</dt><dd>O Kafka entrega "pelo menos uma vez". Depois de uma queda ou rebalanceamento, a mesma mensagem chega de novo. Debitar duas vezes seria um desastre.</dd>
+    <dt>Inbox</dt><dd>Tabela <code>inbox_messages(message_id, consumer)</code>. O id da mensagem é gravado <b>na mesma transação</b> do efeito. Na repetição, ele já existe e a mensagem é ignorada. A chave primária segura até duas cópias em paralelo.</dd>
+    <dt>O furo que sobra</dt><dd>Se um passo for reprocessado, ele publica a reação de novo. Com id aleatório, a cópia pareceria um evento novo e passaria pelo Inbox seguinte.</dd>
+    <dt>Ids determinísticos</dt><dd>O id da reação é um <b>UUID v5</b> (hash SHA-1) de <code>transferId + tipo</code>: a mesma entrada gera sempre o mesmo id. A cópia tem o mesmo id e o Inbox a descarta. Testado: a mesma mensagem publicada duas vezes debita uma vez só.</dd>
+    <dt>Sem banco (Fraud)</dt><dd>Guarda a <b>decisão</b> no Redis e a repete. Recalcular contaria duas vezes nos limites e poderia até mudar a resposta.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="dead-letter-kafka">
+  <div class="card-head"><h4>Retry, backoff e dead letter no consumidor</h4><span class="badge ok">Em uso — Fase 4.2</span></div>
+  <dl>
+    <dt>Offset depois</dt><dd>O consumidor só marca a mensagem como lida (<code>StoreOffset</code>) <b>depois</b> de processar. Se cair no meio, ela volta: at-least-once.</dd>
+    <dt>Retry com backoff exponencial</dt><dd>Falha técnica (banco ocupado, conflito de concorrência) é tentada de novo esperando 200, 400, 800 ms... Muitas falhas somem sozinhas.</dd>
+    <dt>Dead letter</dt><dd>Mensagem que não desserializa ou esgotou as tentativas vai para <code>novabank.dead-letter</code>, com o tópico, o offset e o erro nos headers. O consumo <b>continua</b>: uma mensagem ruim não pode travar a partição (no Kafka, a ordem faz a partição inteira esperar).</dd>
+    <dt>Operação</dt><dd>O dead letter precisa de alarme (Fase 8) e de uma forma de reprocessar depois que o bug for corrigido.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="antifraude-strategy">
+  <div class="card-head"><h4>Antifraude: Strategy, contadores no Redis e fail-closed</h4><span class="badge ok">Em uso — Fase 4.2</span></div>
+  <dl>
+    <dt>Strategy</dt><dd>Cada regra implementa <code>IFraudRule</code>. O motor percorre a lista na ordem e para na primeira recusa. Regra nova = classe nova registrada na DI (Open/Closed).</dd>
+    <dt>Velocidade</dt><dd>Janela fixa: a chave inclui o número do minuto (<code>fraud:velocity:{conta}:{minuto}</code>), com <code>INCR</code> atômico e expiração automática.</dd>
+    <dt>Limite diário</dt><dd>Soma em <b>centavos</b> (inteiro: <code>INCRBY</code> atômico, sem erro de arredondamento). Se estourar, desfaz a soma: recusa não consome limite.</dd>
+    <dt>Ordem importa</dt><dd>Regras baratas e sem estado primeiro; o limite diário por último, para só ser consumido quando todas as outras aprovaram.</dd>
+    <dt>Fail-closed</dt><dd>Redis fora → tenta de novo → dead letter. <b>Nunca aprova sem checar.</b> Compare com a idempotência da 4.1 (fail-open), que tinha o banco como segunda garantia.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="domain-service">
+  <div class="card-head"><h4>Domain service: regra que envolve dois agregados</h4><span class="badge ok">Em uso — Fase 4.2</span></div>
+  <dl>
+    <dt>Quando usar</dt><dd>Quando a regra não pertence a nenhum agregado sozinho. "Transferir entre duas contas" não é responsabilidade só da origem nem só do destino.</dd>
+    <dt>O bug que ele evita</dt><dd>Se a origem fosse debitada e só depois se descobrisse que o destino está bloqueado, sobraria em memória uma conta debitada, e o <code>SaveChanges</code> seguinte (que grava a recusa no outbox) gravaria esse débito órfão. O <code>FundsTransfer</code> <b>valida tudo antes de alterar qualquer coisa</b>.</dd>
+    <dt>Encapsulamento</dt><dd>Os métodos <code>DebitTransfer</code>/<code>CreditTransfer</code> do agregado são <code>internal</code>: só o domain service, que já validou, pode chamá-los.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>20.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Testes .NET</td><td>186 (eram 143). Fraud: 14 (10 unitários + 4 com Redis e Kafka reais). Accounts: 81 unitários + 29 de integração, agora com Kafka. Transfers: 28 + 22.</td></tr>
+  <tr><td>Cenários de mensageria testados</td><td>Mensagem repetida (debita uma vez), 5 transferências simultâneas da mesma conta (3 passam, 2 recusadas, saldo nunca negativo), mensagem corrompida (dead letter, fila segue), desfecho contraditório (dead letter), ids determinísticos.</td></tr>
+  <tr><td>Saga com containers reais</td><td>4 cenários (concluída, fraude, saldo, titularidade) com desfecho em ~1s; lag 0 em todos os grupos; dead letter vazio.</td></tr>
+  <tr><td>Serviços</td><td>Novo container <code>fraud-worker</code>; Accounts agora também consome e publica eventos.</td></tr>
+</table>
+
+<h3>20.6 Como explorar sozinho</h3>
+<ol>
+  <li>Suba tudo (<code>npm run infra:up</code> e os quatro <code>dotnet run</code> do README, ou <code>npm run apps:up</code>).</li>
+  <li>Peça uma transferência (Scalar da Transfers ou <code>transfers.http</code>) e consulte o GET logo em seguida e depois de 1 segundo: <code>Requested</code> → <code>Completed</code>.</li>
+  <li>No Kafka UI (http://localhost:8085), siga a mesma transferência por <code>transfers.requested</code> → <code>transfers.approved</code> → <code>transfers.completed</code>. Compare o <code>correlationId</code> nos três envelopes.</li>
+  <li>Em <i>Consumers</i>, veja os grupos e o <b>lag</b>. Pare a Accounts, peça transferências e veja o lag de <code>accounts-transfer-executor</code> subir; religue e veja zerar.</li>
+  <li>Tente R$ 6.000 (fraude) e 6 transferências seguidas em menos de um minuto (velocidade).</li>
+  <li>No Redis: <code>KEYS fraud:*</code>, <code>GET fraud:decision:&lt;id&gt;</code>, <code>TTL fraud:velocity:...</code>.</li>
+  <li><b>Exercício:</b> crie a regra <code>NightTimeRule</code>: entre 22h e 6h, recusar transferências acima de R$ 1.000 (<code>fraud.night_limit</code>). Use o <code>TimeProvider</code> para testar sem depender do relógio. Onde ela deve entrar na ordem? Por quê?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">21. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -1712,6 +1840,18 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <p>Depende de existir outra garantia. No NovaBank há um índice único <code>(usuário, chave)</code> no banco, então a API <b>segue</b> (fail-open) e o banco impede a duplicata; perde-se só o replay exato da resposta. Sem essa segunda camada, o correto seria <b>fail-closed</b> (503), porque duplicar dinheiro é pior que ficar indisponível.</p></details>
 <details class="qa"><summary>Como você impede que uma mudança no formato de um evento quebre outros serviços?</summary>
 <p>Contrato explícito e versionado (<code>V1</code>, <code>V2</code>) num projeto próprio, JSON Schema estrito e <b>teste de contrato</b> no CI validando o JSON real. Só mudanças compatíveis (campo opcional novo) entram na mesma versão; as incompatíveis viram uma nova versão publicada em paralelo. Em escala, um Schema Registry faz essa checagem no próprio broker.</p></details>
+<details class="qa"><summary>Como você faz débito e crédito entre serviços sem transação distribuída?</summary>
+<p>Com uma <b>saga</b>: transações locais encadeadas por eventos, com compensação para desfazer passos já feitos. No NovaBank, o antifraude aprova, a Accounts move o dinheiro e a Transfers grava o desfecho. Como as duas contas estão no mesmo serviço, débito e crédito vão numa única transação local: o estado "metade feita" não existe e não há o que compensar. Evitar a compensação, quando o desenho permite, é a melhor solução.</p></details>
+<details class="qa"><summary>O Inbox resolve tudo? E se o consumidor publicar a reação duas vezes?</summary>
+<p>O Inbox impede aplicar o efeito duas vezes. Mas, se um passo for reprocessado (caiu depois de publicar, antes de marcar o offset), ele publica a reação de novo. Por isso o id da reação é <b>determinístico</b> (UUID v5 de <code>transferId + tipo</code>): as duas cópias têm o mesmo id e o Inbox do próximo serviço descarta a segunda.</p></details>
+<details class="qa"><summary>Por que a mensagem que falha não pode ficar sendo tentada para sempre no Kafka?</summary>
+<p>Porque o Kafka entrega em ordem por partição: enquanto uma mensagem não é confirmada, todas as seguintes daquela partição esperam (<i>head-of-line blocking</i>). Depois de algumas tentativas com backoff, ela vai para um tópico de <b>dead letter</b> com o erro nos headers, e a partição segue. O dead letter precisa de alarme e de um processo de reprocessamento.</p></details>
+<details class="qa"><summary>Fail-open ou fail-closed no antifraude?</summary>
+<p><b>Fail-closed</b>: se o Redis dos contadores cair, o worker tenta de novo e, persistindo, a mensagem vai ao dead letter. A transferência atrasa, mas nunca é aprovada sem checagem. É o oposto da idempotência (fail-open), que tinha uma segunda garantia no banco. A regra: falhe aberto só se houver outra camada protegendo.</p></details>
+<details class="qa"><summary>Como garantir que duas transferências simultâneas da mesma conta não deixem o saldo negativo num fluxo assíncrono?</summary>
+<p>Duas camadas. 1) A <b>chave da mensagem</b> é a conta de origem: tudo da mesma conta cai na mesma partição e é processado em sequência. 2) A <b>concorrência otimista</b> (<code>xmin</code>) cobre o que a partição não cobre, como o crédito concorrente na conta de destino: o conflito vira nova tentativa. Testado com 5 transferências de 30 numa conta com 100: 3 passam, 2 são recusadas.</p></details>
+<details class="qa"><summary>O que é um domain service e quando usar?</summary>
+<p>É uma operação de domínio que envolve mais de um agregado e não pertence naturalmente a nenhum deles. Exemplo: <code>FundsTransfer.Execute(origem, destino, valor)</code>. Ele concentra a regra "valide as duas contas antes de alterar qualquer saldo", que, espalhada pelos agregados, deixaria brechas.</p></details>
 <details class="qa"><summary>O que é uma Dead Letter Queue?</summary>
 <p>Uma fila para onde vão as mensagens que falharam após N tentativas (mensagens “envenenadas”). Ela evita bloquear a fila principal e permite inspecionar e reprocessar depois.</p></details>
 <details class="qa"><summary>Saga: coreografia vs orquestração?</summary>
@@ -1746,7 +1886,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">21. Glossário rápido</h2>
+<h2 id="glossario">22. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -1764,24 +1904,31 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Claim</td><td>Uma informação dentro do token (ex.: <code>sub</code>, <code>roles</code>, <code>cpf</code>).</td></tr>
   <tr><td>CLS / LCP</td><td>Métricas Core Web Vitals: estabilidade do layout (Cumulative Layout Shift) e tempo até o maior elemento aparecer (Largest Contentful Paint).</td></tr>
   <tr><td>Cold start</td><td>Atraso da primeira execução de uma função serverless.</td></tr>
+  <tr><td>Consumer group</td><td>Grupo de consumidores Kafka que divide as partições de um tópico. Grupos diferentes recebem todas as mensagens.</td></tr>
+  <tr><td>Coreografia / orquestração</td><td>Dois estilos de saga: cada serviço reage a eventos (coreografia) ou um coordenador comanda os passos (orquestração).</td></tr>
   <tr><td>Correlation-id</td><td>Identificador que acompanha uma requisição por todos os serviços.</td></tr>
   <tr><td>CSP</td><td>Content Security Policy: header que diz ao navegador de onde scripts e outros recursos podem vir.</td></tr>
   <tr><td>CVA</td><td>ControlValueAccessor: ponte entre um elemento de tela e o Angular Forms.</td></tr>
+  <tr><td>Dead letter (tópico)</td><td>Destino das mensagens que não puderam ser processadas; no NovaBank, novabank.dead-letter, com o erro nos headers.</td></tr>
   <tr><td>Debounce</td><td>Esperar o usuário parar (ex.: de digitar) antes de agir.</td></tr>
   <tr><td>Design token</td><td>Decisão visual com nome (cor, espaço, raio), usada no lugar de valores soltos.</td></tr>
   <tr><td>DLQ</td><td>Dead Letter Queue: fila de mensagens que falharam.</td></tr>
+  <tr><td>Domain service</td><td>Operação de domínio que envolve vários agregados e não pertence a nenhum deles (ex.: FundsTransfer).</td></tr>
   <tr><td>DTO</td><td>Data Transfer Object: objeto só para transportar dados.</td></tr>
   <tr><td>Dual write</td><td>Escrever em dois sistemas sem transação comum (ex.: banco e Kafka). Se um falhar, ficam inconsistentes. O Outbox resolve.</td></tr>
   <tr><td>Envelope (de evento)</td><td>Metadados que acompanham os dados do evento: id, tipo, versão, data e correlation id.</td></tr>
   <tr><td>Fail-open / fail-closed</td><td>Quando uma dependência auxiliar cai: seguir sem ela (open) ou recusar a operação (closed).</td></tr>
   <tr><td>Fallback policy</td><td>Regra de autorização aplicada a todo endpoint sem regra explícita. No NovaBank, "exige login" (seguro por padrão).</td></tr>
+  <tr><td>Head-of-line blocking</td><td>Uma mensagem travada impede as seguintes de serem processadas (no Kafka, dentro da partição).</td></tr>
   <tr><td>Health check</td><td>Endpoint que informa se o serviço está saudável.</td></tr>
   <tr><td>IaC</td><td>Infrastructure as Code.</td></tr>
   <tr><td>Idempotency-Key</td><td>Header com uma chave única por operação, gerada pelo cliente. Repetir a chave devolve o mesmo resultado, sem reprocessar.</td></tr>
   <tr><td>Idempotente</td><td>Repetir a operação tem o mesmo efeito de executá-la uma vez.</td></tr>
+  <tr><td>Inbox</td><td>Tabela com os ids das mensagens já processadas por um consumidor; gravada na mesma transação do efeito para ignorar repetições.</td></tr>
   <tr><td>JSON Schema</td><td>Especificação que descreve o formato de um JSON (campos, tipos, padrões). Usada para validar contratos de eventos.</td></tr>
   <tr><td>JWKS</td><td>JSON Web Key Set: endpoint com as chaves públicas usadas para validar a assinatura dos tokens.</td></tr>
   <tr><td>KRaft</td><td>Modo do Kafka sem Zookeeper.</td></tr>
+  <tr><td>Lag (consumer lag)</td><td>Quantas mensagens um grupo de consumidores ainda não processou. Lag crescendo = consumidor lento ou parado.</td></tr>
   <tr><td>Lost update</td><td>Duas operações simultâneas leem o mesmo dado e uma sobrescreve a alteração da outra.</td></tr>
   <tr><td>LTS</td><td>Long-Term Support: versão com suporte estendido.</td></tr>
   <tr><td>Migration</td><td>Script versionado que altera o esquema do banco (criar tabela, coluna, índice).</td></tr>
@@ -1798,6 +1945,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Realm</td><td>No Keycloak, um espaço isolado de usuários, clients, papéis e configurações.</td></tr>
   <tr><td>Reverse proxy</td><td>Servidor que recebe requisições e as repassa aos serviços internos.</td></tr>
   <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
+  <tr><td>Saga</td><td>Transação de negócio dividida em transações locais (uma por serviço) encadeadas por eventos, com compensação para desfazer passos.</td></tr>
   <tr><td>Sequence</td><td>Contador atômico do banco de dados (<code>nextval</code>).</td></tr>
   <tr><td>Skeleton</td><td>Forma cinza que ocupa o lugar do conteúdo enquanto ele carrega.</td></tr>
   <tr><td>SKIP LOCKED</td><td>Opção do PostgreSQL que pula linhas travadas por outra transação em vez de esperar. Permite vários publicadores em paralelo.</td></tr>
@@ -1805,6 +1953,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Supply chain (ataque)</td><td>Comprometer uma dependência para atingir quem a instala.</td></tr>
   <tr><td>Throughput</td><td>Quantidade de trabalho processado por unidade de tempo.</td></tr>
   <tr><td>Token bucket</td><td>Algoritmo de rate limiting: um balde de fichas que recarrega num ritmo fixo.</td></tr>
+  <tr><td>UUID v5</td><td>UUID calculado a partir de um nome (hash SHA-1): a mesma entrada gera sempre o mesmo id.</td></tr>
   <tr><td>Vertical slice</td><td>Organizar o código por caso de uso (comando, validador e handler juntos) em vez de por tipo técnico.</td></tr>
   <tr><td>WCAG</td><td>Diretrizes de acessibilidade web do W3C. Bancos costumam exigir o nível AA.</td></tr>
   <tr><td>WIP</td><td>Work In Progress: trabalho em andamento (Kanban).</td></tr>
@@ -1813,9 +1962,10 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">22. Histórico de atualizações</h2>
+<h2 id="historico">23. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>09/12/2026</td><td>Fase 4.2</td><td>Seção 20 (Saga de transferência e antifraude): a saga passo a passo, os quatro desfechos testados com containers reais, arquivos, 5 cartões novos (saga por coreografia sem compensação, Inbox + ids determinísticos, retry e dead letter, antifraude com Strategy e fail-closed, domain service) e números. 6 flashcards; glossário ampliado. Seções seguintes renumeradas (entrevista 21, glossário 22, histórico 23).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.1</td><td>Seção 19 (Transfers, Outbox e Kafka): uma transferência passo a passo, tabela "e se algo der errado?", arquivos, 6 cartões novos (Outbox na prática, Idempotency-Key em duas camadas, contratos de eventos, 202 Accepted, produtor Kafka confiável, bug real do ThrowOnBadRequest) e números. 6 flashcards de mensageria; cartões de Kafka, Redis, EDA, Outbox e MassTransit atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 20, glossário 21, histórico 22).</td></tr>
   <tr><td>08/12/2026</td><td>Fase 3</td><td>Seção 18 (Segurança e Gateway): o login com PKCE passo a passo, uma chamada atravessando gateway e API, arquivos, 10 cartões novos (401×403×404, BOLA, PKCE, validação de JWT, defesa em profundidade, token bucket, CORS, headers/CSP, OIDC no Angular, testes de segurança) e números. 8 flashcards de segurança; cartões de OAuth2, JWT (com token real), Keycloak, OWASP e YARP marcados como em uso; glossário ampliado e ordenado.</td></tr>
   <tr><td>08/12/2026</td><td>Fase 2</td><td>Seção 17 (Frontend Angular): fluxo de um depósito, arquivos, 10 cartões novos (zoneless, SignalStore, CVA, interceptors, @defer, contrato OpenAPI, acessibilidade, tokens, Vitest, bugs reais) e números (Lighthouse, axe). 9 flashcards de Angular; cartões de Angular, TypeScript, Sass, Signals e Testes atualizados com código real; glossário ampliado.</td></tr>

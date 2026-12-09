@@ -13,7 +13,10 @@ public sealed record TransferResponse(
     decimal Amount,
     string Currency,
     [property: JsonConverter(typeof(JsonStringEnumConverter<TransferStatus>))] TransferStatus Status,
-    DateTimeOffset RequestedAt)
+    DateTimeOffset RequestedAt,
+    DateTimeOffset? ProcessedAt,
+    string? RejectionCode,
+    string? RejectionReason)
 {
     public static TransferResponse From(Transfer transfer) => new(
         transfer.Id,
@@ -22,7 +25,10 @@ public sealed record TransferResponse(
         transfer.Amount,
         transfer.Currency,
         transfer.Status,
-        transfer.RequestedAt);
+        transfer.RequestedAt,
+        transfer.ProcessedAt,
+        transfer.RejectionCode,
+        transfer.RejectionReason);
 }
 
 // ------------------------------------------------------------------ Pedir transferência
@@ -101,5 +107,41 @@ public sealed class GetTransferHandler(ITransferRepository transfers, ICurrentUs
         var transfer = await transfers.GetByIdAsync(id, cancellationToken);
         var visible = transfer is not null && (currentUser.IsAdmin || transfer.RequestedBy == currentUser.UserId);
         return visible ? TransferResponse.From(transfer!) : TransferErrors.NotFound(id);
+    }
+}
+
+// ------------------------------------------------------------------ Desfecho da saga
+
+/// <summary>O que a saga decidiu (vem dos eventos transfers.completed e transfers.rejected).</summary>
+public sealed record TransferOutcome(Guid TransferId, bool Completed, string? Stage = null, string? Code = null, string? Reason = null)
+{
+    public static TransferOutcome Success(Guid transferId) => new(transferId, true);
+
+    public static TransferOutcome Rejection(Guid transferId, string stage, string code, string reason) =>
+        new(transferId, false, stage, code, reason);
+}
+
+/// <summary>
+/// Último passo da saga: grava o status final. Erros aqui são TÉCNICOS (transferência inexistente, transição
+/// contraditória) e viram exceção: o consumidor tenta de novo e, persistindo, manda ao dead letter para análise.
+/// </summary>
+public sealed class ApplyTransferOutcomeHandler(ITransferRepository transfers, IUnitOfWork unitOfWork, TimeProvider clock)
+{
+    public async Task HandleAsync(TransferOutcome outcome, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        var transfer = await transfers.GetByIdAsync(outcome.TransferId, cancellationToken)
+            ?? throw new InvalidOperationException(TransferErrors.NotFound(outcome.TransferId).Message);
+
+        var now = clock.GetUtcNow();
+        var result = outcome.Completed
+            ? transfer.Complete(now)
+            : transfer.Reject(outcome.Stage!, outcome.Code!, outcome.Reason!, now);
+        if (result.IsFailure)
+        {
+            throw new InvalidOperationException(result.Error.Message);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

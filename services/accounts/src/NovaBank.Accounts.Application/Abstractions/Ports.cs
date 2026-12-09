@@ -51,3 +51,25 @@ public interface IAccountQueries
 
     Task<PagedResult<AccountResponse>> ListAsync(string? cpf, int page, int pageSize, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Publica o desfecho da transferência para o resto do sistema. A implementação grava no OUTBOX,
+/// dentro da mesma transação do débito/crédito: o desfecho nunca se perde nem é anunciado sem ter acontecido.
+/// </summary>
+public interface ITransferOutcomePublisher
+{
+    void Completed(TransferExecution transfer);
+
+    void Rejected(TransferExecution transfer, string reasonCode, string reason);
+}
+
+/// <summary>Dados de uma transferência aprovada pelo antifraude, como chegaram no evento.</summary>
+public sealed record TransferExecution(
+    Guid TransferId,
+    Guid SourceAccountId,
+    Guid DestinationAccountId,
+    decimal Amount,
+    string Currency,
+    string RequestedBy,
+    string RequesterCpf,
+    string? CorrelationId);

@@ -12,6 +12,8 @@ WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY building-blocks/NovaBank.SharedKernel/NovaBank.SharedKernel.csproj building-blocks/NovaBank.SharedKernel/
 COPY building-blocks/NovaBank.ServiceDefaults/NovaBank.ServiceDefaults.csproj building-blocks/NovaBank.ServiceDefaults/
+COPY building-blocks/NovaBank.Contracts/NovaBank.Contracts.csproj building-blocks/NovaBank.Contracts/
+COPY building-blocks/NovaBank.Messaging/NovaBank.Messaging.csproj building-blocks/NovaBank.Messaging/
 COPY services/accounts/src/NovaBank.Accounts.Domain/NovaBank.Accounts.Domain.csproj services/accounts/src/NovaBank.Accounts.Domain/
 COPY services/accounts/src/NovaBank.Accounts.Application/NovaBank.Accounts.Application.csproj services/accounts/src/NovaBank.Accounts.Application/
 COPY services/accounts/src/NovaBank.Accounts.Infrastructure/NovaBank.Accounts.Infrastructure.csproj services/accounts/src/NovaBank.Accounts.Infrastructure/

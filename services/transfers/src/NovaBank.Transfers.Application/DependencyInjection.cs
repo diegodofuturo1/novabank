@@ -11,6 +11,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<RequestTransferValidator>(includeInternalTypes: true);
         services.AddScoped<RequestTransferHandler>();
         services.AddScoped<GetTransferHandler>();
+        services.AddScoped<ApplyTransferOutcomeHandler>();
         services.AddSingleton(TimeProvider.System);
         return services;
     }

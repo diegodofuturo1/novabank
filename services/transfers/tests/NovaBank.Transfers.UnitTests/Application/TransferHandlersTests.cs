@@ -103,3 +103,61 @@ public sealed class TransferHandlersTests
         result.IsSuccess.Should().BeTrue();
     }
 }
+
+public sealed class ApplyTransferOutcomeHandlerTests
+{
+    private readonly ITransferRepository _transfers = Substitute.For<ITransferRepository>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private ApplyTransferOutcomeHandler Handler() => new(_transfers, _unitOfWork, new FixedTimeProvider(TestData.Now));
+
+    private Transfer Existing()
+    {
+        var transfer = TestData.NewTransfer();
+        _transfers.GetByIdAsync(transfer.Id, Arg.Any<CancellationToken>()).Returns(transfer);
+        return transfer;
+    }
+
+    [Fact]
+    public async Task Concluida_AtualizaEGrava()
+    {
+        var transfer = Existing();
+
+        await Handler().HandleAsync(TransferOutcome.Success(transfer.Id), Ct);
+
+        transfer.Status.Should().Be(TransferStatus.Completed);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Recusada_AtualizaComMotivo()
+    {
+        var transfer = Existing();
+
+        await Handler().HandleAsync(TransferOutcome.Rejection(transfer.Id, "accounts", "account.insufficient_funds", "Saldo insuficiente."), Ct);
+
+        transfer.RejectionCode.Should().Be("account.insufficient_funds");
+    }
+
+    [Fact]
+    public async Task TransferenciaInexistente_LancaParaIrAoDeadLetter()
+    {
+        var act = () => Handler().HandleAsync(TransferOutcome.Success(Guid.NewGuid()), Ct);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task DesfechoContraditorio_LancaSemGravar()
+    {
+        var transfer = Existing();
+        transfer.Complete(TestData.Now);
+
+        var act = () => Handler().HandleAsync(TransferOutcome.Rejection(transfer.Id, "fraud", "fraud.x", "x"), Ct);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(Ct);
+    }
+}

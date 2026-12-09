@@ -93,7 +93,7 @@ services:
     entrypoint: ['/bin/sh', '-c']
     command:
       - |
-        for t in accounts.events transfers.requested transfers.completed transfers.rejected; do
+        for t in accounts.events transfers.requested transfers.approved transfers.completed transfers.rejected novabank.dead-letter; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic $$t --partitions 6 --replication-factor 1
         done
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
@@ -172,9 +172,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__AccountsDb: Host=postgres;Port=5432;Database=accounts;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Kafka__BootstrapServers: kafka:29092
       Database__ApplyMigrationsOnStartup: 'true'
       Auth__Authority: http://keycloak:8080/realms/novabank
       Auth__RequireHttpsMetadata: 'false'
@@ -204,6 +207,22 @@ services:
       Auth__RequireHttpsMetadata: 'false'
     ports:
       - '${TRANSFERS_API_PORT:-5102}:8080'
+
+  fraud-worker:
+    profiles: [apps]
+    build:
+      context: ../..
+      dockerfile: services/fraud/src/NovaBank.Fraud.Worker/Dockerfile
+    image: novabank/fraud-worker:dev
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
+      Kafka__BootstrapServers: kafka:29092
 
   gateway:
     profiles: ['apps']
