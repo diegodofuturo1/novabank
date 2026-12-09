@@ -32,6 +32,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AccountsPolicies.Customer, policy => policy.RequireRole(NovaBankRoles.Customer));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddSingleton<NovaBank.Messaging.ICorrelationIdProvider, HttpCorrelationIdProvider>();
 
 // Contrato JSON estrito: números só como número (o padrão "web" também aceita "100" como string,
 // o que faria o OpenAPI declarar o tipo "number | string" e sujaria os tipos gerados no frontend).

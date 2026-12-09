@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://novabank.local/schemas/accounts.opened.v1.schema.json",
+  "title": "accounts.opened v1",
+  "description": "Conta aberta na Accounts. Tópico accounts.events, chave da mensagem: accountId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "occurredAt", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "const": "accounts.opened" },
+    "version": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": ["string", "null"] },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "branch",
+        "number",
+        "holderName",
+        "holderCpf",
+        "currency",
+        "openedAt"
+      ],
+      "properties": {
+        "accountId": { "type": "string", "format": "uuid" },
+        "branch": { "type": "string", "pattern": "^[0-9]{4}$" },
+        "number": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "holderName": { "type": "string", "minLength": 1 },
+        "holderCpf": { "type": "string", "pattern": "^[0-9]{11}$" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "openedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

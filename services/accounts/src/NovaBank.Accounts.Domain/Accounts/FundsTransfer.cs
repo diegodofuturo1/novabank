@@ -40,8 +40,8 @@ public static class FundsTransfer
             return Result.Failure(AccountErrors.InsufficientFunds);
         }
 
-        source.DebitTransfer(amount, transferId, destination.Id, now);
-        destination.CreditTransfer(amount, transferId, source.Id, now);
+        source.DebitTransfer(amount, transferId, destination, now);
+        destination.CreditTransfer(amount, transferId, source, now);
         return Result.Success();
     }
 }

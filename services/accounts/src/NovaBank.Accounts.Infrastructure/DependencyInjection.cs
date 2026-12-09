@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NovaBank.Accounts.Application.Abstractions;
 using NovaBank.Accounts.Infrastructure.Messaging;
 using NovaBank.Accounts.Infrastructure.Persistence;
@@ -21,9 +22,14 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' não configurada.");
 
-        services.AddDbContext<AccountsDbContext>(options => options
+        // Correlation id fora de requisições HTTP (consumidores); a API registra o seu, que lê o header
+        services.TryAddSingleton<ICorrelationIdProvider, AmbientCorrelationIdProvider>();
+        services.AddSingleton<AccountEventsOutboxInterceptor>();
+
+        services.AddDbContext<AccountsDbContext>((sp, options) => options
             .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure(maxRetryCount: 3))
-            .UseSnakeCaseNamingConvention()); // HolderName → holder_name (padrão do PostgreSQL)
+            .UseSnakeCaseNamingConvention() // HolderName → holder_name (padrão do PostgreSQL)
+            .AddInterceptors(sp.GetRequiredService<AccountEventsOutboxInterceptor>())); // livro-razão → outbox
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AccountsDbContext>());
         services.AddScoped<IAccountRepository, AccountRepository>();

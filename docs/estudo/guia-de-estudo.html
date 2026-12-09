@@ -123,6 +123,7 @@
     <li><a href="#fase3">O que foi feito na Fase 3: Segurança e Gateway</a></li>
     <li><a href="#fase4-1">O que foi feito na Fase 4.1: Transfers, Outbox e Kafka</a></li>
     <li><a href="#fase4-2">O que foi feito na Fase 4.2: Saga de transferência e antifraude</a></li>
+    <li><a href="#fase4-3">O que foi feito na Fase 4.3: Extrato (CQRS) em MongoDB</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -495,7 +496,7 @@ export class AccountCard {
 </div>
 
 <div class="card" data-id="mongo">
-  <div class="card-head"><h4>MongoDB (NoSQL de documentos)</h4><span class="badge ok">Em uso — Fase 0 (container)</span></div>
+  <div class="card-head"><h4>MongoDB (NoSQL de documentos)</h4><span class="badge ok">Em uso — Fase 4.3 (extrato)</span></div>
   <dl>
     <dt>O que é</dt><dd>Banco NoSQL que guarda <b>documentos JSON</b> (BSON), sem esquema fixo.</dd>
     <dt>Para que serve</dt><dd>Leituras rápidas de dados já no formato que a tela precisa, com esquema flexível e escala horizontal.</dd>
@@ -851,7 +852,7 @@ Infrastructure ┘   (implementa interfaces definidas em Application)</code></pr
 </div>
 
 <div class="card" data-id="cqrs">
-  <div class="card-head"><h4>CQRS</h4><span class="badge ok">Em uso — Fase 1 (código) · Fase 4 (Mongo)</span></div>
+  <div class="card-head"><h4>CQRS</h4><span class="badge ok">Em uso — Fase 1 (código) · Fase 4.3 (Mongo)</span></div>
   <dl>
     <dt>O que é</dt><dd>Command Query Responsibility Segregation: separa as operações de <b>escrita</b> (commands) das de <b>leitura</b> (queries).</dd>
     <dt>No NovaBank</dt><dd>Em nível de código, MediatR com commands e queries separados. Em nível de arquitetura, a escrita fica no Postgres e o extrato (leitura) no MongoDB, alimentado por eventos.</dd>
@@ -1759,7 +1760,136 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">21. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase4-3">21. O que foi feito na Fase 4.3: Extrato (CQRS read side) em MongoDB</h2>
+<p>O cliente agora tem um <b>extrato</b>. A Accounts passou a publicar o seu <b>livro-razão</b> (cada lançamento, com o saldo depois dele) no tópico <code>accounts.events</code>, e um serviço novo, a <b>Statement API</b>, projeta esses eventos num MongoDB pensado só para leitura. É o CQRS entre serviços: um lado escreve e protege as regras, o outro só lê, rápido.</p>
+<div class="analogy"><b>Analogia:</b> o caixa do banco (Accounts) anota cada movimento num livro oficial e grita para a sala de arquivo. O arquivista (Statement) copia cada anúncio numa ficha já formatada para o cliente: data, descrição, valor, saldo. Quando o cliente pede o extrato, ninguém precisa incomodar o caixa: o arquivista só entrega as fichas, em ordem.</div>
+
+<h3>21.1 Um depósito chegando ao extrato</h3>
+<pre><code>POST /accounts/{id}/deposits ──► Accounts: Account.Deposit() levanta o evento de domínio MoneyDeposited
+                                   │
+   SaveChanges ──► AccountEventsOutboxInterceptor (EF Core) traduz para accounts.entry_posted
+                   e grava no outbox NA MESMA TRANSAÇÃO do saldo
+                                   │
+   OutboxPublisher ──► Kafka: accounts.events (chave = id da conta → mesma partição, em ordem)
+                                   │
+   ▼ Statement (grupo statement-projector)
+     type = accounts.opened?        → upsert em "accounts" (titular, para autorizar)
+     type = accounts.entry_posted?  → insert em "entries" com _id = id do evento (repetida = ignorada)
+     outro tipo?                    → ignora (tolerant reader)
+                                   │
+   GET /api/v1/statements/{id}?pageSize=20 ──► índice (accountId, postedAt desc, _id desc) ──► página + nextCursor</code></pre>
+
+<h3>21.2 Testado com os containers reais</h3>
+<table>
+  <tr><th>Cenário</th><th>Resultado</th></tr>
+  <tr><td>Carga inicial (migration)</td><td>11 contas projetadas; as 7 com saldo ganharam a linha "Saldo inicial" (Ana 1.209,50, Bruno 150)</td></tr>
+  <tr><td>Ana transfere R$ 9,50 para o Bruno (saga inteira)</td><td>~1s; Ana: "Transferência enviada para a conta 00000003-5", saldo 1.200,00; Bruno: "Transferência recebida da conta 00000001-9", saldo 159,50</td></tr>
+  <tr><td>Consumidor e dead letter</td><td>lag 0 no <code>statement-projector</code>; dead letter vazio</td></tr>
+  <tr><td>Sem token (gateway e direto)</td><td>401</td></tr>
+</table>
+
+<h3>21.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Camada</th><th>Para que serve</th></tr>
+  <tr><td><code>building-blocks/NovaBank.Contracts/Events/AccountEventsV1.cs</code></td><td>Contratos</td><td><code>AccountOpenedV1</code>, <code>AccountEntryPostedV1</code> e <code>EntryKinds</code> (+ JSON Schemas).</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Messaging/CorrelationContext.cs</code></td><td>Compartilhado</td><td>Correlation id "ambiente" (AsyncLocal) dentro dos consumidores.</td></tr>
+  <tr><td><code>Accounts.Infrastructure/Messaging/AccountEventsOutboxInterceptor.cs</code></td><td>Infrastructure</td><td>Evento de domínio → evento de integração no outbox, em todo SaveChanges.</td></tr>
+  <tr><td><code>Accounts.Infrastructure/.../Migrations/..._AccountLedgerBackfill.cs</code></td><td>Infrastructure</td><td>Carga inicial: contas antigas entram no outbox (abertura + saldo inicial).</td></tr>
+  <tr><td><code>services/statement/.../Projection/AccountEventsProjector.cs</code></td><td>Statement</td><td>Projeção: lê o tipo do envelope e grava no Mongo.</td></tr>
+  <tr><td><code>services/statement/.../Projection/StatementDocuments.cs</code></td><td>Statement</td><td>Documentos desnormalizados (descrição e direção já calculadas).</td></tr>
+  <tr><td><code>services/statement/.../Projection/StatementStore.cs</code></td><td>Statement</td><td>Mongo: upsert, insert idempotente, consulta por cursor, índice.</td></tr>
+  <tr><td><code>services/statement/.../Queries/GetStatement.cs</code></td><td>Statement</td><td>Validação dos filtros, cursor opaco e regra de quem pode ler.</td></tr>
+  <tr><td><code>docs/adr/0009-extrato-cqrs-mongodb.md</code></td><td>Docs</td><td>Por que CQRS entre serviços, Mongo, cursor e carga inicial.</td></tr>
+</table>
+
+<h3>21.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="cqrs-read-model">
+  <div class="card-head"><h4>CQRS entre serviços: projeção e read model</h4><span class="badge ok">Em uso — Fase 4.3</span></div>
+  <dl>
+    <dt>A ideia</dt><dd>O modelo que <b>protege regras</b> (normalizado, transacional) é diferente do modelo que <b>responde rápido</b> a uma tela. Em vez de um meio-termo ruim para os dois, cada lado tem o seu.</dd>
+    <dt>Projeção</dt><dd>Um consumidor que transforma eventos em documentos de leitura. Ele calcula tudo o que a tela precisa <b>na hora de gravar</b> (descrição, crédito/débito, saldo), e a leitura só filtra e devolve.</dd>
+    <dt>Reconstruível</dt><dd>O read model é descartável: apague a base, zere o consumer group e ele se refaz relendo o tópico. Isso depende da retenção do Kafka.</dd>
+    <dt>O preço</dt><dd><b>Consistência eventual</b>: o lançamento aparece cerca de 1s depois. A tela precisa conviver com isso (a 4.5 mostra).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="interceptor-eventos">
+  <div class="card-head"><h4>Interceptor do EF Core: evento de domínio → outbox</h4><span class="badge ok">Em uso — Fase 4.3</span></div>
+  <dl>
+    <dt>O problema</dt><dd>Depósito, saque e transferência alteram saldos em handlers diferentes. Se cada um tivesse que "lembrar de publicar", um handler novo esqueceria e o extrato ficaria errado em silêncio.</dd>
+    <dt>A solução</dt><dd>Um <code>SaveChangesInterceptor</code> roda <b>dentro</b> de todo SaveChanges: pega os eventos de domínio das contas alteradas, traduz para eventos de integração e adiciona ao outbox. Mesma transação do saldo: ou grava os dois, ou nenhum.</dd>
+    <dt>Domínio × integração</dt><dd>O evento de domínio (<code>MoneyDeposited</code>) é interno e muda à vontade. O de integração (<code>accounts.entry_posted</code> v1) é <b>contrato público</b>, com JSON Schema e versão. A tradução fica num lugar só.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="tolerant-reader">
+  <div class="card-head"><h4>Vários tipos num tópico e tolerant reader</h4><span class="badge ok">Em uso — Fase 4.3</span></div>
+  <dl>
+    <dt>Por que um tópico só</dt><dd>A ordem no Kafka só vale <b>dentro de uma partição</b>. Com abertura e lançamentos no mesmo tópico e a chave = conta, "conta aberta" sempre chega antes dos lançamentos dela. Em tópicos separados, um lançamento poderia chegar antes da conta existir no extrato.</dd>
+    <dt>Como ler</dt><dd>O envelope chega com <code>data</code> ainda cru (<code>JsonObject</code>). O campo <code>type</code> decide em qual record desserializar.</dd>
+    <dt>Tolerant reader</dt><dd>Tipo desconhecido é <b>ignorado</b>: a Accounts pode publicar <code>accounts.blocked</code> amanhã sem quebrar o extrato. Já uma <b>versão</b> desconhecida de um tipo conhecido vai para o dead letter: lê-la como v1 gravaria dado errado.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="cursor-pagination">
+  <div class="card-head"><h4>Paginação por cursor (keyset)</h4><span class="badge ok">Em uso — Fase 4.3</span></div>
+  <dl>
+    <dt>Offset</dt><dd><code>?page=500</code> vira <code>skip(10000)</code>: o banco percorre e descarta 10 mil documentos. E se um lançamento novo chega enquanto o cliente rola, tudo "escorrega" e uma linha aparece duas vezes.</dd>
+    <dt>Cursor</dt><dd>"Me dê os 20 mais antigos que <b>este</b> lançamento." Com o índice na mesma ordem da consulta, o banco vai direto ao ponto: a página 500 custa o mesmo que a 1, e lançamentos novos não bagunçam a rolagem.</dd>
+    <dt>Desempate</dt><dd>Dois lançamentos no mesmo instante: ordenar só pela data deixaria a ordem ambígua e o cursor poderia pular um. Ordena-se por <code>(postedAt, _id)</code>, uma ordem <b>total</b>. Testado com 5 lançamentos no mesmo milissegundo.</dd>
+    <dt>Opaco</dt><dd>O cliente recebe um texto em base64url e o devolve sem entender. Assim o formato interno pode mudar sem quebrar o frontend.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="mongo-pratica">
+  <div class="card-head"><h4>MongoDB na prática: tipos, índice e idempotência</h4><span class="badge ok">Em uso — Fase 4.3</span></div>
+  <dl>
+    <dt>Decimal128</dt><dd>Por padrão o driver .NET grava <code>decimal</code> como <b>texto</b>, e aí <code>"100" &lt; "20"</code>. Com <code>[BsonRepresentation(BsonType.Decimal128)]</code> vira número decimal de verdade.</dd>
+    <dt>Guid e datas</dt><dd>Guid registrado no formato padrão (UUID); datas em UTC (o BSON Date não guarda fuso e tem precisão de milissegundo).</dd>
+    <dt>Índice composto</dt><dd><code>(accountId, postedAt desc, _id desc)</code>, na mesma ordem do <code>find().sort()</code>: o Mongo lê já ordenado, sem ordenar em memória.</dd>
+    <dt>Idempotência sem Inbox</dt><dd><code>_id</code> = id do evento. A mensagem repetida bate na chave duplicada e é ignorada. Funciona porque cada mensagem é <b>uma</b> escrita; quando são várias que precisam ir juntas (a Accounts), entra o Inbox numa transação.</dd>
+    <dt>Saldo</dt><dd>Não é um campo "atualizado a cada evento" (uma mensagem antiga reprocessada faria o saldo voltar no tempo). É o <code>balanceAfter</code> do lançamento mais recente.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="backfill">
+  <div class="card-head"><h4>Carga inicial (backfill) de um read model</h4><span class="badge ok">Em uso — Fase 4.3</span></div>
+  <dl>
+    <dt>O problema</dt><dd>Contas abertas antes da 4.3 nunca publicaram eventos: o extrato não as conheceria.</dd>
+    <dt>A solução</dt><dd>Uma migration da Accounts insere no <b>outbox</b>, para cada conta existente, a abertura e um lançamento <code>opening_balance</code> com o saldo atual. Daí em diante é o caminho normal: publisher → Kafka → projeção.</dd>
+    <dt>Limite honesto</dt><dd>O histórico de depósitos antigos não foi guardado em lugar nenhum, então ele não pode ser inventado. O extrato começa com "Saldo inicial".</dd>
+    <dt>Ids determinísticos</dt><dd><code>md5('accounts.opened:' || id)::uuid</code>: rodar a carga de novo gera os mesmos ids, e o Statement não duplica nada.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>21.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Testes .NET</td><td>214 (eram 186). Statement: 24 (17 unitários + 7 com MongoDB e Kafka reais). Accounts: 81 + 32 (3 novos do livro-razão). Gateway: 13 (rota do extrato).</td></tr>
+  <tr><td>Cenários testados</td><td>Projeção em ordem, mensagem repetida, paginação com empate de data, filtros (direção, tipo, período), titular × outro cliente × admin × anônimo, filtro inválido (400), tipo desconhecido ignorado, lançamento inválido no dead letter, contrato validado por JSON Schema.</td></tr>
+  <tr><td>Serviços</td><td>Novo container <code>statement-api</code> (porta 5103); rota <code>/api/v1/statements</code> no gateway.</td></tr>
+</table>
+
+<h3>21.6 Como explorar sozinho</h3>
+<ol>
+  <li>Suba tudo (<code>npm run infra:up</code> e os cinco <code>dotnet run</code> do README, ou <code>npm run apps:up</code>).</li>
+  <li>Faça um depósito pelo app e consulte o extrato (Scalar em http://localhost:5103/scalar ou <code>statement.http</code>).</li>
+  <li>No Kafka UI, abra <code>accounts.events</code> e veja os dois tipos (<code>accounts.opened</code>, <code>accounts.entry_posted</code>) com a mesma chave.</li>
+  <li>No Mongo (Compass ou <code>mongosh</code>): <code>db.entries.find().sort({postedAt:-1})</code> e <code>db.entries.find({accountId: ...}).explain()</code>. Confira que o plano usa <code>ix_entries_account_posted</code>.</li>
+  <li>Pagine com <code>pageSize=2</code> e siga o <code>nextCursor</code> até ele virar <code>null</code>.</li>
+  <li>Reconstrua o read model: apague a base <code>statement</code>, apague o grupo <code>statement-projector</code> no Kafka UI e reinicie o serviço. O extrato volta igual.</li>
+  <li><b>Exercício:</b> projete também <code>accounts.blocked</code>: publique o evento na Accounts (interceptor + contrato + schema) e faça o extrato mostrar <code>"status": "Blocked"</code> no cabeçalho. Por que hoje o extrato simplesmente ignora esse evento sem quebrar?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">22. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -1857,6 +1987,18 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <details class="qa"><summary>Saga: coreografia vs orquestração?</summary>
 <p>Na <b>coreografia</b>, cada serviço reage a eventos e publica os próprios; não há coordenador. É simples no início e difícil de visualizar quando cresce. Na <b>orquestração</b>, um orquestrador central comanda os passos e as compensações. Isso dá mais controle e visibilidade, mas cria um ponto central.</p></details>
 
+
+<details class="qa"><summary>O que é CQRS entre serviços e qual o preço?</summary>
+<p>Separar o modelo de <b>escrita</b> (que protege regras, normalizado) do de <b>leitura</b> (desnormalizado, no formato da tela), cada um no seu banco, ligados por eventos. Ganha-se leitura rápida e evolução independente. O preço é a <b>consistência eventual</b> (a leitura fica alguns instantes atrás) e mais peças para operar. No NovaBank: a Accounts (PostgreSQL) escreve, o Statement (MongoDB) lê.</p></details>
+<details class="qa"><summary>Paginação por offset ou por cursor? Por quê?</summary>
+<p>Offset (<code>skip</code>) fica lento em páginas altas e "escorrega" quando chegam dados novos (linhas repetidas ou puladas). Cursor (keyset) busca "os próximos depois deste item" pelo índice: custo constante e estável com dados chegando. Precisa de uma ordem <b>total</b> (data + id como desempate) e não permite pular direto para a página 37, o que não faz falta numa rolagem infinita.</p></details>
+<details class="qa"><summary>Como garantir que todo evento de domínio seja publicado, sem depender de cada handler?</summary>
+<p>Centralizar no ponto por onde toda gravação passa: no EF Core, um <code>SaveChangesInterceptor</code> que traduz os eventos das entidades alteradas em linhas do <b>outbox</b>, na mesma transação. Nenhum handler precisa lembrar de publicar, e gravação e evento ficam atômicos.</p></details>
+<details class="qa"><summary>Um tópico com vários tipos de evento: como o consumidor lida com um tipo novo que ele não conhece?</summary>
+<p>Tolerant reader: lê o <code>type</code> do envelope, trata os que conhece e <b>ignora</b> os outros, para o produtor poder evoluir sem quebrar consumidores. Uma <b>versão</b> nova e incompatível de um tipo conhecido é diferente: em vez de ignorar ou ler errado, ela vai para o dead letter.</p></details>
+<details class="qa"><summary>Como deixar uma projeção idempotente sem tabela Inbox?</summary>
+<p>Fazendo cada mensagem gerar uma escrita naturalmente idempotente: insert com <code>_id</code> = id do evento (a repetição bate na chave duplicada e é ignorada) ou upsert por chave. E nunca "somar" no read model: guardar o valor absoluto (o saldo depois do lançamento) em vez de incrementar.</p></details>
+
 <h3>Infra, Segurança e Operação</h3>
 <details class="qa"><summary>Diferença entre container e máquina virtual?</summary>
 <p>A VM virtualiza o hardware e roda um sistema operacional completo, por isso é pesada. O container compartilha o kernel do host e isola só os processos, por isso é leve e sobe em segundos.</p></details>
@@ -1886,7 +2028,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">22. Glossário rápido</h2>
+<h2 id="glossario">23. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -1942,6 +2084,12 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Primitive obsession</td><td>Usar tipos primitivos (string, decimal) onde caberia um Value Object (Cpf, Money).</td></tr>
   <tr><td>Rate limiting</td><td>Limite de requisições por período.</td></tr>
   <tr><td>Read model</td><td>Cópia dos dados otimizada para leitura (CQRS).</td></tr>
+  <tr><td>Backfill (carga inicial)</td><td>Preencher um read model novo com os dados que já existiam antes dele.</td></tr>
+  <tr><td>Decimal128</td><td>Tipo decimal do MongoDB (BSON). Use para dinheiro; o driver .NET grava <code>decimal</code> como texto por padrão.</td></tr>
+  <tr><td>Keyset / cursor (paginação)</td><td>Paginar por "depois deste item" em vez de "pule N itens". Custo constante e estável com dados novos.</td></tr>
+  <tr><td>Projeção</td><td>Consumidor que transforma eventos em documentos de leitura (read model).</td></tr>
+  <tr><td>SaveChangesInterceptor</td><td>Gancho do EF Core que roda antes/depois de todo SaveChanges. Usado para transformar eventos de domínio em outbox.</td></tr>
+  <tr><td>Tolerant reader</td><td>Consumidor que ignora o que não conhece (campos ou tipos de evento novos), para o produtor poder evoluir.</td></tr>
   <tr><td>Realm</td><td>No Keycloak, um espaço isolado de usuários, clients, papéis e configurações.</td></tr>
   <tr><td>Reverse proxy</td><td>Servidor que recebe requisições e as repassa aos serviços internos.</td></tr>
   <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
@@ -1962,9 +2110,10 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">23. Histórico de atualizações</h2>
+<h2 id="historico">24. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>09/12/2026</td><td>Fase 4.3</td><td>Seção 21 (Extrato em MongoDB): um depósito chegando ao extrato, testes com containers reais, arquivos, 6 cartões novos (CQRS entre serviços, interceptor do EF Core, tolerant reader, paginação por cursor, MongoDB na prática, backfill) e números. 5 flashcards; cartões de MongoDB e CQRS atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 22, glossário 23, histórico 24).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.2</td><td>Seção 20 (Saga de transferência e antifraude): a saga passo a passo, os quatro desfechos testados com containers reais, arquivos, 5 cartões novos (saga por coreografia sem compensação, Inbox + ids determinísticos, retry e dead letter, antifraude com Strategy e fail-closed, domain service) e números. 6 flashcards; glossário ampliado. Seções seguintes renumeradas (entrevista 21, glossário 22, histórico 23).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.1</td><td>Seção 19 (Transfers, Outbox e Kafka): uma transferência passo a passo, tabela "e se algo der errado?", arquivos, 6 cartões novos (Outbox na prática, Idempotency-Key em duas camadas, contratos de eventos, 202 Accepted, produtor Kafka confiável, bug real do ThrowOnBadRequest) e números. 6 flashcards de mensageria; cartões de Kafka, Redis, EDA, Outbox e MassTransit atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 20, glossário 21, histórico 22).</td></tr>
   <tr><td>08/12/2026</td><td>Fase 3</td><td>Seção 18 (Segurança e Gateway): o login com PKCE passo a passo, uma chamada atravessando gateway e API, arquivos, 10 cartões novos (401×403×404, BOLA, PKCE, validação de JWT, defesa em profundidade, token bucket, CORS, headers/CSP, OIDC no Angular, testes de segurança) e números. 8 flashcards de segurança; cartões de OAuth2, JWT (com token real), Keycloak, OWASP e YARP marcados como em uso; glossário ampliado e ordenado.</td></tr>

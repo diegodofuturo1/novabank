@@ -19,7 +19,7 @@ public sealed class FundsTransferTests
         destination.Balance.Amount.Should().Be(30.50m);
         source.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<TransferDebited>()
             .Which.Should().BeEquivalentTo(
-                new TransferDebited(source.Id, TransferId, destination.Id, 30.50m, 69.50m, TestData.Now),
+                new TransferDebited(source.Id, TransferId, destination.Id, destination.Number.Value, 30.50m, 69.50m, TestData.Now),
                 options => options.Excluding(e => e.EventId));
         destination.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<TransferCredited>();
     }

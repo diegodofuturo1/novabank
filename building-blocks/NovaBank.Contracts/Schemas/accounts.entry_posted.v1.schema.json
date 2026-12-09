@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://novabank.local/schemas/accounts.entry_posted.v1.schema.json",
+  "title": "accounts.entry_posted v1",
+  "description": "Lançamento na conta (o saldo mudou). Tópico accounts.events, chave da mensagem: accountId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "occurredAt", "data"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "type": { "const": "accounts.entry_posted" },
+    "version": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": ["string", "null"] },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "kind",
+        "amount",
+        "balanceAfter",
+        "currency",
+        "transferId",
+        "counterpartAccountId",
+        "counterpartAccountNumber",
+        "postedAt"
+      ],
+      "properties": {
+        "accountId": { "type": "string", "format": "uuid" },
+        "kind": {
+          "enum": ["deposit", "withdrawal", "transfer_in", "transfer_out", "opening_balance"]
+        },
+        "amount": { "type": "number", "minimum": 0, "multipleOf": 0.01 },
+        "balanceAfter": { "type": "number", "minimum": 0, "multipleOf": 0.01 },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "transferId": { "type": ["string", "null"], "format": "uuid" },
+        "counterpartAccountId": { "type": ["string", "null"], "format": "uuid" },
+        "counterpartAccountNumber": { "type": ["string", "null"] },
+        "postedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Requisições de exemplo (VS Code: extensão REST Client · Rider/Visual Studio: suporte nativo)
+# Token: entre no app (http://localhost:4200) e copie o "Authorization: Bearer ..." de uma chamada (DevTools → Network),
+# ou use o botão Authorize em http://localhost:5103/scalar. O token vale 5 minutos.
+@baseUrl = http://localhost:5100
+@token = cole-aqui-o-access-token
+@accountId = cole-aqui-o-id-da-conta
+@cursor = cole-aqui-o-nextCursor
+
+### Primeira página do extrato (20 lançamentos mais recentes)
+GET {{baseUrl}}/api/v1/statements/{{accountId}}
+Authorization: Bearer {{token}}
+
+### Próxima página: envie o nextCursor da resposta anterior
+GET {{baseUrl}}/api/v1/statements/{{accountId}}?cursor={{cursor}}
+Authorization: Bearer {{token}}
+
+### Só saídas (débitos) de dezembro, 5 por página
+GET {{baseUrl}}/api/v1/statements/{{accountId}}?direction=debit&from=2026-12-01T00:00:00-03:00&to=2027-01-01T00:00:00-03:00&pageSize=5
+Authorization: Bearer {{token}}
+
+### Só transferências recebidas
+GET {{baseUrl}}/api/v1/statements/{{accountId}}?kind=transfer_in
+Authorization: Bearer {{token}}
+
+### Filtro inválido: 400 com o erro por campo
+GET {{baseUrl}}/api/v1/statements/{{accountId}}?direction=sideways&pageSize=500
+Authorization: Bearer {{token}}
