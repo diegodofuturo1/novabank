@@ -57,8 +57,11 @@ public sealed class ServiceBoundaryTests
     public void SharedKernel_NaoDependeDeNada()
     {
         NovaBankReferences(Architecture.SharedKernel).Should().BeEmpty();
+        // "netstandard" também é a biblioteca padrão (fachada da BCL). Aparece quando a cobertura está ligada:
+        // o coverlet reescreve o assembly para instrumentá-lo e injeta essa referência (foi o que quebrou no CI).
         Architecture.SharedKernel.GetReferencedAssemblies().Select(r => r.Name!)
-            .Should().OnlyContain(r => r.StartsWith("System", StringComparison.Ordinal), "o kernel compartilhado é C# puro");
+            .Should().OnlyContain(r => r == "netstandard" || r.StartsWith("System", StringComparison.Ordinal),
+                "o kernel compartilhado é C# puro");
     }
 
     private static IEnumerable<string> NovaBankReferences(Assembly assembly) =>
