@@ -84,7 +84,7 @@ public sealed class TransfersApiTests(TransfersApiFactory factory)
         var transferId = (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
 
         // O publicador do outbox roda em background: espera a mensagem aparecer no tópico
-        var message = factory.ConsumeUntil(
+        var message = factory.Kafka.ConsumeUntil(
             Topics.TransfersRequested,
             m => m.Message.Key == source.ToString(),
             TimeSpan.FromSeconds(30));

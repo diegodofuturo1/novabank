@@ -58,3 +58,65 @@ public sealed class TransferTests
         transfer.IsSameRequestAs(TestData.Destination, TestData.Source, 100m).Should().BeFalse();
     }
 }
+
+public sealed class TransferStatusTests
+{
+    private static readonly DateTimeOffset Later = TestData.Now.AddSeconds(2);
+
+    [Fact]
+    public void Complete_DeRequested_ViraCompletedComData()
+    {
+        var transfer = TestData.NewTransfer();
+
+        transfer.Complete(Later).IsSuccess.Should().BeTrue();
+
+        transfer.Status.Should().Be(TransferStatus.Completed);
+        transfer.ProcessedAt.Should().Be(Later);
+        transfer.RejectionCode.Should().BeNull();
+    }
+
+    [Fact]
+    public void Reject_DeRequested_GuardaQuemEPorQue()
+    {
+        var transfer = TestData.NewTransfer();
+
+        transfer.Reject("fraud", "fraud.amount_above_limit", "Acima do limite.", Later).IsSuccess.Should().BeTrue();
+
+        transfer.Status.Should().Be(TransferStatus.Rejected);
+        transfer.RejectionStage.Should().Be("fraud");
+        transfer.RejectionCode.Should().Be("fraud.amount_above_limit");
+        transfer.RejectionReason.Should().Be("Acima do limite.");
+    }
+
+    [Fact]
+    public void Complete_DuasVezes_EIdempotente()
+    {
+        var transfer = TestData.NewTransfer();
+        transfer.Complete(Later);
+
+        transfer.Complete(Later.AddMinutes(1)).IsSuccess.Should().BeTrue();
+
+        transfer.ProcessedAt.Should().Be(Later, "a repetição não altera nada");
+    }
+
+    [Fact]
+    public void Complete_DepoisDeRecusada_EContradicao()
+    {
+        var transfer = TestData.NewTransfer();
+        transfer.Reject("accounts", "account.insufficient_funds", "Saldo insuficiente.", Later);
+
+        var result = transfer.Complete(Later);
+
+        result.Error.Code.Should().Be("transfer.invalid_transition");
+        transfer.Status.Should().Be(TransferStatus.Rejected);
+    }
+
+    [Fact]
+    public void Reject_DepoisDeConcluida_EContradicao()
+    {
+        var transfer = TestData.NewTransfer();
+        transfer.Complete(Later);
+
+        transfer.Reject("fraud", "fraud.x", "x", Later).IsFailure.Should().BeTrue();
+    }
+}

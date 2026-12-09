@@ -1,6 +1,6 @@
 # Transfers API
 
-Microsserviço que **recebe pedidos de transferência** entre contas. Ele só registra o pedido e publica o evento `transfers.requested` no Kafka. Débito, crédito e antifraude acontecem depois, de forma assíncrona, nos serviços que consomem o evento (Fase 4.2).
+Microsserviço que **recebe pedidos de transferência** entre contas e acompanha o seu desfecho. Ele registra o pedido e publica `transfers.requested`. Antifraude, débito e crédito acontecem depois, na saga (ADR-0008), e a Transfers consome o resultado (`transfers.completed` / `transfers.rejected`) para atualizar o status.
 
 ```
 Cliente ──POST + Idempotency-Key──► Gateway ──► Transfers API ──┬─► PostgreSQL: transfers + outbox_messages (1 transação)
@@ -17,7 +17,13 @@ Cliente ──POST + Idempotency-Key──► Gateway ──► Transfers API �
 | GET    | `/{id}`                         | quem pediu ou `admin` (outros: 404) | 200, 401, 404                |
 | GET    | `/health/live`, `/health/ready` | público                             | 200, 503                     |
 
-O POST responde **202 Accepted** com `Location: /api/v1/transfers/{id}` e `status: "Requested"`: o pedido foi aceito, mas o resultado ainda não existe.
+O POST responde **202 Accepted** com `Location: /api/v1/transfers/{id}` e `status: "Requested"`: o pedido foi aceito, mas o resultado ainda não existe. Cerca de 1 segundo depois, o GET mostra o desfecho:
+
+| `status`    | Significado                                           | Campos extras                                               |
+| ----------- | ----------------------------------------------------- | ----------------------------------------------------------- |
+| `Requested` | aguardando a saga                                     |                                                             |
+| `Completed` | dinheiro movido                                       | `processedAt`                                               |
+| `Rejected`  | recusada pelo antifraude ou pela Accounts; nada mudou | `processedAt`, `rejectionCode` (estável), `rejectionReason` |
 
 ### Idempotência
 
@@ -69,3 +75,4 @@ Exemplos em [transfers.http](src/NovaBank.Transfers.Api/transfers.http). Para ve
 - **Chave da mensagem = conta de origem**: eventos da mesma conta caem na mesma partição e são consumidos em ordem.
 - **Evento de domínio ≠ evento de integração**: `TransferRequested` (interno) é traduzido para `TransferRequestedV1` (contrato público) pelo `TransferEventMapper`.
 - **O CPF de quem pediu vai no evento**: a Accounts confere a titularidade antes de debitar. É dado pessoal (LGPD): tópico interno, acesso restrito.
+- **Consumidores do desfecho** com Inbox (`inbox_messages`): o mesmo evento aplicado duas vezes não muda nada. Desfecho contraditório (recusar uma concluída) vai para o dead letter.

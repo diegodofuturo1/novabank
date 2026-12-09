@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NovaBank.Contracts;
+using NovaBank.Contracts.Events;
 using NovaBank.Messaging;
 using NovaBank.Transfers.Application.Abstractions;
 using NovaBank.Transfers.Infrastructure.Idempotency;
+using NovaBank.Transfers.Infrastructure.Messaging;
 using NovaBank.Transfers.Infrastructure.Persistence;
 using StackExchange.Redis;
 
@@ -41,6 +44,12 @@ public static class DependencyInjection
 
         // Kafka + publicador do outbox (BackgroundService)
         services.AddOutboxPublishing<TransfersDbContext>(configuration);
+
+        // Fim da saga: aplica o desfecho (concluída/recusada) no status da transferência
+        services.AddKafkaConsumer<TransferCompletedV1, TransferCompletedConsumer>(
+            configuration, Topics.TransfersCompleted, groupId: "transfers-apply-completed");
+        services.AddKafkaConsumer<TransferRejectedV1, TransferRejectedConsumer>(
+            configuration, Topics.TransfersRejected, groupId: "transfers-apply-rejected");
 
         return services;
     }

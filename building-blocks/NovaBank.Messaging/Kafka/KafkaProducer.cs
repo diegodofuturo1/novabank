@@ -1,6 +1,7 @@
 using System.Text;
 using Confluent.Kafka;
 using Microsoft.Extensions.Options;
+using NovaBank.Contracts;
 
 namespace NovaBank.Messaging.Kafka;
 
@@ -64,5 +65,31 @@ public sealed class KafkaProducer : IMessageProducer, IDisposable
         // Envia o que ainda estiver no buffer antes de fechar
         _producer.Flush(TimeSpan.FromSeconds(5));
         _producer.Dispose();
+    }
+}
+
+public static class MessageProducerExtensions
+{
+    /// <summary>
+    /// Publica um envelope com os headers padrão do NovaBank (os mesmos do outbox).
+    /// Para serviços SEM banco (ex.: Fraud Worker), que não têm outbox: publicam direto e só avançam o offset
+    /// da mensagem de entrada depois da confirmação do broker.
+    /// </summary>
+    public static Task ProduceEventAsync<T>(
+        this IMessageProducer producer, string topic, string key, EventEnvelope<T> envelope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(producer);
+        ArgumentNullException.ThrowIfNull(envelope);
+        var headers = new Dictionary<string, string>
+        {
+            ["message-id"] = envelope.Id.ToString(),
+            ["event-type"] = envelope.Type,
+        };
+        if (envelope.CorrelationId is not null)
+        {
+            headers["correlation-id"] = envelope.CorrelationId;
+        }
+
+        return producer.ProduceAsync(topic, key, EventSerializer.Serialize(envelope), headers, cancellationToken);
     }
 }

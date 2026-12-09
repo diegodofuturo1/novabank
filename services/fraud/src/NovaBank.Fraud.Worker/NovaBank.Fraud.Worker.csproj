@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <!--
+    Worker sem HTTP: consome transfers.requested, aplica as regras antifraude e publica a decisão.
+    Um serviço pequeno, com uma responsabilidade: um projeto só (as 4 camadas da Accounts seriam cerimônia).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\building-blocks\NovaBank.Messaging\NovaBank.Messaging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="StackExchange.Redis" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NovaBank.Fraud.Tests" />
+  </ItemGroup>
+</Project>

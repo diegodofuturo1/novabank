@@ -18,6 +18,13 @@
     <Project Path="services/accounts/tests/NovaBank.Accounts.IntegrationTests/NovaBank.Accounts.IntegrationTests.csproj" />
     <Project Path="services/accounts/tests/NovaBank.Accounts.UnitTests/NovaBank.Accounts.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/services/fraud/" />
+  <Folder Name="/services/fraud/src/">
+    <Project Path="services/fraud/src/NovaBank.Fraud.Worker/NovaBank.Fraud.Worker.csproj" />
+  </Folder>
+  <Folder Name="/services/fraud/tests/">
+    <Project Path="services/fraud/tests/NovaBank.Fraud.Tests/NovaBank.Fraud.Tests.csproj" />
+  </Folder>
   <Folder Name="/services/gateway/" />
   <Folder Name="/services/gateway/src/">
     <Project Path="services/gateway/src/NovaBank.Gateway/NovaBank.Gateway.csproj" />

@@ -64,4 +64,19 @@ HTTP → Endpoint → MediatR → LoggingBehavior → ValidationBehavior → Han
 - **Número da conta** vem de uma `SEQUENCE` do banco, com dígito verificador módulo 11.
 - **IDs Guid v7**: ordenáveis por tempo, o que evita fragmentar o índice.
 - **CPF mascarado** em todas as respostas (LGPD).
-- **Eventos de domínio** (`AccountOpened`, `MoneyDeposited`…) já são gerados. Na Fase 4 serão publicados no Kafka via Outbox.
+- **Eventos de domínio** (`AccountOpened`, `MoneyDeposited`, `TransferDebited`…) já são gerados. Na Fase 4.3 serão publicados em `accounts.events` via outbox (extrato).
+
+## Saga de transferência (Fase 4.2)
+
+A Accounts executa o passo que move o dinheiro ([ADR-0008](../../docs/adr/0008-saga-de-transferencia.md)):
+
+```
+Kafka: transfers.approved ──► TransferApprovedConsumer (Inbox) ──► ExecuteTransferHandler ──► FundsTransfer
+                                                                          │
+                     outbox: transfers.completed  ou  transfers.rejected ◄┘  (mesma transação dos saldos)
+```
+
+- **`FundsTransfer`** (domain service) valida as duas contas antes de mexer em qualquer saldo; débito e crédito vão no mesmo `SaveChanges`. Não existe "debitado sem creditar", então a saga não precisa de compensação.
+- **Titularidade:** o CPF de quem pediu (vindo do token, na Transfers) precisa ser o titular da conta de origem.
+- **Recusas** são desfechos de negócio publicados em `transfers.rejected`: `account.insufficient_funds`, `account.not_active`, `transfer.not_account_holder`, `transfer.source_not_found`, `transfer.destination_not_found`, `transfer.destination_not_active`.
+- **Concorrência:** transferências simultâneas da mesma conta são serializadas pela partição do Kafka (chave = conta de origem). O `xmin` cobre o crédito concorrente no destino (o conflito vira nova tentativa).

@@ -102,6 +102,20 @@ public sealed class Account : AggregateRoot<Guid>
         return Result.Success();
     }
 
+    /// <summary>Débito de transferência. Só o <see cref="FundsTransfer"/> chama (ele já validou as duas contas).</summary>
+    internal void DebitTransfer(Money amount, Guid transferId, Guid destinationAccountId, DateTimeOffset now)
+    {
+        Balance = Balance.Subtract(amount);
+        Raise(new TransferDebited(Id, transferId, destinationAccountId, amount.Amount, Balance.Amount, now));
+    }
+
+    /// <summary>Crédito de transferência. Só o <see cref="FundsTransfer"/> chama.</summary>
+    internal void CreditTransfer(Money amount, Guid transferId, Guid sourceAccountId, DateTimeOffset now)
+    {
+        Balance = Balance.Add(amount);
+        Raise(new TransferCredited(Id, transferId, sourceAccountId, amount.Amount, Balance.Amount, now));
+    }
+
     public Result Block(DateTimeOffset now)
     {
         if (Status != AccountStatus.Active)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NovaBank.Messaging;
+using NovaBank.Messaging.Inbox;
 using NovaBank.Messaging.Outbox;
 using NovaBank.SharedKernel.Domain;
 using NovaBank.Transfers.Application.Abstractions;
@@ -45,5 +46,6 @@ public sealed class TransfersDbContext(
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TransfersDbContext).Assembly);
         modelBuilder.AddOutbox();
+        modelBuilder.AddInbox();
     }
 }

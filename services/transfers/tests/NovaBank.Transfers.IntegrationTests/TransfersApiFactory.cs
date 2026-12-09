@@ -1,12 +1,9 @@
 using System.Net.Http.Headers;
-using Confluent.Kafka;
-using Confluent.Kafka.Admin;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using NovaBank.Contracts;
 using NovaBank.Testing;
 using Testcontainers.Kafka;
 using Testcontainers.PostgreSql;
@@ -31,14 +28,16 @@ public sealed class TransfersApiFactory : WebApplicationFactory<Program>, IAsync
 
     public string KafkaBootstrapServers => _kafka.GetBootstrapAddress();
 
+    public KafkaTestClient Kafka { get; private set; } = null!;
+
     public async ValueTask InitializeAsync()
     {
         // Os três sobem em paralelo: bem mais rápido que um depois do outro
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _kafka.StartAsync());
 
-        // Como no compose (kafka-init), o tópico é criado explicitamente, com várias partições
-        using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = KafkaBootstrapServers }).Build();
-        await admin.CreateTopicsAsync([new TopicSpecification { Name = Topics.TransfersRequested, NumPartitions = 3, ReplicationFactor = 1 }]);
+        // Como no compose (kafka-init), os tópicos são criados explicitamente, com várias partições
+        Kafka = new KafkaTestClient(KafkaBootstrapServers);
+        await Kafka.CreateTopicsAsync(KafkaTestClient.AllTopics);
     }
 
     public override async ValueTask DisposeAsync()
@@ -54,6 +53,8 @@ public sealed class TransfersApiFactory : WebApplicationFactory<Program>, IAsync
         builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
         builder.UseSetting("Kafka:BootstrapServers", KafkaBootstrapServers);
         builder.UseSetting("Outbox:PollingIntervalMs", "200");
+        builder.UseSetting("Kafka:Consumer:MaxAttempts", "2");
+        builder.UseSetting("Kafka:Consumer:RetryBaseDelayMs", "50");
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
         builder.UseSetting("Auth:Authority", TestTokens.Issuer);
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
@@ -76,34 +77,6 @@ public sealed class TransfersApiFactory : WebApplicationFactory<Program>, IAsync
     }
 
     public HttpClient CreateCustomer() => CreateClient(TestTokens.Customer("52998224725"));
-
-    /// <summary>
-    /// Lê o tópico desde o início até achar a mensagem esperada (o publicador do outbox roda em background).
-    /// </summary>
-    public ConsumeResult<string, string> ConsumeUntil(string topic, Func<ConsumeResult<string, string>, bool> match, TimeSpan timeout)
-    {
-        using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
-        {
-            BootstrapServers = KafkaBootstrapServers,
-            GroupId = $"test-{Guid.NewGuid()}",
-            AutoOffsetReset = AutoOffsetReset.Earliest,
-            EnableAutoCommit = false,
-        }).Build();
-        consumer.Subscribe(topic);
-
-        var deadline = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < deadline)
-        {
-            var result = consumer.Consume(TimeSpan.FromMilliseconds(500));
-            if (result is not null && match(result))
-            {
-                consumer.Close();
-                return result;
-            }
-        }
-
-        throw new TimeoutException($"Nenhuma mensagem esperada chegou em '{topic}' em {timeout.TotalSeconds}s.");
-    }
 }
 
 [CollectionDefinition(Name)]
