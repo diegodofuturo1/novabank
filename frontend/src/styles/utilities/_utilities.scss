@@ -1,0 +1,27 @@
+@use '../abstracts' as *;
+
+// Classes utilitárias pontuais. Ficam por último para vencer na cascata.
+.visually-hidden {
+  @include visually-hidden;
+}
+
+.skip-link {
+  position: absolute;
+  top: space(2);
+  left: space(2);
+  z-index: 100;
+  padding: space(2) space(4);
+  border-radius: radius(md);
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+    color: var(--color-primary-contrast);
+  }
+}
+
+.mt-0 {
+  margin-top: 0;
+}

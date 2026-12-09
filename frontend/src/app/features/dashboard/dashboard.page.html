@@ -1,0 +1,55 @@
+<div class="page">
+  <header class="page__header">
+    <div>
+      <h1>{{ greeting() }}, {{ auth.firstName() }}</h1>
+      <p class="page__subtitle">
+        CPF <span class="mono">{{ auth.session()?.cpf | cpf: 'masked' }}</span>
+      </p>
+    </div>
+  </header>
+
+  @switch (accounts.status()) {
+    @case ('loading') {
+      <div class="grid" aria-busy="true">
+        <div class="skeleton skeleton--card">
+          <span class="visually-hidden">Carregando contas…</span>
+        </div>
+      </div>
+    }
+    @case ('error') {
+      <div class="alert alert--danger" role="alert">
+        Não foi possível carregar suas contas. {{ accounts.error() }}
+      </div>
+    }
+    @default {
+      @if (accounts.hasAccounts()) {
+        <section class="card dash__total" aria-label="Resumo">
+          <p class="text-muted">Saldo total</p>
+          <p class="dash__total-value tabular">{{ accounts.totalBalance() | brl }}</p>
+        </section>
+
+        <div class="grid">
+          @for (account of accounts.entities(); track account.id) {
+            <app-account-card [account]="account" />
+          }
+        </div>
+      } @else {
+        <section class="card dash__empty">
+          <h2>Você ainda não tem conta no NovaBank</h2>
+          <p class="text-muted">A abertura é gratuita e leva menos de um minuto.</p>
+          <a class="btn btn--primary" routerLink="/contas/nova">Abrir minha conta</a>
+        </section>
+      }
+    }
+  }
+
+  <!--
+    @defer: o código do <app-roadmap> vai para um chunk separado e só é baixado quando o bloco
+    entra na tela (on viewport). O @placeholder ocupa o espaço até lá.
+  -->
+  @defer (on viewport) {
+    <app-roadmap />
+  } @placeholder (minimum 200ms) {
+    <div class="skeleton skeleton--card" aria-hidden="true"></div>
+  }
+</div>

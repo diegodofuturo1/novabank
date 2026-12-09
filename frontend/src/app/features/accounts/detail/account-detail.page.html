@@ -1,0 +1,60 @@
+<div class="page">
+  <nav aria-label="Trilha de navegação">
+    <a routerLink="/inicio">← Voltar para o início</a>
+  </nav>
+
+  @if (account(); as account) {
+    <header class="page__header">
+      <div>
+        <h1>Conta {{ account.number }}</h1>
+        <p class="page__subtitle">
+          Agência {{ account.branch }} · {{ account.holderName }} ·
+          <span class="mono">{{ account.holderCpf | cpf }}</span>
+        </p>
+      </div>
+      <span class="badge" [class.badge--success]="account.status === 'Active'">
+        {{ account.status | accountStatus }}
+      </span>
+    </header>
+
+    <div class="grid">
+      <section class="card" aria-labelledby="balance-title">
+        <h2 id="balance-title" class="card__title">Saldo disponível</h2>
+        <!-- aria-live: o leitor de tela anuncia o novo saldo depois de um depósito ou saque -->
+        <p class="amount-xl" aria-live="polite">
+          {{ account.balance | brl }}
+        </p>
+        <p class="text-muted">Conta aberta em {{ account.openedAt | date: 'longDate' }}</p>
+      </section>
+
+      <!--
+        @defer (on idle): o formulário de operações (e suas dependências de formulário) só é baixado
+        quando o navegador fica ocioso, depois de pintar o saldo, que é o que o usuário quer ver primeiro.
+      -->
+      @defer (on idle) {
+        <app-account-operations [account]="account" />
+      } @placeholder {
+        <div class="skeleton skeleton--card" aria-hidden="true"></div>
+      } @error {
+        <div class="alert alert--danger" role="alert">Não foi possível carregar as operações.</div>
+      }
+    </div>
+  } @else {
+    @switch (state()) {
+      @case ('not-found') {
+        <section class="card">
+          <h1>Conta não encontrada</h1>
+          <p class="text-muted">Verifique o endereço ou volte para o início.</p>
+        </section>
+      }
+      @case ('error') {
+        <div class="alert alert--danger" role="alert">Não foi possível carregar a conta.</div>
+      }
+      @default {
+        <div class="skeleton skeleton--card" aria-busy="true">
+          <span class="visually-hidden">Carregando conta…</span>
+        </div>
+      }
+    }
+  }
+</div>

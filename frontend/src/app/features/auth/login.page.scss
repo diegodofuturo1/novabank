@@ -1,0 +1,31 @@
+@use 'abstracts' as *;
+
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: space(4);
+  background:
+    radial-gradient(circle at 20% 10%, var(--color-primary-soft), transparent 45%), var(--color-bg);
+
+  &__panel {
+    display: grid;
+    gap: space(5);
+    width: min(100%, 28rem);
+
+    @include mq(sm) {
+      padding: space(6);
+    }
+  }
+
+  &__header {
+    display: grid;
+    justify-items: center;
+    gap: space(3);
+    text-align: center;
+  }
+
+  &__logo {
+    color: var(--color-primary);
+  }
+}

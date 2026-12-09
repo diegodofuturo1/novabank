@@ -1,0 +1,90 @@
+<div class="page">
+  <header class="page__header">
+    <div>
+      <h1>Backoffice · Contas</h1>
+      <p class="page__subtitle">{{ store.totalCount() }} conta(s) encontrada(s)</p>
+    </div>
+  </header>
+
+  <section class="card stack" aria-labelledby="list-title">
+    <h2 id="list-title" class="visually-hidden">Lista de contas</h2>
+
+    <div class="field page__narrow">
+      <label class="field__label" for="cpf-filter">Filtrar por CPF</label>
+      <input
+        id="cpf-filter"
+        class="field__input"
+        type="search"
+        appCpfInput
+        [formControl]="cpfFilter"
+        placeholder="000.000.000-00"
+        aria-describedby="cpf-filter-hint"
+      />
+      <span id="cpf-filter-hint" class="field__hint">Digite o CPF completo para filtrar.</span>
+    </div>
+
+    @if (store.error(); as error) {
+      <div class="alert alert--danger" role="alert">{{ error }}</div>
+    }
+
+    <table class="table" [attr.aria-busy]="store.loading()">
+      <caption class="visually-hidden">
+        {{
+          caption()
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Conta (ag. 0001)</th>
+          <th scope="col">Titular</th>
+          <th scope="col">CPF</th>
+          <th scope="col">Status</th>
+          <th scope="col">Abertura</th>
+          <th scope="col" class="table__num">Saldo</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (account of store.items(); track account.id) {
+          <tr>
+            <td data-label="Conta">
+              <a class="mono" [routerLink]="['/contas', account.id]">{{ account.number }}</a>
+            </td>
+            <td data-label="Titular">{{ account.holderName }}</td>
+            <td data-label="CPF" class="mono">{{ account.holderCpf }}</td>
+            <td data-label="Status">
+              <span class="badge" [class.badge--success]="account.status === 'Active'">
+                {{ account.status | accountStatus }}
+              </span>
+            </td>
+            <td data-label="Abertura">{{ account.openedAt | date: 'short' }}</td>
+            <td data-label="Saldo" class="table__num">{{ account.balance | brl }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6">{{ store.loading() ? 'Carregando…' : 'Nenhuma conta encontrada.' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <nav class="cluster" aria-label="Paginação">
+      <button
+        type="button"
+        class="btn"
+        [disabled]="!store.hasPrevious()"
+        (click)="store.goToPage(store.page() - 1)"
+      >
+        Anterior
+      </button>
+      <span aria-live="polite">Página {{ store.page() }} de {{ store.totalPages() }}</span>
+      <button
+        type="button"
+        class="btn"
+        [disabled]="!store.hasNext()"
+        (click)="store.goToPage(store.page() + 1)"
+      >
+        Próxima
+      </button>
+    </nav>
+  </section>
+</div>

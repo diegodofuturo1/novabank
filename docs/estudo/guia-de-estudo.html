@@ -92,7 +92,7 @@
 <header class="top">
   <h1>NovaBank — Guia de Estudo</h1>
   <p class="muted">Material de referência sobre todas as tecnologias e conceitos do projeto: o que são, para que servem e como o NovaBank usa cada uma. Atualizado a cada fase implementada.</p>
-  <p class="muted"><b>Última atualização:</b> 08/12/2026 — Fase 1 concluída (Accounts API).</p>
+  <p class="muted"><b>Última atualização:</b> 08/12/2026 — Fase 2 concluída (Frontend Angular).</p>
 </header>
 
 <div class="toolbar">
@@ -119,6 +119,7 @@
     <li><a href="#conceitos">Conceitos de arquitetura e boas práticas</a></li>
     <li><a href="#fase0">O que foi feito na Fase 0 (arquivo por arquivo)</a></li>
     <li><a href="#fase1">O que foi feito na Fase 1: Accounts API</a></li>
+    <li><a href="#fase2">O que foi feito na Fase 2: Frontend Angular</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -140,8 +141,8 @@
 <div class="phase-grid">
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 0 — Fundação</b>Git, Docker Compose, ADRs, padrões</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 1 — Accounts API</b>.NET, Clean Arch, EF Core</div>
-  <div class="phase"><span class="badge plan">Próxima</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
-  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
+  <div class="phase"><span class="badge ok">Concluída</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
+  <div class="phase"><span class="badge plan">Próxima</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
@@ -247,7 +248,7 @@ chore: atualizar dependências</code></pre>
   <dl>
     <dt>O que é</dt><dd>O <b>Prettier</b> formata o código automaticamente (aspas, indentação, quebras de linha). O <b>EditorConfig</b> é um arquivo que os editores (VS Code, Rider, Visual Studio) leem para aplicar as mesmas regras básicas: espaços, encoding e final de linha.</dd>
     <dt>Para que serve</dt><dd>Acabar com discussões de estilo em code review e evitar diffs “sujos” só por formatação.</dd>
-    <dt>No NovaBank</dt><dd><code>.prettierrc.json</code> formata md, json e yml (e TS/HTML a partir da Fase 2). O <code>.editorconfig</code> também carrega dezenas de regras de estilo C#, que o build verifica.</dd>
+    <dt>No NovaBank</dt><dd><code>.prettierrc.json</code> formata md, json e yml, e o código do frontend (ts, html, scss) desde a Fase 2. O <code>.editorconfig</code> também carrega dezenas de regras de estilo C#, que o build verifica.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -256,7 +257,7 @@ chore: atualizar dependências</code></pre>
   <div class="card-head"><h4>Node.js e npm</h4><span class="badge ok">Em uso — Fase 0</span></div>
   <dl>
     <dt>O que é</dt><dd>O <b>Node.js</b> executa JavaScript fora do navegador. O <b>npm</b> é o gerenciador de pacotes dele.</dd>
-    <dt>No NovaBank</dt><dd>O <code>package.json</code> da raiz guarda as ferramentas do repositório (Husky, commitlint, Prettier) e atalhos como <code>npm run infra:up</code>. O Angular CLI (Fase 2) também roda sobre Node.</dd>
+    <dt>No NovaBank</dt><dd>O <code>package.json</code> da raiz guarda as ferramentas do repositório (Husky, commitlint, Prettier) e atalhos como <code>npm run infra:up</code>. O Angular CLI também roda sobre Node: o projeto usa o <b>Node 24 LTS</b> (o Angular 22 não aceita versões antigas). Desde o npm 11, scripts de instalação das dependências ficam bloqueados até serem aprovados (<code>allowScripts</code> no <code>package.json</code>): proteção contra ataques de supply chain.</dd>
     <dt>Conceitos-chave</dt><dd><code>package.json</code> declara as dependências e os scripts. <code>package-lock.json</code> trava as versões exatas. <code>npm ci</code> faz uma instalação limpa e reprodutível, usada no CI. A diferença entre <code>devDependencies</code> e <code>dependencies</code> é que as primeiras só servem para desenvolver.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
@@ -381,7 +382,7 @@ public sealed class OpenAccountValidator : AbstractValidator&lt;OpenAccountComma
 <h2 id="frontend">7. Frontend (Angular) ⭐ foco da vaga</h2>
 
 <div class="card" data-id="html-css-js">
-  <div class="card-head"><h4>HTML5, CSS3 e JavaScript</h4><span class="badge plan">Fase 2</span></div>
+  <div class="card-head"><h4>HTML5, CSS3 e JavaScript</h4><span class="badge ok">Em uso — Fase 2</span></div>
   <dl>
     <dt>O que é</dt><dd>Os três pilares da web. <b>HTML</b> é a estrutura e a semântica. <b>CSS</b> é o visual e o layout. <b>JavaScript</b> é o comportamento.</dd>
     <dt>Conceitos-chave</dt><dd>
@@ -396,10 +397,11 @@ public sealed class OpenAccountValidator : AbstractValidator&lt;OpenAccountComma
 </div>
 
 <div class="card" data-id="typescript">
-  <div class="card-head"><h4>TypeScript</h4><span class="badge plan">Fase 2</span></div>
+  <div class="card-head"><h4>TypeScript</h4><span class="badge ok">Em uso — Fase 2 (TS 6, strict)</span></div>
   <dl>
     <dt>O que é</dt><dd>JavaScript com <b>tipos estáticos</b>. Compila para JavaScript.</dd>
     <dt>Para que serve</dt><dd>Pegar erros antes de rodar, dar autocomplete e facilitar refatorações seguras. O Angular é escrito em TypeScript.</dd>
+    <dt>No NovaBank</dt><dd>No TypeScript 6, <code>strict</code> já vem ligado por padrão. Os tipos da API são <b>gerados</b> do OpenAPI, e <code>Record&lt;AccountStatus, string&gt;</code> obriga a ter rótulo para todo status: se o backend criar um status novo, o build quebra até alguém traduzi-lo.</dd>
     <dt>Conceitos-chave</dt><dd><code>interface</code> vs <code>type</code>, union types (<code>'pix' | 'ted'</code>), generics, <code>strict</code> mode, utility types (<code>Partial</code>, <code>Pick</code>, <code>Readonly</code>), type narrowing, decorators.</dd>
 <pre><code>type TransferStatus = 'pending' | 'completed' | 'rejected';
 interface Transfer { id: string; amount: number; status: TransferStatus; }</code></pre>
@@ -408,61 +410,67 @@ interface Transfer { id: string; amount: number; status: TransferStatus; }</code
 </div>
 
 <div class="card" data-id="angular">
-  <div class="card-head"><h4>Angular</h4><span class="badge plan">Fase 2</span></div>
+  <div class="card-head"><h4>Angular</h4><span class="badge ok">Em uso — Fase 2 (Angular 22)</span></div>
   <dl>
     <dt>O que é</dt><dd>Framework completo do Google para SPAs (Single Page Applications). Já vem com roteamento, formulários, HTTP, injeção de dependência e testes.</dd>
     <dt>Para que serve</dt><dd>Aplicações grandes e corporativas, com estrutura padronizada. É muito usado em bancos.</dd>
-    <dt>No NovaBank</dt><dd>Todo o app do cliente e o backoffice: login, dashboard, transferência em etapas (wizard), extrato com scroll virtual e central de notificações.</dd>
+    <dt>No NovaBank</dt><dd>Fase 2: login, dashboard com saldo, abertura de conta, depósito/saque e backoffice (veja a seção 17). Nas próximas fases: transferência em etapas (wizard), extrato com scroll virtual e central de notificações.</dd>
     <dt>Conceitos-chave (estude todos)</dt><dd>
       <ul>
         <li><b>Standalone components:</b> componentes sem NgModule, o padrão atual.</li>
         <li><b>Templates e data binding:</b> <code>{{ }}</code>, <code>[prop]</code>, <code>(evento)</code>, <code>[(ngModel)]</code>.</li>
         <li><b>Novo control flow:</b> <code>@if</code>, <code>@for</code> (com <code>track</code>), <code>@switch</code>, <code>@defer</code> (carregamento sob demanda de blocos).</li>
         <li><b>Injeção de dependência:</b> <code>inject()</code>, <code>providedIn: 'root'</code>.</li>
-        <li><b>Rotas:</b> lazy loading (<code>loadComponent</code>), guards funcionais (<code>canActivate</code>), resolvers.</li>
+        <li><b>Rotas:</b> lazy loading (<code>loadComponent</code>), guards funcionais (<code>canMatch</code>, <code>canActivate</code>), parâmetros como <code>input()</code> com <code>withComponentInputBinding()</code>.</li>
         <li><b>HttpClient e interceptors:</b> adicionam o token, tratam erros e mostram loading.</li>
         <li><b>Reactive Forms tipados</b> e validadores customizados (CPF, valor).</li>
         <li><b>Pipes</b> (formatam dados na tela) e <b>diretivas</b> (comportamento reutilizável).</li>
-        <li><b>Change detection:</b> <code>OnPush</code> e zoneless, para performance.</li>
+        <li><b>Change detection:</b> no Angular 22, zoneless e <code>OnPush</code> já são o padrão (veja o cartão na seção 17.3).</li>
         <li><b>Ciclo de vida:</b> <code>ngOnInit</code>, <code>ngOnDestroy</code>, <code>DestroyRef</code>.</li>
         <li><b>Comunicação entre componentes:</b> <code>input()</code>, <code>output()</code>, <code>model()</code>.</li>
       </ul>
-<pre><code>@Component({
-  selector: 'app-balance',
-  changeDetection: ChangeDetectionStrategy.OnPush,
+<pre><code>// Trecho real do NovaBank (features/accounts/ui/account-card.ts)
+@Component({
+  selector: 'app-account-card',
+  imports: [RouterLink, BrlPipe, AccountStatusPipe],
   template: `
-    @if (balance(); as b) { &lt;p&gt;{{ b | currency:'BRL' }}&lt;/p&gt; }
-    @else { &lt;app-skeleton /&gt; }`
+    @let a = account();
+    &lt;p class="account__balance"&gt;{{ a.balance | brl }}&lt;/p&gt;
+    &lt;a [routerLink]="['/contas', a.id]"&gt;Depositar ou sacar&lt;/a&gt;`,
 })
-export class BalanceComponent {
-  private api = inject(AccountsApi);
-  balance = toSignal(this.api.getBalance());
+export class AccountCard {
+  readonly account = input.required&lt;Account&gt;(); // sem changeDetection: OnPush já é o padrão
 }</code></pre></dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
 
 <div class="card" data-id="signals-rxjs">
-  <div class="card-head"><h4>Signals, RxJS e NgRx SignalStore</h4><span class="badge plan">Fase 2</span></div>
+  <div class="card-head"><h4>Signals, RxJS e NgRx SignalStore</h4><span class="badge ok">Em uso — Fase 2</span></div>
   <dl>
     <dt>Signals</dt><dd>Valores reativos síncronos: <code>signal()</code>, <code>computed()</code> e <code>effect()</code>. Quando o valor muda, o Angular atualiza só o que depende dele. É o modelo de reatividade moderno do Angular.</dd>
     <dt>RxJS</dt><dd>Biblioteca de <b>Observables</b>: fluxos de eventos assíncronos ao longo do tempo, como respostas HTTP, digitação e WebSocket. Operadores importantes: <code>map</code>, <code>filter</code>, <code>switchMap</code>, <code>debounceTime</code>, <code>catchError</code>, <code>combineLatest</code>.</dd>
     <dt>Quando usar cada um</dt><dd>Signals para o <b>estado</b> (o que está na tela agora). RxJS para <b>eventos e assincronia</b> (o que acontece ao longo do tempo). As pontes entre os dois são <code>toSignal()</code> e <code>toObservable()</code>.</dd>
-    <dt>NgRx SignalStore</dt><dd>Gerenciamento de estado estruturado baseado em Signals: estado, seletores computados e métodos numa “store” por feature (ex.: <code>TransfersStore</code>).</dd>
+    <dt>NgRx SignalStore</dt><dd>Gerenciamento de estado estruturado baseado em Signals: estado, seletores computados e métodos numa “store” por feature. No NovaBank: <code>AuthStore</code>, <code>AccountsStore</code> e <code>AdminAccountsStore</code> (detalhes na seção 17.3).</dd>
+    <dt>effect vs computed</dt><dd><code>computed</code> <b>deriva um valor</b> (saldo total a partir das contas) e não deve ter efeitos colaterais. <code>effect</code> <b>faz algo</b> quando signals mudam (gravar o tema no <code>localStorage</code>). Regra prática: se dá para resolver com <code>computed</code>, não use <code>effect</code>.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
 
 <div class="card" data-id="sass">
-  <div class="card-head"><h4>Sass (SCSS)</h4><span class="badge plan">Fase 2</span></div>
+  <div class="card-head"><h4>Sass (SCSS)</h4><span class="badge ok">Em uso — Fase 2</span></div>
   <dl>
     <dt>O que é</dt><dd>Pré-processador de CSS: adiciona variáveis, aninhamento, mixins, funções e módulos (<code>@use</code>), e compila para CSS.</dd>
-    <dt>No NovaBank</dt><dd>Arquitetura <b>7-1</b> (pastas abstracts, base, components, layout, pages, themes, vendors), nomenclatura <b>BEM</b> (<code>.card__title--active</code>), design tokens em CSS custom properties, temas claro e escuro, e mixins de breakpoint para responsividade.</dd>
-<pre><code>@use 'abstracts/breakpoints' as bp;
-.statement {
+    <dt>No NovaBank</dt><dd>Arquitetura <b>7-1 adaptada</b> em <code>frontend/src/styles</code>: abstracts, themes, base, layout, components e utilities (<code>vendors</code> não foi necessária e <code>pages</code> virou o estilo de cada componente). Nomenclatura <b>BEM</b> (<code>.btn--primary</code>, <code>.card__title</code>), design tokens, temas claro e escuro, mixin <code>mq()</code> mobile-first. Componentes importam só os abstracts: <code>@use 'abstracts' as *;</code></dd>
+<pre><code>// Trecho real (layout/shell.scss): celular = navegação embaixo; md+ = lateral
+@use 'abstracts' as *;
+:host {
   display: grid;
-  @include bp.up(md) { grid-template-columns: 1fr 2fr; }
-  &amp;__item--debit { color: var(--color-danger); }
+  grid-template-areas: 'header' 'content' 'nav';
+  @include mq(md) {
+    grid-template-areas: 'header header' 'nav content';
+    grid-template-columns: $sidebar-width 1fr;
+  }
 }</code></pre>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
@@ -763,17 +771,17 @@ npm run infra:reset   # para e APAGA volumes</code></pre></dd>
 <h2 id="testes">13. Testes</h2>
 
 <div class="card" data-id="testes">
-  <div class="card-head"><h4>Pirâmide de testes e ferramentas</h4><span class="badge ok">Em uso — Fase 1 (xUnit, NSubstitute, Testcontainers)</span></div>
+  <div class="card-head"><h4>Pirâmide de testes e ferramentas</h4><span class="badge ok">Em uso — Fase 1 (.NET) · Fase 2 (Vitest)</span></div>
   <dl>
     <dt>Pirâmide</dt><dd>Muitos testes <b>unitários</b> (rápidos e isolados), menos testes de <b>integração</b> (com banco ou broker reais) e poucos <b>E2E</b> (o sistema inteiro pelo navegador).</dd>
     <dt>Ferramentas</dt><dd>
       <table>
         <tr><th>Ferramenta</th><th>Tipo</th><th>Uso</th></tr>
-        <tr><td>xUnit + FluentAssertions + NSubstitute</td><td>Unitário .NET</td><td>Regras de domínio, handlers</td></tr>
+        <tr><td>xUnit + AwesomeAssertions + NSubstitute</td><td>Unitário .NET</td><td>Regras de domínio, handlers</td></tr>
         <tr><td>Testcontainers</td><td>Integração</td><td>Sobe Postgres/Kafka reais em Docker durante o teste</td></tr>
         <tr><td>NetArchTest</td><td>Arquitetura</td><td>Garante que o Domain não depende de Infrastructure</td></tr>
         <tr><td>Pact</td><td>Contrato</td><td>Produtor e consumidor concordam com o formato da API ou evento</td></tr>
-        <tr><td>Jest/Vitest + Testing Library</td><td>Unitário Angular</td><td>Componentes, serviços, stores</td></tr>
+        <tr><td>Vitest + Angular Testing Library</td><td>Unitário Angular</td><td>Componentes, diretivas, pipes, stores e interceptors (73 testes na Fase 2)</td></tr>
         <tr><td>Playwright</td><td>E2E</td><td>Login → transferência → extrato no navegador</td></tr>
         <tr><td>k6</td><td>Carga</td><td>Milhares de transferências por segundo (Fase 10)</td></tr>
       </table></dd>
@@ -1028,7 +1036,7 @@ public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova cl
   <div class="card-head"><h4>Minimal APIs, OpenAPI e Scalar</h4><span class="badge ok">Em uso — Fase 1</span></div>
   <dl>
     <dt>Minimal APIs</dt><dd>Endpoints declarados como funções (<code>group.MapPost("/", OpenAccount)</code>) em vez de classes Controller. São mais leves e diretos. <code>MapGroup</code> agrupa rotas com prefixo comum (<code>/api/v1/accounts</code>), o que dá o versionamento pela URL.</dd>
-    <dt>OpenAPI</dt><dd>Especificação da API em JSON (<code>/openapi/v1.json</code>), gerada a partir do código. Na Fase 2 vamos <b>gerar o cliente TypeScript do Angular</b> a partir dela.</dd>
+    <dt>OpenAPI</dt><dd>Especificação da API em JSON (<code>/openapi/v1.json</code>), gerada a partir do código. Na Fase 2 os <b>tipos TypeScript do Angular</b> passaram a ser gerados a partir dela (seção 17.3).</dd>
     <dt>Scalar</dt><dd>Interface web para explorar e testar a API (<code>/scalar</code>). É uma alternativa moderna ao Swagger UI.</dd>
     <dt>201 Created</dt><dd>Ao criar um recurso, a API responde 201 com o header <code>Location</code> apontando para o novo recurso (<code>/api/v1/accounts/{id}</code>).</dd>
   </dl>
@@ -1071,7 +1079,210 @@ public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova cl
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">17. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase2">17. O que foi feito na Fase 2: Frontend Angular</h2>
+<p>A SPA do NovaBank em <b>Angular 22</b>: login (simulado até a Fase 3), dashboard com saldo, abertura de conta, depósito e saque, e um backoffice só para administradores. Ela consome a Accounts API da Fase 1 de verdade.</p>
+
+<h3>17.1 Como um depósito atravessa o frontend</h3>
+<pre><code>Usuário digita "1250" no campo Valor
+  ▼ MoneyInputDirective (CVA)   → a tela mostra "12,50"; o FormControl recebe 12.5 (number)
+  ▼ AccountOperations.submit()  → formulário válido? chama store.deposit(id, 12.5)
+  ▼ AccountsStore.deposit       → AccountsApi.deposit → HttpClient.post(...)
+  ▼ correlationIdInterceptor    → adiciona o header X-Correlation-Id
+  ▼ loadingInterceptor          → liga a barra de progresso no topo
+  ▼ proxy do ng serve           → /api/v1/... é encaminhado para http://localhost:5101
+  ▲ errorInterceptor            → (na volta) se falhar, vira ApiError; rede e 5xx viram toast
+  ▲ 200 { accountId, balance }  → patchState(updateEntity(...)): o signal do saldo muda
+  ▲ zoneless + OnPush           → só os templates que leem esse saldo são redesenhados</code></pre>
+<p>Repare na divisão: o <b>componente</b> cuida da tela, o <b>store</b> guarda o estado, o <b>AccountsApi</b> só fala HTTP e os <b>interceptors</b> resolvem o que é igual para todas as requisições.</p>
+
+<h3>17.2 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Camada</th><th>Para que serve</th></tr>
+  <tr><td><code>app.config.ts</code></td><td>Raiz</td><td>Substitui o antigo AppModule: rotas, HttpClient com interceptors, locale pt-BR, estratégia de título.</td></tr>
+  <tr><td><code>app.routes.ts</code></td><td>Raiz</td><td>Rotas lazy (<code>loadComponent</code>/<code>loadChildren</code>) protegidas por guards <code>canMatch</code>.</td></tr>
+  <tr><td><code>core/api/accounts.schema.ts</code></td><td>Core</td><td><b>Gerado</b> do OpenAPI da API (<code>npm run api:generate</code>). Nunca editar à mão.</td></tr>
+  <tr><td><code>core/api/accounts-api.ts</code></td><td>Core</td><td>Cliente HTTP tipado: <code>open</code>, <code>get</code>, <code>list</code>, <code>deposit</code>, <code>withdraw</code>.</td></tr>
+  <tr><td><code>core/api/api-error.ts</code></td><td>Core</td><td>Converte <code>HttpErrorResponse</code> + ProblemDetails em <code>ApiError</code> (status, mensagem, <code>code</code>, erros por campo).</td></tr>
+  <tr><td><code>core/http/*.ts</code></td><td>Core</td><td>Interceptors funcionais: correlation-id, loading e erro.</td></tr>
+  <tr><td><code>core/auth/auth.store.ts</code></td><td>Core</td><td>Sessão (login simulado) num SignalStore. Na Fase 3 a fonte vira o Keycloak, mas a interface continua a mesma.</td></tr>
+  <tr><td><code>core/auth/auth.guards.ts</code></td><td>Core</td><td><code>authGuard</code>, <code>guestGuard</code> e a fábrica <code>roleGuard('admin')</code>.</td></tr>
+  <tr><td><code>core/theme/theme.service.ts</code></td><td>Core</td><td>Tema claro/escuro com signal + <code>effect</code> que grava <code>data-theme</code> no <code>&lt;html&gt;</code>.</td></tr>
+  <tr><td><code>shared/forms/*-input.directive.ts</code></td><td>Shared</td><td>Inputs com máscara (CPF e dinheiro) implementados como <b>ControlValueAccessor</b>.</td></tr>
+  <tr><td><code>shared/validators/validators.ts</code></td><td>Shared</td><td>Validadores customizados: CPF (módulo 11, igual ao backend), dinheiro e "não só espaços".</td></tr>
+  <tr><td><code>shared/pipes/</code></td><td>Shared</td><td><code>brl</code>, <code>cpf</code> (inclusive mascarado) e <code>accountStatus</code>.</td></tr>
+  <tr><td><code>shared/directives/has-role.directive.ts</code></td><td>Shared</td><td>Diretiva estrutural <code>*appHasRole="'admin'"</code>.</td></tr>
+  <tr><td><code>shared/ui/</code></td><td>Shared</td><td>Toasts, barra de progresso e <code>&lt;app-field-error&gt;</code>.</td></tr>
+  <tr><td><code>layout/shell.*</code></td><td>Layout</td><td>Área logada: header, navegação (inferior no celular, lateral no desktop) e <code>&lt;router-outlet&gt;</code>.</td></tr>
+  <tr><td><code>features/accounts/data/accounts.store.ts</code></td><td>Feature</td><td>SignalStore global das contas do usuário (<code>withEntities</code> + <code>rxMethod</code>).</td></tr>
+  <tr><td><code>features/admin/data/admin-accounts.store.ts</code></td><td>Feature</td><td>SignalStore <b>por componente</b> do backoffice: filtro com debounce e paginação.</td></tr>
+  <tr><td><code>features/*/…page.ts</code></td><td>Feature</td><td>Páginas (smart). <code>export default</code> para o lazy loading ficar mais curto.</td></tr>
+  <tr><td><code>src/styles/</code></td><td>Estilos</td><td>Sass 7-1: tokens, temas, base, layout, componentes BEM e utilitários.</td></tr>
+  <tr><td><code>proxy.conf.json</code></td><td>Dev</td><td>Encaminha <code>/api</code> para a API: o navegador acha que é a mesma origem, então não precisa de CORS.</td></tr>
+  <tr><td><code>openapi/accounts-v1.json</code></td><td>Contrato</td><td>Cópia versionada do contrato. A diferença dele no PR mostra mudanças de API.</td></tr>
+  <tr><td><code>*.spec.ts</code> + <code>testing/fixtures.ts</code></td><td>Testes</td><td>73 testes (Vitest + Testing Library), 90% de cobertura de linhas.</td></tr>
+  <tr><td><code>.github/workflows/frontend.yml</code></td><td>CI</td><td>Lint, testes com cobertura e build de produção a cada PR.</td></tr>
+  <tr><td><code>docs/adr/0005-...</code></td><td>Docs</td><td>Por que SignalStore e tipos gerados do OpenAPI.</td></tr>
+</table>
+
+<h3>17.3 Conceitos novos explicados</h3>
+
+<div class="card" data-id="zoneless-onpush">
+  <div class="card-head"><h4>Zoneless e OnPush: os padrões do Angular 22</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>Antes</dt><dd>O <b>zone.js</b> "espionava" todo evento assíncrono do navegador (clique, timer, HTTP) e, depois de cada um, mandava o Angular verificar a árvore inteira de componentes. Funcionava sem esforço, mas desperdiçava trabalho.</dd>
+    <dt>Agora</dt><dd>Sem zone.js (<b>zoneless</b>), a tela só atualiza quando algo avisa: um <b>signal</b> lido no template mudou, um evento de template disparou ou o <code>async</code> pipe emitiu. E todo componente é <b>OnPush</b> por padrão: o enum mudou para <code>OnPush = 0</code> e <code>Eager = 1</code> (o antigo <code>Default</code> está obsoleto).</dd>
+    <dt>Consequência prática</dt><dd>Estado de tela precisa ser signal. Valores que não são signal (como o estado de um <code>FormControl</code>) precisam ser convertidos: o <code>&lt;app-field-error&gt;</code> transforma <code>control.events</code> em signal com <code>toSignal</code>.</dd>
+    <dt>Analogia</dt><dd>Antes, um fiscal conferia a loja inteira a cada cliente que entrava. Agora, cada prateleira tem um sensor e só ela é conferida quando algo muda.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="signalstore-pratica">
+  <div class="card-head"><h4>NgRx SignalStore na prática</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>Blocos</dt><dd><code>withState</code> (estado), <code>withComputed</code> (derivados), <code>withMethods</code> (ações), <code>withHooks</code> (ciclo de vida) e <code>withEntities</code> (coleção normalizada por id). Tudo muda via <code>patchState</code>, nunca por atribuição direta.</dd>
+    <dt>Leitura com rxMethod</dt><dd><code>rxMethod</code> conecta RxJS ao store. Aceita valor, signal ou observable: <code>store.loadByCpf(computed(() =&gt; auth.session()?.cpf))</code> recarrega sozinho quando o CPF muda. Por dentro, <code>switchMap</code> cancela a busca anterior e <code>tapResponse</code> trata sucesso e erro sem matar o fluxo.</dd>
+    <dt>Escrita com async/await</dt><dd>Depósito, saque e abertura retornam <code>Promise</code>: o componente precisa esperar o resultado para navegar ou mostrar a mensagem de erro.</dd>
+    <dt>Global vs por componente</dt><dd><code>AccountsStore</code> tem <code>providedIn: 'root'</code> (vive o app inteiro). <code>AdminAccountsStore</code> é declarado em <code>providers: [...]</code> do componente: nasce e morre com a tela do backoffice, sem deixar lixo na memória.</dd>
+<pre><code>export const AccountsStore = signalStore(
+  { providedIn: 'root' },
+  withEntities&lt;Account&gt;(),
+  withState({ status: 'idle', error: null }),
+  withComputed(({ entities }) =&gt; ({
+    totalBalance: computed(() =&gt; entities().reduce((s, a) =&gt; s + a.balance, 0)),
+  })),
+  withMethods((store, api = inject(AccountsApi)) =&gt; ({
+    async deposit(id: string, amount: number) {
+      const balance = await firstValueFrom(api.deposit(id, amount));
+      patchState(store, updateEntity({ id, changes: { balance: balance.balance } }));
+    },
+  })),
+);</code></pre>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="cva">
+  <div class="card-head"><h4>ControlValueAccessor (inputs com máscara)</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>O que é</dt><dd>A interface que liga <b>qualquer elemento de tela</b> ao Angular Forms. É assim que <code>formControlName</code> funciona num <code>&lt;input&gt;</code>, num select ou num componente seu.</dd>
+    <dt>Os 4 métodos</dt><dd><code>writeValue</code> (modelo → tela), <code>registerOnChange</code> (tela → modelo), <code>registerOnTouched</code> (marcar como tocado no blur) e <code>setDisabledState</code>.</dd>
+    <dt>No NovaBank</dt><dd><code>appCpfInput</code>: a tela mostra <code>529.982.247-25</code> e o FormControl guarda <code>52998224725</code>. <code>appMoneyInput</code>: os dígitos entram pela direita (<code>1250</code> → <code>12,50</code>) e o FormControl recebe o <code>number</code> 12.5. O formulário nunca precisa "limpar" a máscara antes de enviar.</dd>
+    <dt>Por que centavos</dt><dd>A diretiva de dinheiro trabalha com <b>centavos inteiros</b> e só divide por 100 no fim. Em JavaScript, <code>0.1 + 0.2 = 0.30000000000000004</code>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="interceptors-erros">
+  <div class="card-head"><h4>Interceptors funcionais e tratamento de erro</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>Interceptor funcional</dt><dd>Uma função <code>(request, next) =&gt; next(request)</code>, registrada com <code>withInterceptors([...])</code>. Pode usar <code>inject()</code>. Na ida executam na ordem da lista; na volta, na ordem inversa.</dd>
+    <dt>Os três do NovaBank</dt><dd><b>correlationId</b> (header único por requisição, para rastrear nos logs), <b>loading</b> (contador de requisições; <code>finalize</code> garante que desliga mesmo com erro ou cancelamento) e <b>error</b>.</dd>
+    <dt>Estratégia de erro</dt><dd>Todo erro vira <code>ApiError</code>. <b>Rede e 5xx</b>: o interceptor mostra um toast, porque a tela não tem o que fazer. <b>4xx</b>: ficam com a tela, que conhece o contexto. Ela traduz o <code>code</code> do ProblemDetails (<code>account.insufficient_funds</code>) em mensagem, e erros de validação por campo vão para o campo certo (<code>applyServerErrors</code>).</dd>
+    <dt>Regra de ouro</dt><dd>O backend decide a <b>regra</b>; o frontend decide o <b>texto</b>. Por isso a API devolve um <code>code</code> estável, e não só uma frase.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="lazy-defer-guards">
+  <div class="card-head"><h4>Lazy loading, @defer e guards canMatch</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>Lazy loading</dt><dd>Cada página vira um arquivo JS separado (veja a saída do <code>ng build</code>). O bundle inicial tem só 92 kB comprimidos. <code>withPreloading(PreloadAllModules)</code> baixa as outras rotas em segundo plano depois que a primeira tela aparece.</dd>
+    <dt>@defer</dt><dd>Lazy loading de um <b>bloco do template</b>. No dashboard, <code>@defer (on viewport)</code> só baixa o "Em breve" quando ele entra na tela. No detalhe da conta, <code>@defer (on idle)</code> deixa o saldo aparecer primeiro e carrega o formulário quando o navegador fica ocioso. <code>@placeholder</code> mostra um esqueleto enquanto isso.</dd>
+    <dt>canMatch vs canActivate</dt><dd>Com <code>canMatch</code>, se o guard negar, a rota "não existe" para aquele usuário e o código dela <b>nem é baixado</b>. Um cliente nunca faz download do módulo admin.</dd>
+    <dt>Importante</dt><dd>Guard e <code>*appHasRole</code> são <b>UX, não segurança</b>: o código JavaScript está no navegador do usuário. Quem protege de verdade é a API (Fase 3, com JWT e autorização por papel).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="contrato-openapi">
+  <div class="card-head"><h4>Contrato tipado a partir do OpenAPI</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>Fluxo</dt><dd><code>npm run api:generate</code> baixa <code>/openapi/v1.json</code> da API e o <code>openapi-typescript</code> gera os tipos. O app usa apelidos: <code>type Account = components['schemas']['AccountResponse']</code>.</dd>
+    <dt>Ganho</dt><dd>Se o backend renomear <code>balance</code>, o <b>build do front quebra</b> em vez de mostrar <code>undefined</code> em produção.</dd>
+    <dt>O que o contrato revelou</dt><dd>O primeiro tipo gerado veio <code>balance: number | string</code>, porque o padrão "web" do System.Text.Json aceita número como texto. A correção foi no backend: <code>JsonNumberHandling.Strict</code>, e o <code>status</code> virou enum (<code>'Active' | 'Blocked' | 'Closed'</code>). Um teste de integração garante que <code>{"amount": "100"}</code> agora dá 400.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="a11y-pratica">
+  <div class="card-head"><h4>Acessibilidade na prática (WCAG 2.2 AA)</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>O que foi aplicado</dt><dd>
+      <ul>
+        <li>HTML semântico: <code>header</code>, <code>nav</code>, <code>main</code>, <code>section</code> com <code>aria-labelledby</code>, tabela com <code>caption</code> e <code>scope</code>.</li>
+        <li>Todo campo tem <code>&lt;label for&gt;</code>; dica e erro ligados com <code>aria-describedby</code>; <code>aria-invalid</code> quando inválido.</li>
+        <li><code>aria-live</code>: o leitor de tela anuncia o novo saldo e os toasts sem o usuário sair do lugar.</li>
+        <li>Link "Pular para o conteúdo", foco visível com <code>:focus-visible</code>, alvos de toque com pelo menos 44px.</li>
+        <li><code>scroll-padding</code>: o elemento focado nunca fica escondido atrás do header ou da barra inferior (critério 2.4.11, novo na WCAG 2.2).</li>
+        <li>Contraste mínimo de 4.5:1 nos dois temas; <code>prefers-reduced-motion</code> desliga animações.</li>
+      </ul></dd>
+    <dt>Como foi verificado</dt><dd><b>axe-core</b> (o motor do Lighthouse) rodou nas 6 telas, nos temas claro e escuro: 0 violações. O lint também tem as regras de acessibilidade de template do angular-eslint.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="tokens-temas">
+  <div class="card-head"><h4>Design tokens e temas com CSS custom properties</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>Ideia</dt><dd>Os componentes nunca usam uma cor fixa: usam <code>var(--color-primary)</code>. O tema só troca o <b>valor</b> das variáveis.</dd>
+    <dt>Sass vs CSS custom property</dt><dd>Variável Sass (<code>$space</code>) é resolvida na <b>compilação</b>: boa para o que não muda (espaçamentos, breakpoints). Custom property (<code>--color-bg</code>) existe em <b>tempo de execução</b>: dá para trocar com JavaScript, então é a escolha para cores de tema.</dd>
+    <dt>Ordem de decisão do tema</dt><dd>1) escolha salva pelo usuário (<code>data-theme</code> no <code>&lt;html&gt;</code>); 2) sem escolha, segue o sistema (<code>prefers-color-scheme</code>); 3) padrão claro.</dd>
+<pre><code>:root { @include light-theme; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { @include dark-theme; } }
+:root[data-theme='dark'] { @include dark-theme; }</code></pre>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="vitest-tl">
+  <div class="card-head"><h4>Vitest + Angular Testing Library</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>Vitest</dt><dd>O executor de testes padrão do Angular nas versões novas (substituiu o Karma). Rápido, com API parecida com a do Jest (<code>describe</code>, <code>it</code>, <code>expect</code>, <code>vi.fn()</code>).</dd>
+    <dt>Testing Library</dt><dd>Filosofia: testar <b>como o usuário usa</b>. Busca elementos pelo que a pessoa vê (<code>getByLabelText('CPF')</code>, <code>getByRole('button', { name: 'Entrar' })</code>) e interage com <code>userEvent.type</code> e <code>click</code>. Se o teste acha o campo pelo rótulo, o leitor de tela também acha: o teste também cobre acessibilidade.</dd>
+    <dt>Dublês</dt><dd>Stores são testados trocando a API por objetos com <code>vi.fn()</code>. Interceptors usam <code>provideHttpClientTesting()</code> + <code>HttpTestingController</code> para responder requisições "na mão".</dd>
+    <dt>Fábrica de dados</dt><dd><code>anAccount({ balance: 0 })</code>: um objeto válido por padrão, e cada teste muda só o que importa.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="fase2-bugs">
+  <div class="card-head"><h4>Bugs reais encontrados (ótimas histórias de entrevista)</h4><span class="badge ok">Em uso — Fase 2</span></div>
+  <dl>
+    <dt>Toast cobrindo o botão</dt><dd>No celular, o toast "Conta aberta!" ficava no rodapé, por cima do botão "Confirmar depósito", e o toque caía no toast. Só apareceu no teste de ponta a ponta no navegador. <b>Correção:</b> no celular os toasts ficam no topo.</dd>
+    <dt>Foco escondido atrás da barra fixa</dt><dd>A navegação inferior <code>sticky</code> podia cobrir o elemento focado. <b>Correção:</b> <code>scroll-padding</code> no <code>html</code>.</dd>
+    <dt>0.29 rejeitado</dt><dd>O validador de 2 casas decimais fazia <code>Math.round(v * 100) !== v * 100</code>. Só que <code>0.29 * 100 = 28.999999999999996</code>. <b>Correção:</b> comparar com tolerância. Há um teste com 0.29.</dd>
+    <dt>Logout que listaria todas as contas</dt><dd>O dashboard carrega as contas pelo CPF da sessão. No logout, o CPF vira <code>''</code> por um instante, e a API sem filtro devolve <b>todas</b> as contas. <b>Correção:</b> <code>filter(cpf =&gt; cpf.length === 11)</code> no store, com teste. (A proteção definitiva é a autorização no backend, na Fase 3.)</dd>
+    <dt>Open redirect</dt><dd>O login aceita <code>?returnUrl=</code>. Sem validação, <code>?returnUrl=//site-malicioso.com</code> mandaria o usuário para fora. <b>Correção:</b> só caminhos internos (começam com <code>/</code> e não com <code>//</code>), com teste.</dd>
+    <dt>"Vitest failed to find the runner"</dt><dd>No Windows, com a letra do drive em minúscula (<code>c:\</code>, comum no terminal do VS Code), o Vitest carregava o mesmo módulo duas vezes. <b>Correção:</b> <code>scripts/ng-test.mjs</code> normaliza para <code>C:\</code>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>17.4 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Lighthouse (login, mobile)</td><td>Performance 98 · Acessibilidade 100 · Boas práticas 100 · SEO 100</td></tr>
+  <tr><td>Lighthouse (login, desktop)</td><td>100 · 100 · 100 · 100 (LCP 0,5 s, CLS 0)</td></tr>
+  <tr><td>axe-core (6 telas × 2 temas)</td><td>0 violações WCAG 2.2 AA</td></tr>
+  <tr><td>Bundle inicial</td><td>92 kB comprimidos; cada página é um chunk de 1 a 5 kB</td></tr>
+  <tr><td>Testes</td><td>73 (Vitest), 90% de cobertura de linhas</td></tr>
+  <tr><td>Teste no navegador real</td><td>13 passos com Chrome contra a API real: guard, máscara, abertura, depósito, saldo insuficiente, tema, papel admin, filtro, 404</td></tr>
+</table>
+<p class="muted">Observação: a primeira medição mobile deu Performance 82 porque o servidor de teste não comprimia os arquivos. Com gzip, como seria em produção (nginx/CDN), foi para 98. Sempre meça em condições parecidas com as de produção.</p>
+
+<h3>17.5 Como explorar sozinho</h3>
+<ol>
+  <li>Suba a infra e a API (seção 16.4) e depois <code>cd frontend &amp;&amp; npm install &amp;&amp; npm start</code>. Abra http://localhost:4200.</li>
+  <li>Entre como <b>Cliente</b> com <code>529.982.247-25</code>, abra uma conta, deposite e tente sacar mais do que tem. Depois saia e entre como <b>Administrador</b> para ver o backoffice.</li>
+  <li>Abra o DevTools (F12) → aba <b>Network</b>: veja o header <code>X-Correlation-Id</code> em cada chamada e os chunks JS das páginas chegando só quando você navega.</li>
+  <li>Mude o tamanho da janela (ou use o modo dispositivo do DevTools) e veja a navegação passar de barra inferior para lateral.</li>
+  <li>Rode <code>npm test</code> (modo watch) e quebre algo de propósito, por exemplo a fórmula do CPF em <code>shared/utils/cpf.ts</code>, para ver quais testes pegam.</li>
+  <li><b>Exercício:</b> crie um botão "olho" que esconde e mostra o saldo no dashboard (como nos apps de banco). Use um <code>signal</code> no <code>AccountsStore</code> (ou num service), persista a escolha no <code>localStorage</code> com um <code>effect</code> e escreva um teste com Testing Library.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">18. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -1085,6 +1296,25 @@ public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova cl
 <p>Interceptam todas as requisições e respostas do HttpClient. São usados para injetar o token JWT, adicionar correlation-id, tratar erros globalmente (401 → redireciona ao login), mostrar loading e fazer retry.</p></details>
 <details class="qa"><summary>switchMap vs mergeMap vs concatMap vs exhaustMap?</summary>
 <p>O <b>switchMap</b> cancela o anterior (bom para busca enquanto o usuário digita). O <b>mergeMap</b> roda em paralelo. O <b>concatMap</b> enfileira em ordem. O <b>exhaustMap</b> ignora novos enquanto há um em andamento; é bom para o botão “transferir”, porque evita duplo clique.</p></details>
+
+<details class="qa"><summary>O que é Angular zoneless? O que muda no dia a dia?</summary>
+<p>Sem o zone.js, o Angular não verifica a tela a cada evento assíncrono. Ele atualiza quando um <b>signal</b> lido no template muda, quando há evento de template ou quando o <code>async</code> pipe emite. No dia a dia: estado de tela deve ser signal, e valores externos (como o estado de um FormControl) são convertidos com <code>toSignal</code>. No Angular 22 isso já é o padrão, junto com OnPush.</p></details>
+<details class="qa"><summary>O que é um ControlValueAccessor e quando você criaria um?</summary>
+<p>É a ponte entre um elemento de tela e o Angular Forms (<code>writeValue</code>, <code>registerOnChange</code>, <code>registerOnTouched</code>, <code>setDisabledState</code>). Crio quando a tela mostra uma coisa e o formulário deve guardar outra: no NovaBank, o input de CPF mostra <code>529.982.247-25</code> e guarda só os dígitos; o de dinheiro mostra <code>12,50</code> e guarda o number 12.5.</p></details>
+<details class="qa"><summary>canMatch ou canActivate?</summary>
+<p>Os dois bloqueiam a rota. Com <code>canMatch</code>, se o guard negar, a rota é tratada como inexistente e o código lazy dela nem é baixado. Uso <code>canMatch</code> para áreas por papel (o cliente nunca baixa o backoffice). E sempre lembro: guard é UX; a segurança real fica na API.</p></details>
+<details class="qa"><summary>Store global ou store por componente?</summary>
+<p><b>Global</b> (<code>providedIn: 'root'</code>) para dados que várias telas usam e que devem sobreviver à navegação, como a sessão e as contas do usuário. <b>Por componente</b> (<code>providers: [Store]</code>) para estado de uma tela só, como filtro e paginação do backoffice: nasce e morre com ela, sem vazar memória nem estado antigo.</p></details>
+<details class="qa"><summary>Como você trata erros HTTP de forma centralizada sem perder o contexto da tela?</summary>
+<p>Um interceptor converte todo erro num tipo único (<code>ApiError</code>, a partir do ProblemDetails). Erros que a tela não resolve (rede, 5xx) viram notificação global ali mesmo. Erros 4xx são repassados: a tela traduz o <code>code</code> estável da API em mensagem e coloca erros de validação no campo certo.</p></details>
+<details class="qa"><summary>Como evitar vazamento de memória com subscriptions no Angular moderno?</summary>
+<p>Evitando <code>subscribe</code> manual. Prefira <code>toSignal()</code>, o <code>async</code> pipe ou <code>rxMethod</code>, que se desinscrevem sozinhos. Quando precisar de <code>subscribe</code>, use <code>takeUntilDestroyed()</code>, como no filtro do backoffice.</p></details>
+<details class="qa"><summary>Smart vs presentational components?</summary>
+<p>O <b>smart</b> (página) injeta stores e serviços e orquestra. O <b>presentational</b> só recebe dados por <code>input()</code> e emite eventos por <code>output()</code>, sem injetar nada (o <code>AccountCard</code>). Os presentational são fáceis de reutilizar e testar.</p></details>
+<details class="qa"><summary>Por que dinheiro em centavos no JavaScript?</summary>
+<p>Porque <code>number</code> é ponto flutuante binário: <code>0.1 + 0.2 = 0.30000000000000004</code> e <code>0.29 * 100 = 28.999999999999996</code>. Trabalhar com centavos inteiros e arredondar somas evita esses erros. Para cálculos sérios (juros), o cálculo fica no backend com <code>decimal</code>.</p></details>
+<details class="qa"><summary>O que é open redirect e como você evitou?</summary>
+<p>Acontece quando a aplicação redireciona para uma URL vinda do usuário (ex.: <code>?returnUrl=</code>) sem validar. Um atacante manda um link do banco que, depois do login, leva a um site falso. No NovaBank, o login só aceita caminhos internos: começam com <code>/</code> e não com <code>//</code>.</p></details>
 
 <h3>.NET e Backend</h3>
 <details class="qa"><summary>Quais os tempos de vida da injeção de dependência no ASP.NET Core?</summary>
@@ -1139,16 +1369,23 @@ public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova cl
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">18. Glossário rápido</h2>
+<h2 id="glossario">19. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
+  <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
   <tr><td>ADR</td><td>Architecture Decision Record: registro de uma decisão de arquitetura e do seu porquê.</td></tr>
   <tr><td>API</td><td>Interface para um programa conversar com outro.</td></tr>
+  <tr><td>BEM</td><td>Block, Element, Modifier: convenção de nomes CSS (<code>.card__title--active</code>).</td></tr>
   <tr><td>Backoff exponencial</td><td>Esperar cada vez mais entre as tentativas (1s, 2s, 4s…).</td></tr>
   <tr><td>Bounded Context</td><td>Fronteira onde um modelo de domínio é válido.</td></tr>
   <tr><td>CDN</td><td>Rede de servidores que entrega arquivos estáticos perto do usuário.</td></tr>
+  <tr><td>Bundle / chunk</td><td>Arquivo JS gerado pelo build. O inicial carrega primeiro; os chunks lazy, sob demanda.</td></tr>
+  <tr><td>CLS / LCP</td><td>Métricas Core Web Vitals: estabilidade do layout (Cumulative Layout Shift) e tempo até o maior elemento aparecer (Largest Contentful Paint).</td></tr>
   <tr><td>Cold start</td><td>Atraso da primeira execução de uma função serverless.</td></tr>
   <tr><td>Correlation-id</td><td>Identificador que acompanha uma requisição por todos os serviços.</td></tr>
+  <tr><td>CVA</td><td>ControlValueAccessor: ponte entre um elemento de tela e o Angular Forms.</td></tr>
+  <tr><td>Debounce</td><td>Esperar o usuário parar (ex.: de digitar) antes de agir.</td></tr>
+  <tr><td>Design token</td><td>Decisão visual com nome (cor, espaço, raio), usada no lugar de valores soltos.</td></tr>
   <tr><td>DLQ</td><td>Dead Letter Queue: fila de mensagens que falharam.</td></tr>
   <tr><td>DTO</td><td>Data Transfer Object: objeto só para transportar dados.</td></tr>
   <tr><td>Health check</td><td>Endpoint que informa se o serviço está saudável.</td></tr>
@@ -1157,6 +1394,7 @@ public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova cl
   <tr><td>KRaft</td><td>Modo do Kafka sem Zookeeper.</td></tr>
   <tr><td>LTS</td><td>Long-Term Support: versão com suporte estendido.</td></tr>
   <tr><td>Lost update</td><td>Duas operações simultâneas leem o mesmo dado e uma sobrescreve a alteração da outra.</td></tr>
+  <tr><td>Mobile-first</td><td>Escrever o CSS para o celular primeiro e ampliar para telas maiores com <code>min-width</code>.</td></tr>
   <tr><td>Migration</td><td>Script versionado que altera o esquema do banco (criar tabela, coluna, índice).</td></tr>
   <tr><td>Monorepo</td><td>Um único repositório com vários projetos.</td></tr>
   <tr><td>ORM</td><td>Mapeia objetos do código para tabelas do banco.</td></tr>
@@ -1169,15 +1407,20 @@ public sealed class VelocityRule  : IFraudRule { ... }   // nova regra = nova cl
   <tr><td>Read model</td><td>Cópia dos dados otimizada para leitura (CQRS).</td></tr>
   <tr><td>Reverse proxy</td><td>Servidor que recebe requisições e as repassa aos serviços internos.</td></tr>
   <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
+  <tr><td>Skeleton</td><td>Forma cinza que ocupa o lugar do conteúdo enquanto ele carrega.</td></tr>
   <tr><td>SPA</td><td>Single Page Application: app web que carrega uma vez e troca de tela sem recarregar.</td></tr>
+  <tr><td>Supply chain (ataque)</td><td>Comprometer uma dependência para atingir quem a instala.</td></tr>
   <tr><td>Throughput</td><td>Quantidade de trabalho processado por unidade de tempo.</td></tr>
+  <tr><td>WCAG</td><td>Diretrizes de acessibilidade web do W3C. Bancos costumam exigir o nível AA.</td></tr>
   <tr><td>WIP</td><td>Work In Progress: trabalho em andamento (Kanban).</td></tr>
+  <tr><td>Zoneless</td><td>Angular sem zone.js: a tela atualiza a partir de signals e eventos de template.</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">19. Histórico de atualizações</h2>
+<h2 id="historico">20. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>08/12/2026</td><td>Fase 2</td><td>Seção 17 (Frontend Angular): fluxo de um depósito, arquivos, 10 cartões novos (zoneless, SignalStore, CVA, interceptors, @defer, contrato OpenAPI, acessibilidade, tokens, Vitest, bugs reais) e números (Lighthouse, axe). 9 flashcards de Angular; cartões de Angular, TypeScript, Sass, Signals e Testes atualizados com código real; glossário ampliado.</td></tr>
   <tr><td>08/12/2026</td><td>Fase 1</td><td>Seção 16 (Accounts API arquivo por arquivo), cartões de Value Object, Result pattern, ProblemDetails, concorrência otimista, Minimal APIs e Testcontainers; 9 flashcards novos de backend; selos atualizados.</td></tr>
   <tr><td>07/12/2026</td><td>Fase 0</td><td>Versão inicial: todas as tecnologias do plano, detalhes da infraestrutura Docker, ADRs e flashcards.</td></tr>
 </table>

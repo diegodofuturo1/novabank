@@ -1,0 +1,59 @@
+<div class="page">
+  <header class="page__header">
+    <div>
+      <h1>Abrir conta corrente</h1>
+      <p class="page__subtitle">Sem tarifa de manutenção. A conta fica disponível na hora.</p>
+    </div>
+  </header>
+
+  <section class="card page__narrow" aria-labelledby="form-title">
+    <h2 id="form-title" class="card__title">Dados do titular</h2>
+
+    <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (formError(); as message) {
+        <div class="alert alert--danger" role="alert">{{ message }}</div>
+      }
+
+      <div class="field">
+        <label class="field__label" for="cpf">CPF do titular</label>
+        <input
+          id="cpf"
+          class="field__input"
+          formControlName="cpf"
+          appCpfInput
+          aria-describedby="cpf-hint cpf-error"
+          [attr.aria-invalid]="form.controls.cpf.invalid && form.controls.cpf.touched"
+        />
+        <span id="cpf-hint" class="field__hint">
+          @if (auth.isAdmin()) {
+            Como administrador, você pode abrir conta para qualquer CPF.
+          } @else {
+            A conta é aberta no CPF usado para entrar.
+          }
+        </span>
+        <app-field-error id="cpf-error" [control]="form.controls.cpf" />
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="holderName">Nome completo</label>
+        <input
+          id="holderName"
+          class="field__input"
+          formControlName="holderName"
+          autocomplete="name"
+          [attr.maxlength]="holderNameMax"
+          aria-describedby="holderName-error"
+          [attr.aria-invalid]="form.controls.holderName.invalid && form.controls.holderName.touched"
+        />
+        <app-field-error id="holderName-error" [control]="form.controls.holderName" />
+      </div>
+
+      <div class="cluster">
+        <button type="submit" class="btn btn--primary" [disabled]="submitting()">
+          {{ submitting() ? 'Abrindo…' : 'Abrir conta' }}
+        </button>
+        <a class="btn btn--ghost" routerLink="/inicio">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</div>

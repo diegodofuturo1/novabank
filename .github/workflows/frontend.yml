@@ -1,0 +1,52 @@
+# Lint + testes + build do frontend Angular.
+# Versão inicial (Fase 2). Na Fase 6 ganha Lighthouse CI, publicação de imagem e deploy.
+name: frontend
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend.yml'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  lint-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint (angular-eslint)
+        run: npm run lint
+
+      - name: Testes (Vitest) com cobertura
+        run: npm run test:ci
+
+      - name: Build de produção (budgets de tamanho)
+        run: npm run build
+
+      - name: Publicar cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/

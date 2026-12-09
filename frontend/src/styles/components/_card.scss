@@ -1,0 +1,21 @@
+@use '../abstracts' as *;
+
+.card {
+  padding: space(5);
+  border: 1px solid var(--color-border);
+  border-radius: radius(lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+
+  &__title {
+    margin-bottom: space(3);
+    font-size: font-size(lg);
+  }
+
+  &__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: space(2);
+    margin-top: space(4);
+  }
+}

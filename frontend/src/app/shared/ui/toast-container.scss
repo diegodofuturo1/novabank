@@ -1,0 +1,62 @@
+@use 'abstracts' as *;
+
+// Celular: no topo, logo abaixo do header. Embaixo, cobriria a navegação inferior e os botões
+// de ação (o clique em "Confirmar" cairia no toast). Desktop: canto inferior direito.
+.toasts {
+  position: fixed;
+  inset: calc(#{$header-height} + #{space(2)}) space(4) auto space(4);
+  z-index: 50;
+  display: grid;
+  gap: space(2);
+  pointer-events: none;
+
+  @include mq(md) {
+    inset: auto space(5) space(5) auto;
+    width: 24rem;
+  }
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(3) space(4);
+  border: 1px solid var(--color-border);
+  border-left-width: 4px;
+  border-radius: radius(md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+
+  @include motion-safe {
+    animation: toast-in 0.2s ease-out;
+  }
+
+  &--success {
+    border-left-color: var(--color-success);
+  }
+
+  &--error {
+    border-left-color: var(--color-danger);
+  }
+
+  &--info {
+    border-left-color: var(--color-primary);
+  }
+
+  &__close {
+    padding: 0 space(1);
+    border: 0;
+    background: none;
+    font-size: font-size(lg);
+    line-height: 1;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}

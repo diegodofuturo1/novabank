@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using NovaBank.Accounts.Api.Endpoints;
 using NovaBank.Accounts.Api.Extensions;
@@ -11,6 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 // ---- Serviços (injeção de dependência) ----
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Contrato JSON estrito: números só como número (o padrão "web" também aceita "100" como string,
+// o que faria o OpenAPI declarar o tipo "number | string" e sujaria os tipos gerados no frontend).
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = context =>

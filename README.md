@@ -27,12 +27,13 @@ Angular SPA ──► API Gateway (YARP) ──► Accounts · Transfers · Stat
 
 Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 
-| ADR                                              | Decisão                                        |
-| ------------------------------------------------ | ---------------------------------------------- |
-| [0001](docs/adr/0001-monorepo.md)                | Monorepo                                       |
-| [0002](docs/adr/0002-clean-architecture.md)      | Clean Architecture + DDD tático                |
-| [0003](docs/adr/0003-kafka-e-rabbitmq.md)        | Kafka para eventos, RabbitMQ para comandos     |
-| [0004](docs/adr/0004-licencas-de-bibliotecas.md) | Bibliotecas que mudaram para licença comercial |
+| ADR                                                 | Decisão                                             |
+| --------------------------------------------------- | --------------------------------------------------- |
+| [0001](docs/adr/0001-monorepo.md)                   | Monorepo                                            |
+| [0002](docs/adr/0002-clean-architecture.md)         | Clean Architecture + DDD tático                     |
+| [0003](docs/adr/0003-kafka-e-rabbitmq.md)           | Kafka para eventos, RabbitMQ para comandos          |
+| [0004](docs/adr/0004-licencas-de-bibliotecas.md)    | Bibliotecas que mudaram para licença comercial      |
+| [0005](docs/adr/0005-frontend-estado-e-contrato.md) | Frontend: SignalStore e contrato tipado via OpenAPI |
 
 ## Status
 
@@ -40,29 +41,30 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | ---- | -------------------------------------------------------------------------------------- | ---------- |
 | 0    | Fundação: monorepo, infraestrutura Docker, padrões                                     | ✅         |
 | 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL | ✅         |
-| 2    | Frontend Angular                                                                       | ⏳ próxima |
+| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest             | ✅         |
+| 3    | Segurança: Keycloak (OAuth2/OIDC), JWT, API Gateway                                    | ⏳ próxima |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
 ## Stack
 
-| Camada          | Tecnologias                                               |
-| --------------- | --------------------------------------------------------- |
-| Frontend        | Angular, TypeScript, Signals, NgRx SignalStore, Sass      |
-| Backend         | .NET 10, ASP.NET Core, EF Core, MediatR, FluentValidation |
-| Mensageria      | Apache Kafka (KRaft), RabbitMQ                            |
-| Dados           | PostgreSQL, MongoDB, Redis                                |
-| Segurança       | Keycloak, OAuth2/OIDC, JWT                                |
-| Infra           | Docker, Kubernetes, Helm, Terraform, AWS                  |
-| Observabilidade | OpenTelemetry, Prometheus, Grafana, Loki, Tempo           |
-| CI/CD           | GitHub Actions                                            |
+| Camada          | Tecnologias                                                     |
+| --------------- | --------------------------------------------------------------- |
+| Frontend        | Angular 22, TypeScript, Signals, NgRx SignalStore, Sass, Vitest |
+| Backend         | .NET 10, ASP.NET Core, EF Core, MediatR, FluentValidation       |
+| Mensageria      | Apache Kafka (KRaft), RabbitMQ                                  |
+| Dados           | PostgreSQL, MongoDB, Redis                                      |
+| Segurança       | Keycloak, OAuth2/OIDC, JWT                                      |
+| Infra           | Docker, Kubernetes, Helm, Terraform, AWS                        |
+| Observabilidade | OpenTelemetry, Prometheus, Grafana, Loki, Tempo                 |
+| CI/CD           | GitHub Actions                                                  |
 
 ## Como rodar
 
 ### Pré-requisitos
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
-- [Node.js 22 LTS](https://nodejs.org) (Angular exige ≥ 20.19)
+- [Node.js 24 LTS](https://nodejs.org) (Angular 22 exige ^22.22, ^24.15 ou ≥ 26)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop)
 
 ### 1. Instalar ferramentas do repositório
@@ -102,10 +104,21 @@ dotnet run --project services/accounts/src/NovaBank.Accounts.Api
 - Exemplos de requisição: [accounts.http](services/accounts/src/NovaBank.Accounts.Api/accounts.http)
 - Rodar em container: `npm run apps:up` (e `npm run apps:down` para remover)
 
-### 4. Testes
+### 4. Rodar o frontend
+
+```bash
+cd frontend && npm install && npm start
+```
+
+- App: http://localhost:4200. Entre com qualquer nome e um CPF válido (ex.: `529.982.247-25`); escolha **Administrador** para ver o backoffice.
+- O `ng serve` encaminha `/api` para a Accounts API (`proxy.conf.json`), então ela precisa estar rodando.
+- Detalhes em [frontend/README.md](frontend/README.md).
+
+### 5. Testes
 
 ```bash
 dotnet test NovaBank.slnx    # unitários + integração (Testcontainers sobe um PostgreSQL descartável; requer Docker)
+npm run web:test             # frontend: Vitest com cobertura
 ```
 
 Para criar uma migration nova:

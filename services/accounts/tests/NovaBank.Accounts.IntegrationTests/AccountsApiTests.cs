@@ -111,6 +111,19 @@ public sealed class AccountsApiTests(AccountsApiFactory factory)
     }
 
     [Theory]
+    [InlineData("""{ "amount": "100" }""")]  // número como texto: o contrato é estrito (JsonNumberHandling.Strict)
+    [InlineData("""{ "amount": 10 """)]      // JSON malformado
+    public async Task Deposito_ComCorpoInvalido_Retorna400(string body)
+    {
+        var account = await OpenAccountAsync();
+
+        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+        var response = await _client.PostAsync($"{BaseUrl}/{account.Id}/deposits", content, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
     [InlineData("/health/live")]
     [InlineData("/health/ready")]
     public async Task HealthChecks_RetornamHealthy(string url)

@@ -89,23 +89,23 @@ Saber justificar essa escolha é um ótimo ponto de entrevista.
 
 ## 4. Stack definida
 
-| Camada          | Escolha                                                                                                                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend        | Angular 20+ (standalone components, Signals, novo control flow `@if/@for`), TypeScript strict, Sass (arquitetura 7-1 / BEM), Angular Material ou CDK + design system próprio, NgRx SignalStore, RxJS |
-| Backend         | .NET 10 (LTS) / C# 14, ASP.NET Core Minimal APIs + Controllers, Clean Architecture, DDD tático, MediatR 12 (CQRS — ver ADR-0004), FluentValidation, EF Core                                          |
-| Gateway         | YARP                                                                                                                                                                                                 |
-| Auth            | Keycloak (OAuth2 / OpenID Connect, PKCE), JWT Bearer                                                                                                                                                 |
-| Mensageria      | Kafka (Confluent.Kafka ou MassTransit Rider), RabbitMQ (MassTransit)                                                                                                                                 |
-| Dados           | PostgreSQL (contas/transferências), MongoDB (extrato — read model), Redis (cache, idempotência, antifraude)                                                                                          |
-| Resiliência     | Polly (retry, circuit breaker, timeout), Outbox/Inbox pattern                                                                                                                                        |
-| Tempo real      | SignalR                                                                                                                                                                                              |
-| Testes          | xUnit v3, AwesomeAssertions, NSubstitute, Testcontainers, Pact (contrato), Jest/Vitest (Angular), Playwright (E2E), k6 (carga)                                                                       |
-| Containers      | Docker, Docker Compose                                                                                                                                                                               |
-| Orquestração    | Kubernetes (kind/minikube local; EKS opcional), Helm                                                                                                                                                 |
-| CI/CD           | GitHub Actions, GHCR/ECR, Trivy, SonarCloud                                                                                                                                                          |
-| Cloud / IaC     | AWS (Lambda, S3, CloudFront, SQS, ECR, Secrets Manager), Terraform                                                                                                                                   |
-| Observabilidade | OpenTelemetry, Serilog, Prometheus, Grafana, Loki, Tempo/Jaeger                                                                                                                                      |
-| Gestão          | GitHub Projects (Kanban), Issues, ADRs, Conventional Commits, Trunk-based / GitHub Flow                                                                                                              |
+| Camada          | Escolha                                                                                                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend        | Angular 22 (standalone, zoneless, Signals, OnPush padrão, control flow `@if/@for`), TypeScript strict, Sass (arquitetura 7-1 / BEM), Angular Material ou CDK + design system próprio, NgRx SignalStore, RxJS |
+| Backend         | .NET 10 (LTS) / C# 14, ASP.NET Core Minimal APIs + Controllers, Clean Architecture, DDD tático, MediatR 12 (CQRS — ver ADR-0004), FluentValidation, EF Core                                                  |
+| Gateway         | YARP                                                                                                                                                                                                         |
+| Auth            | Keycloak (OAuth2 / OpenID Connect, PKCE), JWT Bearer                                                                                                                                                         |
+| Mensageria      | Kafka (Confluent.Kafka ou MassTransit Rider), RabbitMQ (MassTransit)                                                                                                                                         |
+| Dados           | PostgreSQL (contas/transferências), MongoDB (extrato — read model), Redis (cache, idempotência, antifraude)                                                                                                  |
+| Resiliência     | Polly (retry, circuit breaker, timeout), Outbox/Inbox pattern                                                                                                                                                |
+| Tempo real      | SignalR                                                                                                                                                                                                      |
+| Testes          | xUnit v3, AwesomeAssertions, NSubstitute, Testcontainers, Pact (contrato), Vitest + Testing Library (Angular), Playwright (E2E), k6 (carga)                                                                  |
+| Containers      | Docker, Docker Compose                                                                                                                                                                                       |
+| Orquestração    | Kubernetes (kind/minikube local; EKS opcional), Helm                                                                                                                                                         |
+| CI/CD           | GitHub Actions, GHCR/ECR, Trivy, SonarCloud                                                                                                                                                                  |
+| Cloud / IaC     | AWS (Lambda, S3, CloudFront, SQS, ECR, Secrets Manager), Terraform                                                                                                                                           |
+| Observabilidade | OpenTelemetry, Serilog, Prometheus, Grafana, Loki, Tempo/Jaeger                                                                                                                                              |
+| Gestão          | GitHub Projects (Kanban), Issues, ADRs, Conventional Commits, Trunk-based / GitHub Flow                                                                                                                      |
 
 ---
 
@@ -113,8 +113,7 @@ Saber justificar essa escolha é um ótimo ponto de entrevista.
 
 ```
 novabank/
-├── frontend/
-│   └── novabank-web/                # Angular
+├── frontend/                      # Angular (workspace na própria pasta)
 ├── services/
 │   ├── gateway/                     # YARP
 │   ├── accounts/                    # src/{Api,Application,Domain,Infrastructure} + tests/
@@ -186,7 +185,7 @@ Cada fase termina com algo **funcional e demonstrável**. Duração estimada con
 
 **Objetivo:** demonstrar domínio forte de Angular — esta é a fase mais importante para a vaga.
 
-- Angular 20+ com **standalone components**, **Signals**, `@if/@for/@defer`, `inject()`
+- Angular 22 com **standalone components**, **Signals**, `@if/@for/@defer`, `inject()`
 - Estrutura por features: `core/` (interceptors, guards, serviços singleton), `shared/` (UI kit), `features/` (accounts, transfers, statement, admin)
 - **Lazy loading** por rota, `@defer` para blocos pesados, preloading strategy
 - Estado: **NgRx SignalStore** (ou Signals + services), RxJS para streams
@@ -197,7 +196,7 @@ Cada fase termina com algo **funcional e demonstrável**. Duração estimada con
 - Pipes customizados (moeda BRL, CPF mascarado), diretivas (ex.: `appHasRole`)
 - `ChangeDetectionStrategy.OnPush` em todos os componentes; zoneless opcional
 - i18n pt-BR (datas, moeda)
-- Testes unitários (Jest/Vitest + Angular Testing Library); Storybook opcional para o UI kit
+- Testes unitários (Vitest + Angular Testing Library); Storybook opcional para o UI kit
 
 **Telas:** login (mock), dashboard com saldo, abertura de conta, layout shell responsivo.
 **Tecnologias cobertas:** Angular, TypeScript, JavaScript, HTML5, CSS3, Sass, consumo de REST
@@ -263,7 +262,7 @@ Cada fase termina com algo **funcional e demonstrável**. Duração estimada con
 ### Fase 5 — Qualidade e testes _(≈ 1–2 semanas, contínua)_
 
 - Pirâmide de testes completa:
-  - Unitários (.NET xUnit / Angular Jest)
+  - Unitários (.NET xUnit / Angular Vitest)
   - Integração com Testcontainers (Postgres, Mongo, Kafka, RabbitMQ)
   - **Testes de contrato** entre serviços/eventos (Pact)
   - Testes de arquitetura (NetArchTest — garante regras da Clean Architecture)

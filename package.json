@@ -4,15 +4,17 @@
   "description": "NovaBank — plataforma bancária digital (Angular + .NET + microsserviços)",
   "scripts": {
     "prepare": "husky",
-    "format": "prettier --write \"**/*.{md,json,yml,yaml}\"",
-    "format:check": "prettier --check \"**/*.{md,json,yml,yaml}\"",
+    "format": "prettier --write \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\"",
+    "format:check": "prettier --check \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\"",
     "infra:up": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env up -d",
     "infra:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env down",
     "infra:reset": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env down -v",
     "infra:ps": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env ps",
     "infra:logs": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env logs -f",
     "apps:up": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps up -d --build",
-    "apps:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps rm --stop --force accounts-api"
+    "apps:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps rm --stop --force accounts-api",
+    "web:start": "npm --prefix frontend start",
+    "web:test": "npm --prefix frontend run test:ci"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

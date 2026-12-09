@@ -1,0 +1,26 @@
+@use 'abstracts' as *;
+
+.dash {
+  &__total {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
+    color: var(--color-primary-contrast);
+    border: 0;
+
+    .text-muted {
+      color: inherit;
+      opacity: 0.85;
+    }
+  }
+
+  &__total-value {
+    font-size: font-size(3xl);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  &__empty {
+    display: grid;
+    justify-items: start;
+    gap: space(3);
+  }
+}
