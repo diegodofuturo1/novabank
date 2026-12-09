@@ -38,6 +38,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | [0007](docs/adr/0007-outbox-idempotencia-e-contratos.md) | Outbox, Idempotency-Key e contratos de eventos      |
 | [0008](docs/adr/0008-saga-de-transferencia.md)           | Saga por coreografia, Inbox e dead letter           |
 | [0009](docs/adr/0009-extrato-cqrs-mongodb.md)            | Extrato: read model CQRS em MongoDB                 |
+| [0010](docs/adr/0010-notificacoes-rabbitmq-signalr.md)   | Notificações: RabbitMQ, retry com TTL, DLQ, SignalR |
 
 ## Status
 
@@ -51,6 +52,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | 4.1  | [Transfers API](services/transfers): Transactional Outbox → Kafka, Idempotency-Key (Redis + banco)    | ✅     |
 | 4.2  | Saga de transferência: [Fraud Worker](services/fraud), débito/crédito na Accounts, Inbox, dead letter | ✅     |
 | 4.3  | [Statement API](services/statement): extrato projetado em MongoDB (CQRS), paginação por cursor        | ✅     |
+| 4.4  | [Notifications](services/notifications): Kafka → RabbitMQ, e-mail, push SignalR, retry e DLQ          | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
@@ -103,21 +105,23 @@ Outros comandos: `npm run infra:ps`, `infra:logs`, `infra:down`, `infra:reset` (
 
 ### 3. Rodar as APIs, o Fraud Worker e o Gateway
 
-Em cinco terminais:
+Em seis terminais:
 
 ```bash
 dotnet run --project services/accounts/src/NovaBank.Accounts.Api   # http://localhost:5101
 dotnet run --project services/transfers/src/NovaBank.Transfers.Api # http://localhost:5102
 dotnet run --project services/fraud/src/NovaBank.Fraud.Worker      # sem HTTP (consome o Kafka)
 dotnet run --project services/statement/src/NovaBank.Statement.Api # http://localhost:5103
+dotnet run --project services/notifications/src/NovaBank.Notifications.Api # http://localhost:5104
 dotnet run --project services/gateway/src/NovaBank.Gateway          # http://localhost:5100
 ```
 
-- O frontend fala só com o **gateway** (5100), que valida o token e encaminha para a Accounts API (`/api/v1/accounts`), a Transfers API (`/api/v1/transfers`) ou a Statement API (`/api/v1/statements`).
+- O frontend fala só com o **gateway** (5100), que valida o token e encaminha para a Accounts API (`/api/v1/accounts`), a Transfers API (`/api/v1/transfers`), a Statement API (`/api/v1/statements`) ou a Notifications API (`/api/v1/notifications` e o hub `/hubs/notifications`).
 - Documentação interativa (Scalar): http://localhost:5101/scalar. Use o botão **Authorize** para entrar no Keycloak e testar as rotas protegidas.
 - As migrations são aplicadas automaticamente em desenvolvimento.
-- Exemplos de requisição: [accounts.http](services/accounts/src/NovaBank.Accounts.Api/accounts.http), [transfers.http](services/transfers/src/NovaBank.Transfers.Api/transfers.http) e [statement.http](services/statement/src/NovaBank.Statement.Api/statement.http)
+- Exemplos de requisição: [accounts.http](services/accounts/src/NovaBank.Accounts.Api/accounts.http), [transfers.http](services/transfers/src/NovaBank.Transfers.Api/transfers.http), [statement.http](services/statement/src/NovaBank.Statement.Api/statement.http) e [notifications.http](services/notifications/src/NovaBank.Notifications.Api/notifications.http)
 - Os eventos da saga (`transfers.requested` → `approved` → `completed`/`rejected`) aparecem no Kafka UI: http://localhost:8085
+- Os comandos de notificação aparecem no RabbitMQ (http://localhost:15672) e os e-mails no Mailpit (http://localhost:8025)
 - Rodar em container: `npm run apps:up` (e `npm run apps:down` para remover)
 
 Usuários de teste do Keycloak (senha `Senha@123`):

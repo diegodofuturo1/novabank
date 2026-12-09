@@ -124,6 +124,7 @@
     <li><a href="#fase4-1">O que foi feito na Fase 4.1: Transfers, Outbox e Kafka</a></li>
     <li><a href="#fase4-2">O que foi feito na Fase 4.2: Saga de transferência e antifraude</a></li>
     <li><a href="#fase4-3">O que foi feito na Fase 4.3: Extrato (CQRS) em MongoDB</a></li>
+    <li><a href="#fase4-4">O que foi feito na Fase 4.4: Notificações com RabbitMQ e SignalR</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -375,10 +376,10 @@ public sealed class OpenAccountValidator : AbstractValidator&lt;OpenAccountComma
 </div>
 
 <div class="card" data-id="signalr">
-  <div class="card-head"><h4>SignalR</h4><span class="badge plan">Fase 4</span></div>
+  <div class="card-head"><h4>SignalR</h4><span class="badge ok">Em uso — Fase 4.4</span></div>
   <dl>
     <dt>O que é</dt><dd>Biblioteca do ASP.NET Core para comunicação em <b>tempo real</b>. O servidor empurra mensagens para o navegador, usando WebSockets com fallback.</dd>
-    <dt>No NovaBank</dt><dd>Avisa o Angular quando uma transferência é concluída e quando chega uma notificação, sem o usuário precisar recarregar a página.</dd>
+    <dt>No NovaBank</dt><dd>Hub <code>/hubs/notifications</code> na Notifications API: o worker de push manda o evento <code>notification</code> para todas as conexões do usuário (identificado pelo <code>sub</code> do token), sem o app precisar recarregar. Detalhes na seção 22.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -547,12 +548,12 @@ export class AccountCard {
 </div>
 
 <div class="card" data-id="rabbitmq">
-  <div class="card-head"><h4>RabbitMQ</h4><span class="badge ok">Em uso — Fase 0 (container) · Fase 4</span></div>
+  <div class="card-head"><h4>RabbitMQ</h4><span class="badge ok">Em uso — Fase 4.4</span></div>
   <dl>
     <dt>O que é</dt><dd><b>Message broker</b> tradicional baseado no protocolo AMQP. As mensagens são roteadas para <b>filas</b> e removidas quando consumidas.</dd>
     <dt>Para que serve</dt><dd>Filas de trabalho com roteamento flexível, retry, atraso e Dead Letter Queue. Ideal para tarefas (“faça isto”).</dd>
     <dt>Analogia</dt><dd><div class="analogy">Uma agência dos Correios: a carta chega à triagem (exchange), vai para a caixa postal certa (fila) e é entregue a um carteiro (consumer). Se não puder ser entregue, vai para o setor de cartas devolvidas (DLQ).</div></dd>
-    <dt>No NovaBank</dt><dd>Filas <code>notifications.email</code> e <code>notifications.push</code>, consumidas por workers via <b>MassTransit</b>. O painel de gerenciamento fica em http://localhost:15672.</dd>
+    <dt>No NovaBank</dt><dd>Filas <code>notifications.email</code> e <code>notifications.push</code>, consumidas por workers escritos com o cliente oficial <b>RabbitMQ.Client</b> (ADR-0010), com retry em filas de espera com TTL e DLQ. O painel de gerenciamento fica em http://localhost:15672.</dd>
     <dt>Conceitos-chave</dt><dd><b>Exchange</b> (tipos direct, topic, fanout e headers), <b>queue</b>, <b>binding</b> e <b>routing key</b>, <b>ack/nack</b>, <b>prefetch</b>, <b>Dead Letter Exchange/Queue</b>, consumidores competitivos, filas duráveis e <i>quorum queues</i>.</dd>
     <dt>Kafka × RabbitMQ</dt><dd>
       <table>
@@ -568,11 +569,11 @@ export class AccountCard {
 </div>
 
 <div class="card" data-id="masstransit">
-  <div class="card-head"><h4>MassTransit</h4><span class="badge plan">Avaliado — não usado no Kafka</span></div>
+  <div class="card-head"><h4>MassTransit</h4><span class="badge plan">Avaliado — não usado</span></div>
   <dl>
     <dt>O que é</dt><dd>Biblioteca .NET que abstrai brokers (RabbitMQ, Kafka, Amazon SQS…). Cuida de serialização, retry, DLQ, sagas e outbox.</dd>
     <dt>Para que serve</dt><dd>Evitar escrever na mão o código de baixo nível de conexão e consumo.</dd>
-    <dt>Decisão no NovaBank</dt><dd>A v9 passou a ter licença comercial (ADR-0004). Na Fase 4.1 o outbox foi escrito à mão com Confluent.Kafka (ADR-0007), o que também ajuda a entender o que essas bibliotecas fazem por dentro.</dd>
+    <dt>Decisão no NovaBank</dt><dd>A v9 passou a ter licença comercial (ADR-0004). Na Fase 4.1 o outbox foi escrito à mão com Confluent.Kafka (ADR-0007), o que também ajuda a entender o que essas bibliotecas fazem por dentro. Na Fase 4.4 o RabbitMQ também ficou com o cliente oficial (ADR-0010): a v8 gratuita perde o suporte no fim de 2026.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -1889,7 +1890,130 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">22. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase4-4">22. O que foi feito na Fase 4.4: Notificações com RabbitMQ e SignalR</h2>
+<p>Quando uma transferência termina, o cliente é <b>avisado</b>: na hora, no app aberto (SignalR), por e-mail e numa central de notificações. É a primeira vez que o NovaBank usa os <b>dois</b> brokers juntos: o Kafka traz o <b>fato</b> ("a transferência foi concluída") e o RabbitMQ distribui as <b>tarefas</b> ("mande um e-mail", "empurre para o app").</p>
+<div class="analogy"><b>Analogia:</b> o Kafka é o jornal do banco: registra os fatos, em ordem, e cada setor lê no seu ritmo. O RabbitMQ é o quadro de tarefas da equipe de atendimento: cada post-it é um trabalho ("ligar para a Ana"). Se o telefone está ocupado, o post-it volta para o quadro com um "tentar de novo em 5 minutos". Se nunca dá certo, vai para a gaveta de pendências (DLQ), que o supervisor revisa.</div>
+
+<h3>22.1 Uma transferência concluída virando aviso</h3>
+<pre><code>Kafka: transfers.completed ──► Dispatcher (grupo notifications-transfer-completed)
+   1. grava a notificação no PostgreSQL (id = UUID v5 da transferência: nunca duplica)
+   2. publica 2 comandos no RabbitMQ e ESPERA a confirmação do broker (publisher confirms)
+   3. só então o offset do Kafka avança (se cair antes, o evento é relido e os comandos reenviados)
+                         │
+   exchange "notifications" (direct)
+      ├─ routing key "push"  ─► fila notifications.push  ─► worker ─► SignalR ─► todas as abas da Ana
+      └─ routing key "email" ─► fila notifications.email ─► worker ─► SMTP ─► Mailpit
+                                     │ falhou?
+                                     ▼
+              notifications.email.retry.1000ms ─(TTL expira)─► volta para a fila
+              notifications.email.retry.5000ms ─(TTL expira)─► volta para a fila
+              notifications.email.retry.30000ms ─(TTL expira)─► volta para a fila
+                                     │ falhou na 4ª?
+                                     ▼
+              notifications.email.dlq ─► admin vê a contagem e reprocessa (POST .../replay)</code></pre>
+
+<h3>22.2 Testado com os containers reais</h3>
+<table>
+  <tr><th>Cenário</th><th>Resultado</th></tr>
+  <tr><td>Transferência de R$ 12,34 concluída</td><td>Notificação "Sua transferência de R$ 12,34 foi concluída." + e-mail "NovaBank: Transferência concluída" no Mailpit</td></tr>
+  <tr><td>R$ 6.000 recusada pelo antifraude</td><td>Notificação com o motivo + e-mail "Transferência recusada"</td></tr>
+  <tr><td>Filas depois do fluxo</td><td>todas zeradas (nada preso em retry ou DLQ)</td></tr>
+  <tr><td>Bug encontrado no E2E</td><td>o motivo dizia "limite de <b>5,000.00</b>": o Fraud Worker formatava com a cultura do servidor (o container não tem dados de cultura). Corrigido para "R$ 5.000,00", com teste.</td></tr>
+</table>
+
+<h3>22.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>Notifications.Api/Dispatching/TransferNotifications.cs</code></td><td>Dispatcher: evento Kafka → notificação + comandos.</td></tr>
+  <tr><td><code>Notifications.Api/Rabbit/RabbitTopology.cs</code></td><td>Exchange, filas, filas de espera (TTL + dead-letter) e DLQ; conexão única.</td></tr>
+  <tr><td><code>Notifications.Api/Rabbit/RabbitPublisher.cs</code></td><td>Publicação confirmada (publisher confirms), mensagens persistentes, <code>mandatory</code>.</td></tr>
+  <tr><td><code>Notifications.Api/Rabbit/RabbitConsumerService.cs</code></td><td>Worker genérico (ack manual, prefetch, retry, DLQ) e a administração da DLQ.</td></tr>
+  <tr><td><code>Notifications.Api/Delivery/Delivery.cs</code></td><td>Comandos, hub SignalR, workers de push e e-mail (MailKit), registro de contatos.</td></tr>
+  <tr><td><code>Notifications.Api/Endpoints/NotificationsEndpoints.cs</code></td><td>Central (listar, marcar lida) e DLQ (contar, reprocessar).</td></tr>
+  <tr><td><code>ServiceDefaults/Auth/AuthenticationExtensions.cs</code></td><td>Token na query string aceito <b>só</b> em <code>/hubs</code> (WebSocket).</td></tr>
+  <tr><td><code>docs/adr/0010-...</code></td><td>Por que RabbitMQ.Client e não MassTransit, retry com TTL, DLQ, SignalR.</td></tr>
+</table>
+
+<h3>22.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="evento-vs-comando">
+  <div class="card-head"><h4>Evento × comando, e o Kafka como "outbox"</h4><span class="badge ok">Em uso — Fase 4.4</span></div>
+  <dl>
+    <dt>Evento</dt><dd>Um <b>fato</b> no passado ("transferência concluída"). Quem publica não sabe quem escuta; vários serviços reagem cada um do seu jeito. Lugar natural: Kafka.</dd>
+    <dt>Comando</dt><dd>Um <b>pedido</b> para alguém fazer algo ("mande este e-mail"). Tem um destinatário, pode falhar e ser tentado de novo, e o trabalho é dividido entre workers. Lugar natural: RabbitMQ.</dd>
+    <dt>Dispatcher</dt><dd>A ponte: lê o evento e decide quais comandos ele gera. Regra de negócio de notificação fica num lugar só.</dd>
+    <dt>Por que não precisou de outbox</dt><dd>O offset do Kafka só avança depois que o RabbitMQ <b>confirmou</b> os comandos. Se cair no meio, o evento é relido: o Kafka guarda a mensagem até o trabalho estar feito. A notificação tem id determinístico, então reler não duplica.</dd>
+    <dt>Claim check</dt><dd>O comando leva só o <b>id</b> da notificação; o conteúdo está no banco. A mensagem fica pequena e o e-mail do cliente não trafega pelo broker.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="rabbitmq-pratica">
+  <div class="card-head"><h4>RabbitMQ na prática: exchange, ack, prefetch, confirms</h4><span class="badge ok">Em uso — Fase 4.4</span></div>
+  <dl>
+    <dt>Exchange direct</dt><dd>O publicador manda para o <b>exchange</b> com uma <b>routing key</b> ("email"); o binding decide em qual fila cai. Quem publica não conhece as filas.</dd>
+    <dt>Ack manual</dt><dd>A mensagem só sai da fila quando o worker confirma. Se o processo morrer no meio, o RabbitMQ entrega de novo para outro.</dd>
+    <dt>Prefetch (QoS)</dt><dd>No máximo 10 mensagens "em mãos" por worker. Com várias réplicas, elas dividem a fila: é o <b>consumo competitivo</b>.</dd>
+    <dt>Publisher confirms</dt><dd>O <code>await</code> do publish só termina quando o broker diz "gravei". Sem isso, uma mensagem pode se perder no caminho sem ninguém saber. Com <code>mandatory</code>, uma routing key sem fila dá erro em vez de sumir.</dd>
+    <dt>Durável + persistente</dt><dd>Fila durável e mensagem persistente sobrevivem a um restart do broker.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="retry-ttl-dlq">
+  <div class="card-head"><h4>Retry com espera usando TTL + dead-letter, e DLQ</h4><span class="badge ok">Em uso — Fase 4.4</span></div>
+  <dl>
+    <dt>O truque</dt><dd>O RabbitMQ não tem "entregue daqui a 5 segundos". Mas tem <b>TTL</b> (a mensagem expira) e <b>dead-letter-exchange</b> (para onde vai a que expirou). Uma fila <b>sem consumidor</b>, com TTL de 5s, cujo dead-letter aponta para a fila de trabalho, é uma "sala de espera".</dd>
+    <dt>Uma fila por atraso</dt><dd>O RabbitMQ só confere o TTL de quem está na <b>frente</b> da fila. Numa fila só com TTLs diferentes por mensagem, uma de 30s travaria as de 1s atrás dela (head-of-line blocking). Por isso: <code>retry.1000ms</code>, <code>retry.5000ms</code>, <code>retry.30000ms</code>.</dd>
+    <dt>Contando tentativas</dt><dd>O header <code>x-attempt</code> sobe a cada volta. Na 4ª falha, a mensagem vai para a <b>DLQ</b> com o erro no header <code>x-error</code>.</dd>
+    <dt>Reprocessar</dt><dd>Depois de corrigir a causa, o admin chama <code>POST .../dead-letters/notifications.email/replay</code>: cada mensagem volta para a fila com as tentativas zeradas, e só sai da DLQ depois da cópia confirmada.</dd>
+    <dt>Kafka × RabbitMQ aqui</dt><dd>No Kafka, uma mensagem em retry segura a partição inteira (ordem). No RabbitMQ, cada mensagem é independente: as outras continuam passando.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="signalr-pratica">
+  <div class="card-head"><h4>SignalR na prática: usuário, token e melhor esforço</h4><span class="badge ok">Em uso — Fase 4.4</span></div>
+  <dl>
+    <dt>Para o usuário, não para a conexão</dt><dd>Um <code>IUserIdProvider</code> associa cada conexão ao <code>sub</code> do token. O servidor manda para <code>Clients.User(sub)</code> e todas as abas e dispositivos dele recebem.</dd>
+    <dt>Token na URL, só no hub</dt><dd>O WebSocket do navegador não envia o header <code>Authorization</code>; o cliente SignalR manda <code>?access_token=</code>. O backend aceita isso <b>só</b> em <code>/hubs</code>: em outras rotas, token na URL vazaria em logs, histórico e <code>Referer</code>. Há teste no gateway provando as duas coisas.</dd>
+    <dt>Melhor esforço</dt><dd>Se o usuário não está com o app aberto, o push não chega a ninguém, e tudo bem: a notificação está na central (banco).</dd>
+    <dt>Escala</dt><dd>Com duas réplicas, a conexão da Ana pode estar na outra. Aí entra um <b>backplane</b> (Redis) que repassa as mensagens entre réplicas.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="bug-binder-array">
+  <div class="card-head"><h4>Bug real: o binder de configuração SOMA arrays</h4><span class="badge ok">Corrigido — Fase 4.4</span></div>
+  <dl>
+    <dt>Sintoma</dt><dd>O teste da DLQ estourava o tempo. Rodando o serviço localmente, o log mostrou esperas de 1s, 5s e <b>30s</b>, mas a configuração dizia 200ms.</dd>
+    <dt>Causa</dt><dd><code>public int[] RetryDelaysMs { get; set; } = [1000, 5000, 30000];</code>. O <code>Bind</code> do .NET <b>acrescenta</b> os itens da configuração a um array que já tem valores: o resultado era <code>[1000, 5000, 30000, 200, 200, 200]</code>. Em produção, seriam 7 tentativas em vez de 4.</dd>
+    <dt>Correção</dt><dd>Array sem valor inicial (<code>= []</code>) e o padrão numa propriedade calculada (<code>Delays</code>). Um teste de regressão faz o binding e confere o resultado.</dd>
+    <dt>Lição</dt><dd>Coleção em classe de options: nunca inicialize com valores. E quando um teste falha de um jeito estranho, rode o serviço de verdade e leia o log.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>22.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Testes .NET</td><td>235 (eram 214). Notifications: 20 (12 unitários + 8 com PostgreSQL, Kafka, RabbitMQ e Mailpit reais). Gateway: 14 (token na query só em <code>/hubs</code>).</td></tr>
+  <tr><td>Cenários testados</td><td>Central + e-mail, evento repetido (1 notificação, 1 e-mail), push por WebSocket com token na URL, hub sem token, e-mail que sempre falha indo para a DLQ, reprocessamento, admin × cliente (403), marcar lida (404 para a de outra pessoa).</td></tr>
+  <tr><td>Serviços</td><td>Novo container <code>notifications-api</code> (porta 5104); rotas <code>/api/v1/notifications</code> e <code>/hubs/notifications</code> no gateway; proxy do Angular com WebSocket.</td></tr>
+</table>
+
+<h3>22.6 Como explorar sozinho</h3>
+<ol>
+  <li>Suba tudo (<code>npm run infra:up</code> e os seis <code>dotnet run</code> do README, ou <code>npm run apps:up</code>).</li>
+  <li>Abra o painel do RabbitMQ (http://localhost:15672) em <i>Exchanges → notifications</i> e veja os bindings. Em <i>Queues</i>, veja as filas de espera com o argumento <code>x-message-ttl</code>.</li>
+  <li>Chame <code>GET /api/v1/notifications</code> (registra o seu e-mail), faça uma transferência e veja o e-mail no Mailpit (http://localhost:8025).</li>
+  <li>Pare o Mailpit (<code>docker stop novabank-mailpit-1</code>), faça outra transferência e acompanhe a mensagem passando pelas filas <code>retry.*</code> até a <code>.dlq</code>. Religue o Mailpit e reprocesse com o token de admin (<code>notifications.http</code>).</li>
+  <li>Pare o RabbitMQ, faça uma transferência e veja no Kafka UI o lag do grupo <code>notifications-transfer-completed</code> subir. Religue: o lag zera e o aviso chega. Nada se perdeu.</li>
+  <li><b>Exercício:</b> notifique também quem <b>recebeu</b> a transferência. Que dado falta nos eventos hoje? Em qual serviço ele deveria nascer?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">23. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -1999,6 +2123,17 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <details class="qa"><summary>Como deixar uma projeção idempotente sem tabela Inbox?</summary>
 <p>Fazendo cada mensagem gerar uma escrita naturalmente idempotente: insert com <code>_id</code> = id do evento (a repetição bate na chave duplicada e é ignorada) ou upsert por chave. E nunca "somar" no read model: guardar o valor absoluto (o saldo depois do lançamento) em vez de incrementar.</p></details>
 
+<details class="qa"><summary>Qual a diferença entre evento e comando? Onde cada um vai, Kafka ou RabbitMQ?</summary>
+<p>Evento é um <b>fato</b> ("transferência concluída"): quem publica não sabe quem escuta, e vários consumidores reagem independentemente. Combina com Kafka (log, ordem, releitura, vários grupos). Comando é um <b>pedido</b> ("envie o e-mail"): tem um responsável, pode falhar e ser tentado de novo, e o trabalho se divide entre workers. Combina com RabbitMQ (filas, ack, retry, DLQ, consumo competitivo).</p></details>
+<details class="qa"><summary>Como implementar retry com espera no RabbitMQ sem plugin?</summary>
+<p>Com filas de espera <b>sem consumidor</b>, cada uma com <code>x-message-ttl</code> fixo e <code>x-dead-letter-exchange</code> apontando de volta para a fila de trabalho. O worker que falhou publica na fila de espera da próxima tentativa; quando o TTL expira, a mensagem volta. É uma fila por atraso, porque o TTL só é checado na cabeça da fila (head-of-line). Esgotadas as tentativas, a mensagem vai para a DLQ.</p></details>
+<details class="qa"><summary>O que são publisher confirms e por que importam?</summary>
+<p>É o broker respondendo "gravei" para cada mensagem publicada. Sem confirmação, o publish pode se perder (conexão caiu, fila cheia) sem erro nenhum para quem publicou. No NovaBank, o offset do Kafka só avança depois da confirmação, então o par "consumir evento + publicar comando" nunca perde mensagem.</p></details>
+<details class="qa"><summary>Como autenticar uma conexão SignalR/WebSocket com JWT?</summary>
+<p>O navegador não permite headers no WebSocket, então o cliente manda o token em <code>?access_token=</code>. No servidor, o evento <code>OnMessageReceived</code> do JwtBearer lê o token da query, mas <b>só</b> nas rotas de hub, porque URLs vão para logs, histórico e Referer. Depois da conexão, o usuário é identificado por uma claim (no NovaBank, o <code>sub</code>), e o servidor manda mensagens por usuário.</p></details>
+<details class="qa"><summary>Como garantir que um e-mail não seja enviado duas vezes?</summary>
+<p>Não dá para garantir 100%: SMTP não participa de transação. O que se faz é reduzir a janela: guardar "já enviei" (<code>EmailSentAt</code>) e conferir antes de enviar. Se o processo cair entre enviar e gravar, o e-mail sai de novo. Para alguns canais existe chave de idempotência no provedor (APIs de e-mail transacional), aí a garantia fica com o provedor.</p></details>
+
 <h3>Infra, Segurança e Operação</h3>
 <details class="qa"><summary>Diferença entre container e máquina virtual?</summary>
 <p>A VM virtualiza o hardware e roda um sistema operacional completo, por isso é pesada. O container compartilha o kernel do host e isola só os processos, por isso é leve e sobe em segundos.</p></details>
@@ -2028,7 +2163,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">23. Glossário rápido</h2>
+<h2 id="glossario">24. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -2084,6 +2219,13 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Primitive obsession</td><td>Usar tipos primitivos (string, decimal) onde caberia um Value Object (Cpf, Money).</td></tr>
   <tr><td>Rate limiting</td><td>Limite de requisições por período.</td></tr>
   <tr><td>Read model</td><td>Cópia dos dados otimizada para leitura (CQRS).</td></tr>
+  <tr><td>Ack / Nack</td><td>Confirmação (ou recusa) do consumidor de que processou a mensagem. Sem ack, o broker entrega de novo.</td></tr>
+  <tr><td>Backplane (SignalR)</td><td>Canal compartilhado (ex.: Redis) que repassa mensagens entre réplicas para alcançar conexões em outra máquina.</td></tr>
+  <tr><td>Claim check</td><td>A mensagem leva só uma referência (id); o conteúdo fica num armazenamento. Mensagem pequena, sem dado sensível no broker.</td></tr>
+  <tr><td>Exchange</td><td>No RabbitMQ, quem recebe as mensagens publicadas e as roteia para filas (direct, topic, fanout, headers).</td></tr>
+  <tr><td>Prefetch (QoS)</td><td>Quantas mensagens um consumidor recebe antes de confirmar as anteriores.</td></tr>
+  <tr><td>Publisher confirms</td><td>O broker confirma cada mensagem publicada; só então o publicador considera o envio feito.</td></tr>
+  <tr><td>TTL</td><td>Time to live: tempo depois do qual uma mensagem expira (no RabbitMQ, vai para o dead-letter-exchange).</td></tr>
   <tr><td>Backfill (carga inicial)</td><td>Preencher um read model novo com os dados que já existiam antes dele.</td></tr>
   <tr><td>Decimal128</td><td>Tipo decimal do MongoDB (BSON). Use para dinheiro; o driver .NET grava <code>decimal</code> como texto por padrão.</td></tr>
   <tr><td>Keyset / cursor (paginação)</td><td>Paginar por "depois deste item" em vez de "pule N itens". Custo constante e estável com dados novos.</td></tr>
@@ -2110,9 +2252,10 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">24. Histórico de atualizações</h2>
+<h2 id="historico">25. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>09/12/2026</td><td>Fase 4.4</td><td>Seção 22 (Notificações com RabbitMQ e SignalR): uma transferência virando aviso, testes com containers reais, arquivos, 5 cartões novos (evento × comando, RabbitMQ na prática, retry com TTL e DLQ, SignalR na prática, bug do binder de arrays) e números. 5 flashcards; cartões de RabbitMQ, SignalR e MassTransit atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 23, glossário 24, histórico 25).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.3</td><td>Seção 21 (Extrato em MongoDB): um depósito chegando ao extrato, testes com containers reais, arquivos, 6 cartões novos (CQRS entre serviços, interceptor do EF Core, tolerant reader, paginação por cursor, MongoDB na prática, backfill) e números. 5 flashcards; cartões de MongoDB e CQRS atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 22, glossário 23, histórico 24).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.2</td><td>Seção 20 (Saga de transferência e antifraude): a saga passo a passo, os quatro desfechos testados com containers reais, arquivos, 5 cartões novos (saga por coreografia sem compensação, Inbox + ids determinísticos, retry e dead letter, antifraude com Strategy e fail-closed, domain service) e números. 6 flashcards; glossário ampliado. Seções seguintes renumeradas (entrevista 21, glossário 22, histórico 23).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.1</td><td>Seção 19 (Transfers, Outbox e Kafka): uma transferência passo a passo, tabela "e se algo der errado?", arquivos, 6 cartões novos (Outbox na prática, Idempotency-Key em duas camadas, contratos de eventos, 202 Accepted, produtor Kafka confiável, bug real do ThrowOnBadRequest) e números. 6 flashcards de mensageria; cartões de Kafka, Redis, EDA, Outbox e MassTransit atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 20, glossário 21, histórico 22).</td></tr>

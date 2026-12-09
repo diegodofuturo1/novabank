@@ -13,6 +13,12 @@ public static class NovaBankClaims
 
     /// <summary>CPF do titular, só com dígitos (atributo do usuário que só o admin edita).</summary>
     public const string Cpf = "cpf";
+
+    /// <summary>E-mail do usuário (escopo padrão "email" do Keycloak). Usado para o e-mail de notificação.</summary>
+    public const string Email = "email";
+
+    /// <summary>Nome completo (escopo "profile").</summary>
+    public const string Name = "name";
 }
 
 /// <summary>Papéis do realm.</summary>

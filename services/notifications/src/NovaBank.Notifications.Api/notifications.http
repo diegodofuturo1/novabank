@@ -1,0 +1,28 @@
+# Requisições de exemplo (VS Code: extensão REST Client · Rider/Visual Studio: suporte nativo)
+# Token: entre no app (http://localhost:4200) e copie o "Authorization: Bearer ..." de uma chamada (DevTools → Network),
+# ou use o botão Authorize em http://localhost:5104/scalar. O token vale 5 minutos.
+# E-mails enviados aparecem no Mailpit: http://localhost:8025 · Filas: http://localhost:15672 (RabbitMQ)
+@baseUrl = http://localhost:5100
+@token = cole-aqui-o-access-token
+@adminToken = cole-aqui-o-token-de-um-admin
+@notificationId = cole-aqui-o-id
+
+### Minhas notificações (também registra o seu e-mail, vindo do token, para os próximos avisos)
+GET {{baseUrl}}/api/v1/notifications?limit=20
+Authorization: Bearer {{token}}
+
+### Marcar uma como lida
+POST {{baseUrl}}/api/v1/notifications/{{notificationId}}/read
+Authorization: Bearer {{token}}
+
+### Marcar todas como lidas
+POST {{baseUrl}}/api/v1/notifications/read-all
+Authorization: Bearer {{token}}
+
+### [admin] Mensagens paradas nas DLQs
+GET {{baseUrl}}/api/v1/notifications/admin/dead-letters
+Authorization: Bearer {{adminToken}}
+
+### [admin] Reprocessar a DLQ de e-mail (depois de corrigir a causa)
+POST {{baseUrl}}/api/v1/notifications/admin/dead-letters/notifications.email/replay
+Authorization: Bearer {{adminToken}}

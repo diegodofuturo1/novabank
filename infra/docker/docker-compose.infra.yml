@@ -244,6 +244,32 @@ services:
     ports:
       - '${STATEMENT_API_PORT:-5103}:8080'
 
+  notifications-api:
+    profiles: ['apps']
+    build:
+      context: ../..
+      dockerfile: services/notifications/src/NovaBank.Notifications.Api/Dockerfile
+    image: novabank/notifications-api:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__NotificationsDb: Host=postgres;Port=5432;Database=notifications;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+      Kafka__BootstrapServers: kafka:29092
+      Database__ApplyMigrationsOnStartup: 'true'
+      Smtp__Host: mailpit
+      Smtp__Port: '1025'
+      Auth__Authority: http://keycloak:8080/realms/novabank
+      Auth__RequireHttpsMetadata: 'false'
+    ports:
+      - '${NOTIFICATIONS_API_PORT:-5104}:8080'
+
   gateway:
     profiles: ['apps']
     build:
@@ -254,6 +280,7 @@ services:
       - accounts-api
       - transfers-api
       - statement-api
+      - notifications-api
       - keycloak
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -262,6 +289,7 @@ services:
       ReverseProxy__Clusters__accounts__Destinations__primary__Address: http://accounts-api:8080
       ReverseProxy__Clusters__transfers__Destinations__primary__Address: http://transfers-api:8080
       ReverseProxy__Clusters__statement__Destinations__primary__Address: http://statement-api:8080
+      ReverseProxy__Clusters__notifications__Destinations__primary__Address: http://notifications-api:8080
     ports:
       - '${GATEWAY_PORT:-5100}:8080'
 
