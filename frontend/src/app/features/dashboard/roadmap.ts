@@ -42,13 +42,12 @@ interface Upcoming {
 })
 export class Roadmap {
   protected readonly items: Upcoming[] = [
-    { phase: 3, title: 'Login seguro', description: 'Keycloak com OAuth2, PKCE e JWT.' },
     {
-      phase: 4,
-      title: 'Transferências',
-      description: 'Entre contas, com idempotência e antifraude.',
+      phase: 5,
+      title: 'Testes de ponta a ponta',
+      description: 'Fluxos completos no navegador com Playwright.',
     },
-    { phase: 5, title: 'Extrato em tempo real', description: 'Notificações push via SignalR.' },
+    { phase: 8, title: 'Painel de saúde', description: 'Métricas e rastreamento distribuído.' },
     { phase: 9, title: 'Comprovante em PDF', description: 'Gerado por uma função serverless.' },
   ];
 }

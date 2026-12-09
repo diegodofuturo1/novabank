@@ -1,0 +1,59 @@
+@use 'abstracts' as *;
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+
+  &__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--color-text-muted);
+  }
+
+  &[data-status='connected'] .live__dot {
+    background: var(--color-success);
+  }
+
+  &[data-status='reconnecting'] .live__dot,
+  &[data-status='connecting'] .live__dot {
+    background: var(--color-warning);
+  }
+}
+
+.inbox {
+  display: grid;
+  gap: space(3);
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: space(3);
+    border-left: 4px solid transparent;
+
+    &[data-kind='transfer_completed'] {
+      border-left-color: var(--color-success);
+    }
+
+    &[data-kind='transfer_rejected'] {
+      border-left-color: var(--color-danger);
+    }
+  }
+
+  &__item--unread {
+    background: var(--color-primary-soft);
+  }
+
+  &__body {
+    display: grid;
+    gap: space(1);
+  }
+
+  &__title {
+    font-weight: 700;
+  }
+}

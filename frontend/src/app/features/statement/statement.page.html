@@ -1,0 +1,106 @@
+<div class="page">
+  <nav aria-label="Trilha de navegação">
+    <a [routerLink]="['/contas', id()]">← Voltar para a conta</a>
+  </nav>
+
+  <header class="page__header">
+    <div>
+      <h1>Extrato</h1>
+      @if (store.account(); as account) {
+        <p class="page__subtitle tabular">
+          Ag. {{ account.branch }} · Conta {{ account.number }} · Saldo {{ store.balance() | brl }}
+        </p>
+      }
+    </div>
+    <a class="btn btn--primary" routerLink="/transferir" [queryParams]="{ de: id() }">Transferir</a>
+  </header>
+
+  <form class="filters card" [formGroup]="filters" aria-label="Filtros do extrato">
+    <div class="field">
+      <label class="field__label" for="period">Período</label>
+      <select id="period" class="field__input" formControlName="period">
+        <option value="7">Últimos 7 dias</option>
+        <option value="30">Últimos 30 dias</option>
+        <option value="90">Últimos 90 dias</option>
+        <option value="all">Tudo</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="direction">Tipo</label>
+      <select id="direction" class="field__input" formControlName="direction">
+        <option value="">Entradas e saídas</option>
+        <option value="credit">Só entradas</option>
+        <option value="debit">Só saídas</option>
+      </select>
+    </div>
+  </form>
+
+  @switch (store.status()) {
+    @case ('not-found') {
+      <section class="card">
+        <h2>Extrato não encontrado</h2>
+        <p class="text-muted">Verifique a conta ou volte para o início.</p>
+      </section>
+    }
+    @case ('error') {
+      <div class="alert alert--danger" role="alert">Não foi possível carregar o extrato.</div>
+    }
+    @case ('loading') {
+      <div class="skeleton skeleton--card" aria-busy="true">
+        <span class="visually-hidden">Carregando extrato…</span>
+      </div>
+    }
+    @default {
+      @if (store.isEmpty()) {
+        <section class="card">
+          <p class="text-muted">Nenhum lançamento neste período.</p>
+        </section>
+      } @else {
+        <!--
+          O viewport tem altura fixa e rola por dentro. itemSize = altura de cada linha (igual ao CSS).
+          role=list/listitem: sem isso o leitor de tela não sabe que é uma lista (o cdk usa <div>s).
+        -->
+        <cdk-virtual-scroll-viewport
+          class="entries card"
+          [itemSize]="rowHeight"
+          minBufferPx="400"
+          maxBufferPx="800"
+          (scrolledIndexChange)="onScroll()"
+          role="list"
+          aria-label="Lançamentos"
+        >
+          <div
+            *cdkVirtualFor="let entry of store.items(); trackBy: trackById"
+            class="entry"
+            role="listitem"
+            [attr.data-direction]="entry.direction"
+          >
+            <div class="entry__main">
+              <span class="entry__description">{{ entry.description }}</span>
+              <time class="text-muted" [attr.datetime]="entry.postedAt">
+                {{ entry.postedAt | date: 'dd/MM/yyyy HH:mm' }}
+              </time>
+            </div>
+            <div class="entry__values tabular">
+              <span class="entry__amount">
+                <span class="visually-hidden"
+                  >{{ entry.direction === 'credit' ? 'Entrada' : 'Saída' }}:</span
+                >
+                {{ entry.direction === 'credit' ? '+' : '−' }} {{ entry.amount | brl }}
+              </span>
+              <span class="text-muted">Saldo {{ entry.balanceAfter | brl }}</span>
+            </div>
+          </div>
+        </cdk-virtual-scroll-viewport>
+
+        <p class="text-muted footer" aria-live="polite">
+          @if (store.loadingMore()) {
+            Carregando mais lançamentos…
+          } @else if (!store.hasMore()) {
+            Fim do extrato · {{ store.items().length }} lançamentos
+          }
+        </p>
+      }
+    }
+  }
+</div>

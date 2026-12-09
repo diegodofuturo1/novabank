@@ -1,0 +1,75 @@
+<div class="page page__narrow">
+  <header class="page__header">
+    <div>
+      <h1>Notificações</h1>
+      <p class="page__subtitle">
+        <span class="live" [attr.data-status]="realtime.status()">
+          <span class="live__dot" aria-hidden="true"></span>
+          {{ liveLabel[realtime.status()] }}
+        </span>
+      </p>
+    </div>
+    @if (store.hasUnread()) {
+      <button type="button" class="btn btn--ghost" (click)="store.markAllRead()">
+        Marcar todas como lidas
+      </button>
+    }
+  </header>
+
+  @switch (store.status()) {
+    @case ('loading') {
+      <div class="skeleton skeleton--card" aria-busy="true">
+        <span class="visually-hidden">Carregando notificações…</span>
+      </div>
+    }
+    @case ('error') {
+      <div class="alert alert--danger" role="alert">
+        Não foi possível carregar as notificações.
+        <button type="button" class="btn btn--ghost" (click)="store.load()">Tentar de novo</button>
+      </div>
+    }
+    @default {
+      @if (store.isEmpty()) {
+        <section class="card">
+          <p class="text-muted">
+            Nenhuma notificação por enquanto. Avisos de transferências aparecem aqui.
+          </p>
+        </section>
+      } @else {
+        <!-- aria-live: o leitor de tela anuncia a notificação que chega ao vivo -->
+        <ul class="inbox" aria-live="polite" aria-label="Notificações">
+          @for (item of store.items(); track item.id) {
+            <li
+              class="inbox__item card"
+              [class.inbox__item--unread]="!item.readAt"
+              [attr.data-kind]="item.kind"
+            >
+              <div class="inbox__body">
+                <p class="inbox__title">
+                  @if (!item.readAt) {
+                    <span class="visually-hidden">Não lida: </span>
+                  }
+                  {{ item.title }}
+                </p>
+                <p>{{ item.message }}</p>
+                <time class="text-muted" [attr.datetime]="item.createdAt">
+                  {{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                </time>
+              </div>
+              @if (!item.readAt) {
+                <button
+                  type="button"
+                  class="btn btn--ghost"
+                  (click)="store.markRead(item.id)"
+                  [attr.aria-label]="'Marcar como lida: ' + item.title"
+                >
+                  Marcar como lida
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</div>

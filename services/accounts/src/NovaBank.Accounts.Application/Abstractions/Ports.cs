@@ -50,6 +50,9 @@ public interface IAccountQueries
     Task<AccountResponse?> GetByIdAsync(Guid id, string? holderCpf, CancellationToken cancellationToken);
 
     Task<PagedResult<AccountResponse>> ListAsync(string? cpf, int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary>Conta ATIVA com esta agência e número, ou null.</summary>
+    Task<Account?> FindActiveByNumberAsync(string branch, AccountNumber number, CancellationToken cancellationToken);
 }
 
 /// <summary>

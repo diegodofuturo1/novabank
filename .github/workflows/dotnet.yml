@@ -42,9 +42,13 @@ jobs:
       - name: Build (warnings = erros)
         run: dotnet build NovaBank.slnx --no-restore -c Release
 
-      # Integração usa Testcontainers: o runner do GitHub já tem Docker
+      # Integração usa Testcontainers: o runner do GitHub já tem Docker.
+      # TRX: relatório completo por projeto, inclusive falhas de setup/cleanup de fixtures (o console só mostra o tipo)
       - name: Testes
-        run: dotnet test NovaBank.slnx --no-build -c Release --collect:"XPlat Code Coverage" --results-directory ./TestResults
+        run: >-
+          dotnet test NovaBank.slnx --no-build -c Release
+          --collect:"XPlat Code Coverage" --results-directory ./TestResults
+          --logger trx
 
       - name: Publicar cobertura
         if: always()
@@ -52,3 +56,10 @@ jobs:
         with:
           name: coverage
           path: TestResults/**/coverage.cobertura.xml
+
+      - name: Publicar resultados dos testes (TRX)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/**/*.trx

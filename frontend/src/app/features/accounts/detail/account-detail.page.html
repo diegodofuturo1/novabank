@@ -25,6 +25,16 @@
           {{ account.balance | brl }}
         </p>
         <p class="text-muted">Conta aberta em {{ account.openedAt | date: 'longDate' }}</p>
+        <div class="cluster">
+          <a class="btn btn--ghost" [routerLink]="['/contas', account.id, 'extrato']"
+            >Ver extrato</a
+          >
+          @if (account.status === 'Active') {
+            <a class="btn btn--primary" routerLink="/transferir" [queryParams]="{ de: account.id }">
+              Transferir
+            </a>
+          }
+        </div>
       </section>
 
       <!--

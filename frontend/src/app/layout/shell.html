@@ -42,6 +42,27 @@
       }
     </span>
 
+    <!-- O rótulo acessível inclui a contagem; o número visual é só decoração (aria-hidden) -->
+    <a
+      class="btn btn--ghost btn--icon bell"
+      routerLink="/notificacoes"
+      [attr.aria-label]="
+        notifications.hasUnread()
+          ? 'Notificações, ' + notifications.unreadCount() + ' não lidas'
+          : 'Notificações'
+      "
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"
+          fill="currentColor"
+        />
+      </svg>
+      @if (notifications.hasUnread()) {
+        <span class="bell__badge" aria-hidden="true">{{ notifications.unreadLabel() }}</span>
+      }
+    </a>
+
     <button type="button" class="btn btn--ghost" (click)="logout()">Sair</button>
   </div>
 </header>
@@ -57,6 +78,17 @@
       <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="currentColor" />
     </svg>
     Início
+  </a>
+  <a
+    class="nav__link"
+    routerLink="/transferir"
+    routerLinkActive="nav__link--active"
+    ariaCurrentWhenActive="page"
+  >
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M16 3l5 5-5 5v-3.5H9v-3h7zM8 11v3.5h7v3H8V21l-5-5z" fill="currentColor" />
+    </svg>
+    Transferir
   </a>
   <a
     class="nav__link"

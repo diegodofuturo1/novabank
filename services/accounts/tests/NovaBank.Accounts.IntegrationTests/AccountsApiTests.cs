@@ -142,6 +142,42 @@ public sealed class AccountsApiTests
         (await response.Content.ReadAsStringAsync(Ct)).Should().Be("Healthy");
     }
 
+    [Fact]
+    public async Task BuscarDestinatario_DeOutroCliente_RetornaSoIdENomeMascarado()
+    {
+        var (otherClient, otherCpf) = _factory.CreateCustomer();
+        var created = await otherClient.PostAsJsonAsync(BaseUrl, new { cpf = otherCpf, holderName = "Bruno Lima Santos" }, Ct);
+        var recipient = await Read<AccountResponse>(created);
+
+        // Sem hífen também vale: o usuário digita como quiser
+        var response = await _client.GetAsync(
+            $"{BaseUrl}/recipient?branch={recipient.Branch}&number={recipient.Number.Replace("-", "", StringComparison.Ordinal)}", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        body.Should().Contain(recipient.Id.ToString()).And.Contain("\"holderName\":\"Bruno L. S.\"");
+        body.Should().NotContain("balance").And.NotContain("Cpf", "não expõe saldo nem CPF de terceiros");
+    }
+
+    [Fact]
+    public async Task BuscarDestinatario_Inexistente_Retorna404()
+    {
+        var response = await _client.GetAsync($"{BaseUrl}/recipient?branch=0001&number=99999999-0", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ReadProblem(response)).Extensions["code"]!.ToString().Should().Be("account.recipient_not_found");
+    }
+
+    [Fact]
+    public async Task BuscarDestinatario_DigitoVerificadorErrado_Retorna400()
+    {
+        var response = await _client.GetAsync($"{BaseUrl}/recipient?branch=0001&number=00000001-8", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(Ct);
+        problem!.Errors.Keys.Should().Contain("number");
+    }
+
     private async Task<AccountResponse> OpenAccountAsync()
     {
         var response = await _client.PostAsJsonAsync(BaseUrl, new { cpf = _cpf, holderName = "Cliente Teste" }, Ct);

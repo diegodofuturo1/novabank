@@ -23,6 +23,29 @@ public sealed record AccountNumber
         return new AccountNumber($"{body}-{CheckDigit(body)}");
     }
 
+    /// <summary>
+    /// Lê um número digitado pelo usuário: aceita "00000001-9" ou "000000019" (com ou sem hífen) e confere o
+    /// dígito verificador, que existe justamente para pegar erro de digitação antes de ir ao banco.
+    /// </summary>
+    public static bool TryParse(string? input, out AccountNumber? number)
+    {
+        number = null;
+        var digits = input?.Trim().Replace("-", string.Empty, StringComparison.Ordinal);
+        if (digits is not { Length: 9 } || !digits.All(char.IsAsciiDigit))
+        {
+            return false;
+        }
+
+        var body = digits[..8];
+        if (CheckDigit(body) != digits[8] - '0')
+        {
+            return false;
+        }
+
+        number = new AccountNumber($"{body}-{digits[8]}");
+        return true;
+    }
+
     /// <summary>Reconstrói um número já validado (ex.: lido do banco).</summary>
     public static AccountNumber FromTrusted(string value) => new(value);
 

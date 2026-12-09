@@ -33,9 +33,24 @@ export const routes: Routes = [
         title: 'Abrir conta',
       },
       {
+        path: 'contas/:id/extrato',
+        loadComponent: () => import('./features/statement/statement.page'),
+        title: 'Extrato',
+      },
+      {
         path: 'contas/:id',
         loadComponent: () => import('./features/accounts/detail/account-detail.page'),
         title: 'Conta',
+      },
+      {
+        path: 'transferir',
+        loadComponent: () => import('./features/transfers/transfer.page'),
+        title: 'Transferir',
+      },
+      {
+        path: 'notificacoes',
+        loadComponent: () => import('./features/notifications/notifications.page'),
+        title: 'Notificações',
       },
       {
         path: 'admin',

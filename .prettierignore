@@ -8,5 +8,5 @@ package-lock.json
 **/*.cs
 infra/docker/keycloak/*.json
 # Gerados a partir do contrato OpenAPI (npm run api:generate)
-frontend/src/app/core/api/accounts.schema.ts
+frontend/src/app/core/api/*.schema.ts
 frontend/openapi/

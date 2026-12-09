@@ -24,3 +24,28 @@ public sealed class AccountNumberTests
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
 }
+
+public sealed class AccountNumberParseTests
+{
+    [Theory]
+    [InlineData("00000001-9", "00000001-9")]
+    [InlineData("000000019", "00000001-9")]
+    [InlineData(" 00123456-0 ", "00123456-0")]
+    public void TryParse_Valido_Normaliza(string input, string expected)
+    {
+        AccountNumber.TryParse(input, out var number).Should().BeTrue();
+        number!.Value.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("00000001-8")] // dígito verificador errado (erro de digitação)
+    [InlineData("0000001-9")]
+    [InlineData("0000000a-9")]
+    public void TryParse_Invalido_RetornaFalse(string? input)
+    {
+        AccountNumber.TryParse(input, out var number).Should().BeFalse();
+        number.Should().BeNull();
+    }
+}

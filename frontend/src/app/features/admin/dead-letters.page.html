@@ -1,0 +1,72 @@
+<div class="page">
+  <header class="page__header">
+    <div>
+      <h1>Backoffice · Filas de notificação</h1>
+      <p class="page__subtitle">
+        Mensagens que falharam em todas as tentativas ficam paradas na DLQ até serem reprocessadas.
+      </p>
+    </div>
+    <button type="button" class="btn btn--ghost" (click)="refresh()">Atualizar</button>
+  </header>
+
+  <app-admin-nav />
+
+  @switch (status()) {
+    @case ('error') {
+      <div class="alert alert--danger" role="alert">Não foi possível consultar as filas.</div>
+    }
+    @case ('loading') {
+      <div class="skeleton skeleton--card" aria-busy="true">
+        <span class="visually-hidden">Consultando filas…</span>
+      </div>
+    }
+    @default {
+      @if (total() === 0) {
+        <div class="alert alert--success" role="status">Nenhuma mensagem parada. Tudo em dia.</div>
+      }
+      <section class="card">
+        <table class="table">
+          <caption class="visually-hidden">
+            Dead letter queues por fila de trabalho
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Fila</th>
+              <th scope="col">DLQ</th>
+              <th scope="col" class="table__num">Mensagens</th>
+              <th scope="col"><span class="visually-hidden">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (queue of queues(); track queue.queue) {
+              <tr>
+                <th scope="row">{{ label(queue.queue) }}</th>
+                <td class="mono">{{ queue.deadLetterQueue }}</td>
+                <td class="table__num tabular">{{ queue.messages }}</td>
+                <td>
+                  @if (queue.messages > 0) {
+                    <button
+                      type="button"
+                      class="btn"
+                      [class.btn--danger]="confirming() === queue.queue"
+                      [disabled]="replaying() !== null"
+                      (click)="replay(queue.queue)"
+                    >
+                      @if (replaying() === queue.queue) {
+                        Reprocessando…
+                      } @else if (confirming() === queue.queue) {
+                        Confirmar: reprocessar {{ queue.messages }}
+                      } @else {
+                        Reprocessar
+                      }
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  }
+</div>
