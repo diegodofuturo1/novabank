@@ -1,0 +1,339 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "NovaBank — Notifications API",
+    "description": "Central de notificações, operação da DLQ e hub SignalR em /hubs/notifications.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5104/"
+    }
+  ],
+  "paths": {
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Minhas notificações, das mais novas para as mais antigas, e quantas não li",
+        "operationId": "ListNotifications",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Marca uma notificação como lida (idempotente)",
+        "operationId": "MarkNotificationRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Marca todas as minhas notificações como lidas",
+        "operationId": "MarkAllNotificationsRead",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/admin/dead-letters": {
+      "get": {
+        "tags": [
+          "Notifications Admin"
+        ],
+        "summary": "Quantas mensagens estão paradas em cada DLQ",
+        "operationId": "ListDeadLetters",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeadLetterQueueInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/admin/dead-letters/{queue}/replay": {
+      "post": {
+        "tags": [
+          "Notifications Admin"
+        ],
+        "summary": "Devolve as mensagens da DLQ para a fila de trabalho (depois de corrigir a causa)",
+        "operationId": "ReplayDeadLetters",
+        "parameters": [
+          {
+            "name": "queue",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DeadLetterQueueInfo": {
+        "required": [
+          "queue",
+          "deadLetterQueue",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "queue": {
+            "type": "string"
+          },
+          "deadLetterQueue": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        }
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "NotificationListResponse": {
+        "required": [
+          "items",
+          "unreadCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponse"
+            }
+          },
+          "unreadCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NotificationResponse": {
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "message",
+          "transferId",
+          "createdAt",
+          "readAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "transferId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isRead": {
+            "type": "boolean"
+          }
+        },
+        "description": "O que o app recebe (pelo hub e pela API)."
+      },
+      "ReplayResponse": {
+        "required": [
+          "queue",
+          "replayed"
+        ],
+        "type": "object",
+        "properties": {
+          "queue": {
+            "type": "string"
+          },
+          "replayed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "keycloak": {
+        "type": "oauth2",
+        "description": "Login no Keycloak (realm novabank).",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://keycloak:8080/realms/novabank/protocol/openid-connect/auth",
+            "tokenUrl": "http://keycloak:8080/realms/novabank/protocol/openid-connect/token",
+            "scopes": {
+              "openid": "Identidade do usuário"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "keycloak": [
+        "openid"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Notifications"
+    },
+    {
+      "name": "Notifications Admin"
+    }
+  ]
+}

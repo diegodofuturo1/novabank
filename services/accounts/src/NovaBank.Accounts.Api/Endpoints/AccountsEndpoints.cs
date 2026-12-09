@@ -3,6 +3,7 @@ using NovaBank.Accounts.Api.Auth;
 using NovaBank.Accounts.Api.Extensions;
 using NovaBank.Accounts.Application.Accounts;
 using NovaBank.Accounts.Application.Accounts.Deposit;
+using NovaBank.Accounts.Application.Accounts.FindRecipient;
 using NovaBank.Accounts.Application.Accounts.GetAccount;
 using NovaBank.Accounts.Application.Accounts.ListAccounts;
 using NovaBank.Accounts.Application.Accounts.OpenAccount;
@@ -39,6 +40,17 @@ public static class AccountsEndpoints
             .Produces<AccountResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // Antes de /{id:guid} só por clareza: "recipient" não é GUID, então as rotas não competem
+        group.MapGet("/recipient", FindRecipient)
+            .RequireAuthorization(AccountsPolicies.Customer)
+            .WithName("FindRecipient")
+            .WithSummary("Busca o destinatário de uma transferência por agência e número (nome mascarado)")
+            .Produces<RecipientResponse>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("/{id:guid}", GetAccount)
             .WithName(GetAccountRoute)
@@ -92,6 +104,12 @@ public static class AccountsEndpoints
     private static async Task<IResult> GetAccount(Guid id, ISender sender, CancellationToken ct)
     {
         var result = await sender.Send(new GetAccountQuery(id), ct);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> FindRecipient(string? branch, string? number, ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new FindRecipientQuery(branch ?? string.Empty, number ?? string.Empty), ct);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }
 

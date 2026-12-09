@@ -1,0 +1,123 @@
+@use 'abstracts' as *;
+
+.steps {
+  display: flex;
+  gap: space(2);
+  margin-bottom: space(4);
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+
+  &__item {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: space(2);
+    color: var(--color-text-muted);
+    font-size: font-size(sm);
+
+    &[aria-current='step'] {
+      color: var(--color-primary);
+      font-weight: 700;
+    }
+  }
+
+  &__number {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+  }
+
+  &__item--done &__number {
+    border-color: var(--color-success);
+    background: var(--color-success);
+    color: var(--color-primary-contrast);
+  }
+
+  // No celular só o número; o nome do passo aparece a partir do sm (o atual sempre aparece)
+  &__label {
+    display: none;
+
+    @include mq(sm) {
+      display: inline;
+    }
+  }
+
+  &__item[aria-current='step'] &__label {
+    display: inline;
+  }
+}
+
+.field--branch {
+  flex: 0 0 6rem;
+}
+
+.field--grow {
+  flex: 1;
+}
+
+.recipient {
+  margin-bottom: space(4);
+}
+
+.amount-input {
+  font-size: font-size(xl);
+}
+
+.summary {
+  display: grid;
+  gap: space(4);
+  margin-bottom: space(4);
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: font-size(sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: space(3);
+  margin-top: space(4);
+}
+
+.result {
+  display: grid;
+  gap: space(2);
+  justify-items: start;
+  padding-left: space(4);
+  border-left: 4px solid var(--color-warning);
+
+  &[data-status='Completed'] {
+    border-left-color: var(--color-success);
+  }
+
+  &[data-status='Rejected'] {
+    border-left-color: var(--color-danger);
+  }
+}
+
+.spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

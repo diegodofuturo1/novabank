@@ -43,4 +43,9 @@ internal sealed class AccountQueries(AccountsDbContext db) : IAccountQueries
 
         return new PagedResult<AccountResponse>(items.Select(AccountResponse.From).ToList(), page, pageSize, total);
     }
+
+    public Task<Account?> FindActiveByNumberAsync(string branch, AccountNumber number, CancellationToken cancellationToken) =>
+        db.Accounts.AsNoTracking()
+            .Where(a => a.Branch == branch && a.Number == number && a.Status == AccountStatus.Active)
+            .FirstOrDefaultAsync(cancellationToken);
 }

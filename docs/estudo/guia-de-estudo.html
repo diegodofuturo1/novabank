@@ -125,6 +125,7 @@
     <li><a href="#fase4-2">O que foi feito na Fase 4.2: Saga de transferência e antifraude</a></li>
     <li><a href="#fase4-3">O que foi feito na Fase 4.3: Extrato (CQRS) em MongoDB</a></li>
     <li><a href="#fase4-4">O que foi feito na Fase 4.4: Notificações com RabbitMQ e SignalR</a></li>
+    <li><a href="#fase4-5">O que foi feito na Fase 4.5: Telas de transferência, extrato e notificações</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -148,7 +149,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 1 — Accounts API</b>.NET, Clean Arch, EF Core</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
-  <div class="phase"><span class="badge plan">Em andamento (4.1 e 4.2 ✓)</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
+  <div class="phase"><span class="badge ok">Concluída</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
@@ -420,7 +421,7 @@ interface Transfer { id: string; amount: number; status: TransferStatus; }</code
   <dl>
     <dt>O que é</dt><dd>Framework completo do Google para SPAs (Single Page Applications). Já vem com roteamento, formulários, HTTP, injeção de dependência e testes.</dd>
     <dt>Para que serve</dt><dd>Aplicações grandes e corporativas, com estrutura padronizada. É muito usado em bancos.</dd>
-    <dt>No NovaBank</dt><dd>Fase 2: login, dashboard com saldo, abertura de conta, depósito/saque e backoffice (veja a seção 17). Nas próximas fases: transferência em etapas (wizard), extrato com scroll virtual e central de notificações.</dd>
+    <dt>No NovaBank</dt><dd>Fase 2: login, dashboard com saldo, abertura de conta, depósito/saque e backoffice (veja a seção 17). Fase 4.5: transferência em etapas (wizard) com resultado ao vivo, extrato com scroll virtual e central de notificações (seção 23).</dd>
     <dt>Conceitos-chave (estude todos)</dt><dd>
       <ul>
         <li><b>Standalone components:</b> componentes sem NgModule, o padrão atual.</li>
@@ -2013,7 +2014,136 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">23. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase4-5">23. O que foi feito na Fase 4.5: Telas de transferência, extrato e notificações</h2>
+<p>Até aqui, a transferência existia só no backend (testada com <code>.http</code> e scripts). Agora o cliente faz tudo pelo app: escolhe o destinatário, confirma, <b>vê o resultado chegar sozinho</b>, consulta o extrato e recebe avisos. O desafio da fase é mostrar na tela um processo <b>assíncrono</b>: o <code>POST /transfers</code> responde <b>202</b> ("recebi") e o resultado sai segundos depois, depois de passar pelo antifraude e pela Accounts.</p>
+<div class="analogy"><b>Analogia:</b> é como pedir comida por aplicativo. Você confirma o pedido (202: "pedido recebido"), e o app mostra "em preparo" até o status mudar. A mudança chega por notificação (push); se a notificação falhar, o app ainda confere o status de tempos em tempos (polling). E se você apertar "pedir" duas vezes porque a internet travou, o restaurante não faz dois pratos (Idempotency-Key).</div>
+
+<h3>23.1 Uma transferência pela tela</h3>
+<pre><code>/transferir  (TransferWizardStore: estado dos 4 passos, só enquanto a tela está aberta)
+  1. Destinatário  GET /accounts/recipient?branch=0001&number=00000002-7
+                   ◄── { id, "Bruno L. S." }   (nome mascarado: é conta de OUTRA pessoa)
+  2. Valor         conta de origem + valor; saldo conferido antes (o backend decide de verdade)
+  3. Confirmação   gera a Idempotency-Key (crypto.randomUUID)
+                   POST /transfers  ◄── 202 { status: "Requested" }
+  4. Resultado     TransferTracker: merge(
+                       push SignalR com o mesmo transferId,   ← chega em ~1s
+                       timer a cada 5s (polling de reserva)   ← se o push não vier
+                   ) → switchMap(GET /transfers/{id}) → até status ≠ Requested (ou desiste em 60s)
+                   Completed → atualiza o saldo no AccountsStore · Rejected → mostra o motivo do antifraude
+
+Em paralelo, no Shell (área logada):
+  RealtimeService (SignalR) ── "notification" ──► NotificationsStore.receive() ──► toast + sino com contador</code></pre>
+
+<h3>23.2 O que o backend precisou ganhar</h3>
+<p>A Transfers API recebe o <b>id</b> da conta de destino, mas um cliente só enxerga as <b>próprias</b> contas (regra anti-BOLA da Fase 3). Como ele descobre o id da conta do Bruno? Foi criado o <code>GET /api/v1/accounts/recipient</code>: recebe agência e número e devolve <b>só</b> o id e o nome mascarado. Nada de saldo, CPF ou status. Conta inexistente e conta bloqueada dão o <b>mesmo</b> 404, para não revelar mais do que o necessário. O número de conta tem dígito verificador (módulo 11), então um erro de digitação é barrado com 400 antes de ir ao banco. São os mesmos cuidados do "confirme o favorecido" dos apps de banco.</p>
+
+<h3>23.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>core/realtime/realtime.service.ts</code></td><td>Conexão SignalR: reconexão automática, novas tentativas na primeira conexão, token renovado a cada conexão, biblioteca carregada sob demanda.</td></tr>
+  <tr><td><code>features/transfers/data/transfer-tracker.ts</code></td><td>Acompanha uma transferência até o fim: push + polling, <code>switchMap</code>, <code>timeout</code>.</td></tr>
+  <tr><td><code>features/transfers/data/transfer-wizard.store.ts</code></td><td>Estado do assistente: passo atual, destinatário, valor, chave de idempotência, resultado.</td></tr>
+  <tr><td><code>features/transfers/transfer.page.*</code></td><td>Os 4 passos, indicador de progresso acessível e foco no título de cada passo.</td></tr>
+  <tr><td><code>features/statement/data/statement.store.ts</code></td><td>Extrato: filtros, primeira página (<code>switchMap</code>) e próximas por cursor (<code>exhaustMap</code>).</td></tr>
+  <tr><td><code>features/statement/statement.page.*</code></td><td><code>cdk-virtual-scroll-viewport</code> com altura fixa por linha e busca da próxima página perto do fim.</td></tr>
+  <tr><td><code>features/notifications/*</code></td><td>Central (lista, marcar lida, marcar todas) e o <code>NotificationsStore</code> que junta API e push.</td></tr>
+  <tr><td><code>features/admin/dead-letters.page.*</code></td><td>Backoffice: mensagens paradas em cada DLQ e reprocessamento com confirmação.</td></tr>
+  <tr><td><code>layout/shell.ts</code></td><td>Conecta o tempo real ao entrar, desconecta ao sair, transforma push em toast, recarrega a central ao reconectar.</td></tr>
+  <tr><td><code>scripts/fetch-openapi.mjs</code> e <code>generate-api-types.mjs</code></td><td>Baixam o OpenAPI das 4 APIs e geram um <code>.schema.ts</code> tipado por serviço.</td></tr>
+  <tr><td><code>Accounts.Application/Accounts/FindRecipient/</code></td><td>Busca do destinatário (query, validador, handler, nome mascarado).</td></tr>
+</table>
+
+<h3>23.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="push-mais-polling">
+  <div class="card-head"><h4>Tempo real com rede de segurança: push + polling</h4><span class="badge ok">Em uso — Fase 4.5</span></div>
+  <dl>
+    <dt>O problema</dt><dd>O resultado da transferência é assíncrono. Só polling (perguntar a cada X segundos) é lento ou caro. Só push (SignalR) é rápido, mas pode falhar: WebSocket bloqueado por proxy, conexão caindo no túnel, app aberto antes do login.</dd>
+    <dt>A solução</dt><dd><code>merge(push$, timer$)</code>: os dois disparam a mesma consulta à API. Com push funcionando, o resultado aparece em ~1s; sem ele, em até 5s. O <code>switchMap</code> cancela a consulta em andamento quando chega um gatilho novo.</dd>
+    <dt>A notificação diz "acabou"; a API diz "como"</dt><dd>O push só serve de gatilho. O dado (status, motivo da recusa) vem da Transfers API, a fonte da verdade.</dd>
+    <dt>Saber desistir</dt><dd>Depois de 60s sem resposta, a tela mostra "está demorando, você será avisado" (<code>timeout</code> → <code>TrackingTimeoutError</code>). A transferência continua no servidor.</dd>
+    <dt>Ao reconectar</dt><dd>O SignalR não guarda o que foi enviado enquanto você estava fora. Por isso, no evento <code>onreconnected</code>, a central é recarregada pela API. Como o mesmo aviso pode chegar pelos dois caminhos, <code>receive()</code> ignora id repetido.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="idempotencia-no-front">
+  <div class="card-head"><h4>Idempotência vista do frontend</h4><span class="badge ok">Em uso — Fase 4.5</span></div>
+  <dl>
+    <dt>Quando nasce a chave</dt><dd>Ao chegar na confirmação (<code>crypto.randomUUID()</code>), e não a cada clique.</dd>
+    <dt>Falha de rede ou 5xx</dt><dd>O pedido pode ter chegado e só a resposta se perdeu. O usuário clica de novo e a <b>mesma</b> chave vai junto: o servidor devolve o resultado guardado em vez de transferir de novo. A tela diz isso ao usuário ("a transferência não será feita duas vezes").</dd>
+    <dt>Usuário voltou e mudou o valor</dt><dd>Nasce <b>outra</b> chave. A mesma chave com outros dados é recusada (<code>idempotency.key_reused</code>), porque seria outro pedido.</dd>
+    <dt>Duplo clique</dt><dd>O botão fica desabilitado enquanto <code>busy</code> e o <code>confirm()</code> sai cedo se já houver envio em andamento. A chave é a segunda linha de defesa.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="virtual-scroll">
+  <div class="card-head"><h4>Scroll virtual (<code>cdk-virtual-scroll</code>) + cursor</h4><span class="badge ok">Em uso — Fase 4.5</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Só as linhas <b>visíveis</b> (mais uma margem) existem no DOM; ao rolar, elas são recicladas com outros dados. Com 5.000 lançamentos, o DOM continua com ~20 linhas.</dd>
+    <dt>Por que altura fixa</dt><dd><code>itemSize="72"</code>: o CDK calcula "linha N começa no pixel N×72" sem medir nada. Por isso o CSS da linha tem <code>height: 72px</code>, e os dois precisam bater.</dd>
+    <dt>Scroll infinito</dt><dd>No <code>scrolledIndexChange</code>, se o fim do trecho renderizado está a menos de 10 linhas do total carregado, pede a próxima página com o <code>nextCursor</code>.</dd>
+    <dt><code>exhaustMap</code> no loadMore</dt><dd>O evento de scroll dispara muitas vezes. O <code>exhaustMap</code> ignora pedidos enquanto um está em andamento; sem ele, a mesma página viria repetida.</dd>
+    <dt>Acessibilidade</dt><dd>O CDK usa <code>&lt;div&gt;</code>, então foram adicionados <code>role="list"</code> e <code>role="listitem"</code>. A entrada ou saída é dita em texto escondido ("Saída:"), não só pela cor.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="lazy-import-budget">
+  <div class="card-head"><h4>Biblioteca sob demanda e orçamento de bundle</h4><span class="badge ok">Em uso — Fase 4.5</span></div>
+  <dl>
+    <dt>O que aconteceu</dt><dd>Ao adicionar o SignalR, o build avisou: bundle inicial de <b>554 kB</b>, acima do orçamento de 500 kB (<code>budgets</code> no <code>angular.json</code>). O Shell é carregado na entrada e importava a biblioteca.</dd>
+    <dt>A correção</dt><dd>Dentro da fábrica de conexão: <code>const { HubConnectionBuilder } = await import('@microsoft/signalr')</code>. O bundler cria um arquivo separado (64 kB) baixado só na hora de conectar, e o inicial voltou a <b>489 kB</b>.</dd>
+    <dt><code>import type</code></dt><dd>Importar só os tipos não traz código. Mas importar o enum <code>HubConnectionState</code> traria a biblioteca inteira de volta. Por isso o código compara com o texto <code>'Disconnected'</code>.</dd>
+    <dt>Corrida nova</dt><dd>Com a carga assíncrona, o usuário pode sair antes de a biblioteca terminar de baixar. Cada <code>connect()</code> ganha um número de sessão; uma conexão que chega de uma sessão antiga é descartada. Há teste para isso.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="update-otimista">
+  <div class="card-head"><h4>Atualização otimista (marcar como lida)</h4><span class="badge ok">Em uso — Fase 4.5</span></div>
+  <dl>
+    <dt>O que é</dt><dd>A tela muda <b>antes</b> da resposta da API (a notificação já aparece como lida e o contador diminui). O app parece instantâneo.</dd>
+    <dt>O cuidado</dt><dd>Se a API falhar, <b>desfazer</b> (rollback do estado), senão a tela mente sobre o servidor. Há um teste que garante isso.</dd>
+    <dt>Quando NÃO usar</dt><dd>Em operações que o usuário precisa ter certeza de que aconteceram, como a transferência. Lá a tela espera o servidor e mostra "Processando…".</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="wizard-store-componente">
+  <div class="card-head"><h4>Assistente (wizard) com store de componente</h4><span class="badge ok">Em uso — Fase 4.5</span></div>
+  <dl>
+    <dt>Store no <code>providers</code> do componente</dt><dd>O <code>TransferWizardStore</code> nasce com a página e morre com ela: cada visita começa do zero, e o <code>rxMethod</code> do acompanhamento é cancelado ao sair. O <code>AccountsStore</code> continua global, porque as contas valem para o app todo.</dd>
+    <dt>Um formulário por passo</dt><dd>Formulários pequenos erram menos e cabem no celular. O store guarda o que já foi decidido; o template usa <code>@switch (step)</code>.</dd>
+    <dt>Foco gerenciado</dt><dd>A cada passo, o foco vai para o título dele (<code>afterRenderEffect</code>), para o leitor de tela anunciar onde o usuário está. O progresso usa <code>&lt;ol&gt;</code> com <code>aria-current="step"</code>, e o resultado fica numa região <code>role="status"</code>.</dd>
+    <dt>Resultado atrasado</dt><dd>Se o usuário começa outra transferência enquanto a anterior ainda é acompanhada, o resultado velho é ignorado: só entra no estado se o id bater com a transferência atual.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>23.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Testes Angular (Vitest)</td><td>138 (eram 93): tempo real (6), central (6 + 3 da página), acompanhamento (4), assistente (7 + 3 da página), extrato (6 + 3 da página), DLQ (2), Shell (5).</td></tr>
+  <tr><td>Testes .NET</td><td>254 (eram 235). Accounts: +16 unitários (número de conta, nome mascarado, handler, validador) e +3 de integração (busca de destinatário de outro cliente, 404, dígito errado).</td></tr>
+  <tr><td>Bundle</td><td>Inicial 489 kB (orçamento 500 kB); SignalR num chunk de 64 kB carregado sob demanda.</td></tr>
+  <tr><td>Rotas novas</td><td><code>/transferir</code>, <code>/contas/:id/extrato</code>, <code>/notificacoes</code>, <code>/admin/filas</code>. Conferidas pelo gateway e pelo proxy do <code>ng serve</code> (401 sem token; uma rota inexistente dá 404).</td></tr>
+</table>
+
+<h3>23.6 Como explorar sozinho</h3>
+<ol>
+  <li>Suba tudo (<code>npm run infra:up</code>, <code>npm run apps:up</code>) e o front (<code>cd frontend &amp;&amp; npm start</code>).</li>
+  <li>Entre como <b>ana</b>, abra a conta e clique em <i>Transferir</i>. Use a conta do Bruno (veja o número entrando como <b>bruno</b>). Na aba <i>Network</i> do DevTools, filtre por <code>WS</code> e veja a mensagem <code>notification</code> chegar pelo WebSocket.</li>
+  <li>Transfira R$ 6.000: o antifraude recusa e a tela mostra o motivo. O sino ganha um aviso, e o e-mail chega no Mailpit.</li>
+  <li>Pare a Notifications API (<code>docker stop novabank-notifications-api-1</code>) e transfira de novo: sem push, o resultado aparece pelo polling em até 5s. Religue e veja a central recarregar ao reconectar.</li>
+  <li>No extrato, role até o fim com o DevTools aberto em <i>Elements</i>: o número de linhas no DOM não cresce.</li>
+  <li>Como <b>carla</b> (admin), pare o Mailpit, faça uma transferência, espere a mensagem cair na DLQ (~40s) e reprocesse em <i>Backoffice → Filas de notificação</i>.</li>
+  <li><b>Exercício:</b> hoje o acompanhamento desiste em 60s. Como você mostraria o resultado quando o usuário volta para a tela dias depois? (Dica: listar transferências recentes na Transfers API.)</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">24. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -2046,6 +2176,16 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <p>Porque <code>number</code> é ponto flutuante binário: <code>0.1 + 0.2 = 0.30000000000000004</code> e <code>0.29 * 100 = 28.999999999999996</code>. Trabalhar com centavos inteiros e arredondar somas evita esses erros. Para cálculos sérios (juros), o cálculo fica no backend com <code>decimal</code>.</p></details>
 <details class="qa"><summary>O que é open redirect e como você evitou?</summary>
 <p>Acontece quando a aplicação redireciona para uma URL vinda do usuário (ex.: <code>?returnUrl=</code>) sem validar. Um atacante manda um link do banco que, depois do login, leva a um site falso. No NovaBank, o login só aceita caminhos internos: começam com <code>/</code> e não com <code>//</code>.</p></details>
+<details class="qa"><summary>A API responde 202 e o resultado sai depois. Como mostrar isso na tela?</summary>
+<p>Mostro "Processando…" e acompanho com dois gatilhos combinados (<code>merge</code>): o <b>push</b> do SignalR, que chega em ~1s, e um <b>polling</b> de reserva a cada 5s, caso o WebSocket falhe. Os dois disparam a mesma consulta à API (<code>switchMap</code>), que é a fonte da verdade. Paro quando o status sai de "Requested" e desisto com uma mensagem amigável depois de 60s. No NovaBank, isso é o <code>TransferTracker</code>.</p></details>
+<details class="qa"><summary>Quando o front deve reusar a Idempotency-Key e quando gerar outra?</summary>
+<p>Gero a chave quando o usuário chega à confirmação. Se o envio falha por rede ou 5xx, o pedido pode ter chegado: na nova tentativa reuso a <b>mesma</b> chave e o servidor devolve o resultado guardado, sem transferir duas vezes. Se o usuário volta e muda o valor, gero <b>outra</b>, porque é outro pedido (a mesma chave com outros dados é recusada).</p></details>
+<details class="qa"><summary>O que é scroll virtual e quando usar?</summary>
+<p>É renderizar só as linhas visíveis e reciclá-las ao rolar (<code>cdk-virtual-scroll-viewport</code>). Vale para listas longas e homogêneas, como o extrato: o DOM fica pequeno e o scroll fluido no celular. Precisa de altura de linha conhecida (<code>itemSize</code>). Combino com paginação por cursor e <code>exhaustMap</code> para não pedir a mesma página várias vezes.</p></details>
+<details class="qa"><summary>O que é atualização otimista? Qual o risco?</summary>
+<p>Atualizar a tela antes de a API responder (ex.: marcar notificação como lida). Fica instantâneo, mas, se a API falhar, é preciso desfazer, senão a tela mente. Não uso em operações críticas como transferência, em que o usuário precisa da confirmação real.</p></details>
+<details class="qa"><summary>Como uma lib grande entrou no app sem estourar o orçamento de bundle?</summary>
+<p>Com <code>import()</code> dinâmico no momento do uso: o bundler gera um chunk separado. O SignalR (64 kB) saiu do bundle inicial, que voltou de 554 kB para 489 kB (orçamento de 500 kB). O cuidado é usar <code>import type</code> para tipos e não importar nem um enum da lib no código carregado de início.</p></details>
 
 <h3>.NET e Backend</h3>
 <details class="qa"><summary>Quais os tempos de vida da injeção de dependência no ASP.NET Core?</summary>
@@ -2163,7 +2303,7 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">24. Glossário rápido</h2>
+<h2 id="glossario">25. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -2232,6 +2372,12 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
   <tr><td>Projeção</td><td>Consumidor que transforma eventos em documentos de leitura (read model).</td></tr>
   <tr><td>SaveChangesInterceptor</td><td>Gancho do EF Core que roda antes/depois de todo SaveChanges. Usado para transformar eventos de domínio em outbox.</td></tr>
   <tr><td>Tolerant reader</td><td>Consumidor que ignora o que não conhece (campos ou tipos de evento novos), para o produtor poder evoluir.</td></tr>
+  <tr><td>Atualização otimista</td><td>Mudar a tela antes da resposta do servidor e desfazer se ele recusar.</td></tr>
+  <tr><td>Chunk lazy (import dinâmico)</td><td>Arquivo JS separado, baixado só quando o código é usado (<code>import()</code>).</td></tr>
+  <tr><td>Polling</td><td>Perguntar ao servidor de tempos em tempos se algo mudou. Simples e robusto, mas mais lento e caro que o push.</td></tr>
+  <tr><td>Push</td><td>O servidor avisa o cliente na hora (no NovaBank, SignalR sobre WebSocket).</td></tr>
+  <tr><td>Scroll virtual</td><td>Renderizar só as linhas visíveis de uma lista longa, reciclando-as ao rolar.</td></tr>
+  <tr><td>Wizard (assistente)</td><td>Fluxo dividido em passos curtos (destinatário → valor → confirmação → resultado).</td></tr>
   <tr><td>Realm</td><td>No Keycloak, um espaço isolado de usuários, clients, papéis e configurações.</td></tr>
   <tr><td>Reverse proxy</td><td>Servidor que recebe requisições e as repassa aos serviços internos.</td></tr>
   <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
@@ -2252,9 +2398,10 @@ return user.Owns(account.HolderCpf) ? account : AccessErrors.NotOwner;          
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">25. Histórico de atualizações</h2>
+<h2 id="historico">26. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>09/12/2026</td><td>Fase 4.5</td><td>Seção 23 (Telas de transferência, extrato e notificações): uma transferência pela tela, o endpoint de destinatário no backend, arquivos, 6 cartões novos (push + polling, idempotência no front, scroll virtual, biblioteca sob demanda e budget, atualização otimista, wizard com store de componente) e números. 5 flashcards de Angular; Fase 4 marcada como concluída; glossário ampliado. Seções seguintes renumeradas (entrevista 24, glossário 25, histórico 26).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.4</td><td>Seção 22 (Notificações com RabbitMQ e SignalR): uma transferência virando aviso, testes com containers reais, arquivos, 5 cartões novos (evento × comando, RabbitMQ na prática, retry com TTL e DLQ, SignalR na prática, bug do binder de arrays) e números. 5 flashcards; cartões de RabbitMQ, SignalR e MassTransit atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 23, glossário 24, histórico 25).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.3</td><td>Seção 21 (Extrato em MongoDB): um depósito chegando ao extrato, testes com containers reais, arquivos, 6 cartões novos (CQRS entre serviços, interceptor do EF Core, tolerant reader, paginação por cursor, MongoDB na prática, backfill) e números. 5 flashcards; cartões de MongoDB e CQRS atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 22, glossário 23, histórico 24).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.2</td><td>Seção 20 (Saga de transferência e antifraude): a saga passo a passo, os quatro desfechos testados com containers reais, arquivos, 5 cartões novos (saga por coreografia sem compensação, Inbox + ids determinísticos, retry e dead letter, antifraude com Strategy e fail-closed, domain service) e números. 6 flashcards; glossário ampliado. Seções seguintes renumeradas (entrevista 21, glossário 22, histórico 23).</td></tr>

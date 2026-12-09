@@ -1,0 +1,63 @@
+@use 'abstracts' as *;
+
+.filters {
+  display: grid;
+  gap: space(3);
+  margin-bottom: space(4);
+
+  @include mq(sm) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.entries {
+  // Altura do "janela" de rolagem: o resto da tela, com um mínimo para telas baixas
+  height: max(20rem, calc(100dvh - 22rem));
+  padding: 0;
+}
+
+// A altura TEM que bater com ROW_HEIGHT (statement.page.ts): é ela que o scroll virtual usa nas contas
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  height: 72px;
+  padding-inline: space(4);
+  border-bottom: 1px solid var(--color-border);
+
+  &__main,
+  &__values {
+    display: grid;
+    gap: space(1);
+    min-width: 0;
+  }
+
+  &__values {
+    text-align: right;
+  }
+
+  &__description {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__amount {
+    font-weight: 700;
+  }
+
+  &[data-direction='credit'] &__amount {
+    color: var(--color-success);
+  }
+
+  &[data-direction='debit'] &__amount {
+    color: var(--color-danger);
+  }
+}
+
+.footer {
+  margin-top: space(2);
+  text-align: center;
+}

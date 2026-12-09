@@ -42,17 +42,18 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 
 ## Status
 
-| Fase | Entrega                                                                                               | Status |
-| ---- | ----------------------------------------------------------------------------------------------------- | ------ |
-| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                                    | ✅     |
-| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL                | ✅     |
-| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest                            | ✅     |
-| 3    | Segurança: [Keycloak](infra/docker/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway)   | ✅     |
-| 4    | Microsserviços e mensageria: Transfers, Kafka, Saga, RabbitMQ                                         | 🚧     |
-| 4.1  | [Transfers API](services/transfers): Transactional Outbox → Kafka, Idempotency-Key (Redis + banco)    | ✅     |
-| 4.2  | Saga de transferência: [Fraud Worker](services/fraud), débito/crédito na Accounts, Inbox, dead letter | ✅     |
-| 4.3  | [Statement API](services/statement): extrato projetado em MongoDB (CQRS), paginação por cursor        | ✅     |
-| 4.4  | [Notifications](services/notifications): Kafka → RabbitMQ, e-mail, push SignalR, retry e DLQ          | ✅     |
+| Fase | Entrega                                                                                                 | Status |
+| ---- | ------------------------------------------------------------------------------------------------------- | ------ |
+| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                                      | ✅     |
+| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL                  | ✅     |
+| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest                              | ✅     |
+| 3    | Segurança: [Keycloak](infra/docker/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway)     | ✅     |
+| 4    | Microsserviços e mensageria: Transfers, Kafka, Saga, RabbitMQ                                           | ✅     |
+| 4.1  | [Transfers API](services/transfers): Transactional Outbox → Kafka, Idempotency-Key (Redis + banco)      | ✅     |
+| 4.2  | Saga de transferência: [Fraud Worker](services/fraud), débito/crédito na Accounts, Inbox, dead letter   | ✅     |
+| 4.3  | [Statement API](services/statement): extrato projetado em MongoDB (CQRS), paginação por cursor          | ✅     |
+| 4.4  | [Notifications](services/notifications): Kafka → RabbitMQ, e-mail, push SignalR, retry e DLQ            | ✅     |
+| 4.5  | [Telas](frontend): transferência em passos com status ao vivo, extrato com scroll virtual, notificações | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 

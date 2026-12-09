@@ -8,6 +8,7 @@ import type {
   Balance,
   ListAccountsQuery,
   OpenAccountRequest,
+  Recipient,
 } from './accounts.models';
 
 /** Cliente HTTP tipado da Accounts API. Só fala HTTP: estado e regras de tela ficam nos stores. */
@@ -30,6 +31,12 @@ export class AccountsApi {
     if (query.page) params = params.set('page', query.page);
     if (query.pageSize) params = params.set('pageSize', query.pageSize);
     return this.http.get<AccountPage>(this.baseUrl, { params });
+  }
+
+  /** Confere agência + número de outra conta antes de transferir (404 se não existir ou não estiver ativa). */
+  findRecipient(branch: string, number: string): Observable<Recipient> {
+    const params = new HttpParams().set('branch', branch).set('number', number);
+    return this.http.get<Recipient>(`${this.baseUrl}/recipient`, { params });
   }
 
   deposit(id: string, amount: number): Observable<Balance> {

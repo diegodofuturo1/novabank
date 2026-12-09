@@ -7,4 +7,9 @@ export default [
     loadComponent: () => import('./accounts-list.page'),
     title: 'Backoffice',
   },
+  {
+    path: 'filas',
+    loadComponent: () => import('./dead-letters.page'),
+    title: 'Filas de notificação',
+  },
 ] satisfies Routes;

@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { CpfInputDirective } from '../../shared/forms/cpf-input.directive';
 import { AccountStatusPipe } from '../../shared/pipes/account-status.pipe';
 import { BrlPipe } from '../../shared/pipes/brl.pipe';
+import { AdminNav } from './admin-nav';
 import { AdminAccountsStore } from './data/admin-accounts.store';
 
 /** Backoffice: todas as contas, com filtro por CPF e paginação. Só para o papel admin (roleGuard). */
@@ -18,6 +19,7 @@ import { AdminAccountsStore } from './data/admin-accounts.store';
     CpfInputDirective,
     BrlPipe,
     AccountStatusPipe,
+    AdminNav,
   ],
   providers: [AdminAccountsStore],
   templateUrl: './accounts-list.page.html',

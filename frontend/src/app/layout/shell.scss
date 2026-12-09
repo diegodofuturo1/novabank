@@ -135,3 +135,23 @@
     padding: space(6);
   }
 }
+
+// Sino de notificações com contador
+.bell {
+  position: relative;
+
+  &__badge {
+    position: absolute;
+    top: 0.1rem;
+    right: 0.1rem;
+    min-width: 1.1rem;
+    padding-inline: 0.25rem;
+    border-radius: 999px;
+    background: var(--color-danger);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.1rem;
+    text-align: center;
+  }
+}

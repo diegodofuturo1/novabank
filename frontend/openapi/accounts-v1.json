@@ -158,6 +158,83 @@
         }
       }
     },
+    "/api/v1/accounts/recipient": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Busca o destinatário de uma transferência por agência e número (nome mascarado)",
+        "operationId": "FindRecipient",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/accounts/{id}": {
       "get": {
         "tags": [
@@ -452,7 +529,7 @@
             "format": "date-time"
           }
         },
-        "description": "DTO de saída da conta. O CPF sai mascarado (LGPD).\r\nO status é serializado como texto (\"Active\"), e o OpenAPI o descreve como enum."
+        "description": "DTO de saída da conta. O CPF sai mascarado (LGPD).\nO status é serializado como texto (\"Active\"), e o OpenAPI o descreve como enum."
       },
       "AccountStatus": {
         "enum": [
@@ -623,6 +700,30 @@
             ]
           }
         }
+      },
+      "RecipientResponse": {
+        "required": [
+          "id",
+          "branch",
+          "number",
+          "holderName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "holderName": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -631,8 +732,8 @@
         "description": "Login no Keycloak (realm novabank).",
         "flows": {
           "authorizationCode": {
-            "authorizationUrl": "http://localhost:8080/realms/novabank/protocol/openid-connect/auth",
-            "tokenUrl": "http://localhost:8080/realms/novabank/protocol/openid-connect/token",
+            "authorizationUrl": "http://keycloak:8080/realms/novabank/protocol/openid-connect/auth",
+            "tokenUrl": "http://keycloak:8080/realms/novabank/protocol/openid-connect/token",
             "scopes": {
               "openid": "Identidade do usuário"
             }

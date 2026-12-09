@@ -6,7 +6,7 @@ const angular = require('angular-eslint');
 
 module.exports = defineConfig([
   // Código gerado a partir do OpenAPI (npm run api:types): não é editado à mão
-  { ignores: ['src/app/core/api/accounts.schema.ts'] },
+  { ignores: ['src/app/core/api/*.schema.ts'] },
   {
     files: ['**/*.ts'],
     extends: [

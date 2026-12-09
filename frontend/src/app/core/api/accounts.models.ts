@@ -17,3 +17,6 @@ export interface ListAccountsQuery {
   page?: number;
   pageSize?: number;
 }
+
+/** Destinatário de transferência: só id, agência, número e nome mascarado (é conta de outra pessoa). */
+export type Recipient = Schemas['RecipientResponse'];

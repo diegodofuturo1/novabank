@@ -11,6 +11,7 @@ Todas as rotas exigem `Authorization: Bearer <token do Keycloak>` (401 sem ele).
 | POST   | `/`                             | `customer` no próprio CPF; `admin` em qualquer | 201, 400, 401, 403, 409           |
 | GET    | `/{id}`                         | titular ou `admin` (outros recebem 404)        | 200, 401, 404                     |
 | GET    | `/?cpf=&page=&pageSize=`        | `customer`: só as próprias; `admin`: todas     | 200, 400, 401, 403                |
+| GET    | `/recipient?branch=&number=`    | `customer` (destinatário de transferência)     | 200, 400, 401, 403, 404           |
 | POST   | `/{id}/deposits`                | só o titular (`customer`)                      | 200, 400, 401, 403, 404, 422      |
 | POST   | `/{id}/withdrawals`             | só o titular (`customer`)                      | 200, 400, 401, 403, 404, 409, 422 |
 | GET    | `/health/live`, `/health/ready` | público                                        | 200, 503                          |
@@ -95,3 +96,7 @@ Toda alteração de conta gravada vira evento em `accounts.events`, pelo outbox,
 - Chave da mensagem = id da conta: a abertura sempre chega antes dos lançamentos, e eles chegam em ordem.
 - O correlation id vem do header HTTP ou, nos consumidores, da mensagem que está sendo processada (`CorrelationContext`).
 - **Carga inicial:** a migration `AccountLedgerBackfill` põe no outbox as contas que já existiam (abertura + `opening_balance` com o saldo atual), com ids determinísticos.
+
+## Destinatário de transferência (Fase 4.5)
+
+O cliente só enxerga as próprias contas (anti-BOLA), mas para transferir precisa do **id** da conta de outra pessoa. Este endpoint é a exceção controlada: recebe agência e número (o dígito verificador é conferido antes de ir ao banco) e devolve **só** `id`, agência, número e o nome **mascarado** (`Bruno L. S.`), para o cliente confirmar o favorecido. Sem saldo, CPF ou status; conta inexistente e conta inativa dão o mesmo 404 (`account.recipient_not_found`).

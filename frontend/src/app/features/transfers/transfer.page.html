@@ -1,0 +1,225 @@
+<div class="page page__narrow">
+  <nav aria-label="Trilha de navegação">
+    <a routerLink="/inicio">← Voltar para o início</a>
+  </nav>
+
+  <header class="page__header">
+    <h1>Transferir</h1>
+  </header>
+
+  <!-- Indicador de progresso: aria-current marca o passo atual para leitores de tela -->
+  <ol class="steps" aria-label="Etapas da transferência">
+    @for (step of steps; track step.id; let i = $index) {
+      <li
+        class="steps__item"
+        [class.steps__item--done]="i < wizard.stepIndex()"
+        [attr.aria-current]="i === wizard.stepIndex() ? 'step' : null"
+      >
+        <span class="steps__number" aria-hidden="true">{{ i + 1 }}</span>
+        <span class="steps__label">{{ step.label }}</span>
+      </li>
+    }
+  </ol>
+
+  <section class="card">
+    @switch (wizard.step()) {
+      @case ('recipient') {
+        <h2 #stepHeading class="card__title" tabindex="-1">Para quem você vai transferir?</h2>
+        <form class="form" [formGroup]="recipientForm" (ngSubmit)="findRecipient()" novalidate>
+          <div class="cluster">
+            <div class="field field--branch">
+              <label class="field__label" for="branch">Agência</label>
+              <input
+                id="branch"
+                class="field__input tabular"
+                formControlName="branch"
+                inputmode="numeric"
+                maxlength="4"
+                aria-describedby="branch-error"
+              />
+              <app-field-error id="branch-error" [control]="recipientForm.controls.branch" />
+            </div>
+            <div class="field field--grow">
+              <label class="field__label" for="number">Conta</label>
+              <input
+                id="number"
+                class="field__input tabular"
+                formControlName="number"
+                inputmode="numeric"
+                maxlength="10"
+                placeholder="00000000-0"
+                autocomplete="off"
+                aria-describedby="number-hint number-error"
+              />
+              <span id="number-hint" class="field__hint">Com o dígito, como 00000002-7.</span>
+              <app-field-error id="number-error" [control]="recipientForm.controls.number" />
+            </div>
+          </div>
+
+          @if (wizard.error(); as message) {
+            <div class="alert alert--danger" role="alert">{{ message }}</div>
+          }
+
+          <button type="submit" class="btn btn--primary btn--block" [disabled]="wizard.busy()">
+            {{ wizard.busy() ? 'Buscando…' : 'Continuar' }}
+          </button>
+        </form>
+      }
+
+      @case ('amount') {
+        <h2 #stepHeading class="card__title" tabindex="-1">Quanto você vai transferir?</h2>
+        @if (wizard.recipient(); as recipient) {
+          <p class="recipient">
+            Para <strong>{{ recipient.holderName }}</strong>
+            <span class="text-muted tabular">
+              · Ag. {{ recipient.branch }} · Conta {{ recipient.number }}
+            </span>
+          </p>
+        }
+
+        <form class="form" [formGroup]="amountForm" (ngSubmit)="chooseAmount()" novalidate>
+          @if (sourceAccounts().length > 1) {
+            <div class="field">
+              <label class="field__label" for="source">Conta de origem</label>
+              <select id="source" class="field__input" formControlName="sourceId">
+                @for (account of sourceAccounts(); track account.id) {
+                  <option [value]="account.id">
+                    {{ account.number }} · saldo {{ account.balance | brl }}
+                  </option>
+                }
+              </select>
+            </div>
+          } @else if (sourceAccounts()[0]; as only) {
+            <p class="text-muted">
+              Da sua conta {{ only.number }} · saldo {{ only.balance | brl }}
+            </p>
+          } @else {
+            <p class="alert alert--warning" role="alert">
+              Você precisa de uma conta ativa para transferir.
+            </p>
+          }
+
+          <div class="field">
+            <label class="field__label" for="amount">Valor (R$)</label>
+            <input
+              id="amount"
+              class="field__input tabular amount-input"
+              formControlName="amount"
+              appMoneyInput
+              placeholder="0,00"
+              aria-describedby="amount-error"
+              [attr.aria-invalid]="
+                amountForm.controls.amount.invalid && amountForm.controls.amount.touched
+              "
+            />
+            <app-field-error id="amount-error" [control]="amountForm.controls.amount" />
+          </div>
+
+          @if (wizard.error(); as message) {
+            <div class="alert alert--danger" role="alert">{{ message }}</div>
+          }
+
+          <div class="actions">
+            <button type="button" class="btn btn--ghost" (click)="wizard.back()">Voltar</button>
+            <button
+              type="submit"
+              class="btn btn--primary"
+              [disabled]="sourceAccounts().length === 0"
+            >
+              Revisar
+            </button>
+          </div>
+        </form>
+      }
+
+      @case ('review') {
+        <h2 #stepHeading class="card__title" tabindex="-1">Confira antes de confirmar</h2>
+        <dl class="summary">
+          <div>
+            <dt>Valor</dt>
+            <dd class="amount-xl tabular">{{ wizard.amount() | brl }}</dd>
+          </div>
+          <div>
+            <dt>Para</dt>
+            <dd>
+              {{ wizard.recipient()?.holderName }}
+              <span class="text-muted tabular">
+                · Ag. {{ wizard.recipient()?.branch }} · Conta {{ wizard.recipient()?.number }}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>De</dt>
+            <dd class="tabular">Conta {{ wizard.source()?.number }}</dd>
+          </div>
+        </dl>
+
+        @if (wizard.error(); as message) {
+          <div class="alert alert--danger" role="alert">{{ message }}</div>
+        }
+
+        <div class="actions">
+          <button
+            type="button"
+            class="btn btn--ghost"
+            (click)="wizard.back()"
+            [disabled]="wizard.busy()"
+          >
+            Voltar
+          </button>
+          <button
+            type="button"
+            class="btn btn--primary"
+            (click)="wizard.confirm()"
+            [disabled]="wizard.busy()"
+          >
+            {{ wizard.busy() ? 'Enviando…' : 'Confirmar transferência' }}
+          </button>
+        </div>
+      }
+
+      @case ('result') {
+        <!-- role=status + aria-live: a mudança de "processando" para o resultado é anunciada -->
+        <div class="result" role="status" aria-live="polite" [attr.data-status]="wizard.status()">
+          @switch (wizard.status()) {
+            @case ('Completed') {
+              <h2 #stepHeading class="card__title" tabindex="-1">Transferência concluída</h2>
+              <p>
+                {{ wizard.transfer()?.amount | brl }} enviados para
+                {{ wizard.recipient()?.holderName }}.
+              </p>
+            }
+            @case ('Rejected') {
+              <h2 #stepHeading class="card__title" tabindex="-1">Transferência recusada</h2>
+              <p>{{ wizard.transfer()?.rejectionReason }}</p>
+              <p class="text-muted">Nenhum valor saiu da sua conta.</p>
+            }
+            @default {
+              <h2 #stepHeading class="card__title" tabindex="-1">Processando…</h2>
+              @if (wizard.tracking() === 'timeout') {
+                <p>
+                  Está demorando mais que o normal. Pode sair desta tela: você vai receber uma
+                  notificação quando terminar.
+                </p>
+              } @else {
+                <div class="spinner" aria-hidden="true"></div>
+                <p>Pedido recebido. Verificando antifraude e saldo…</p>
+              }
+            }
+          }
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn btn--ghost" (click)="restart()">
+            Nova transferência
+          </button>
+          @if (wizard.sourceId(); as sourceId) {
+            <a class="btn btn--primary" [routerLink]="['/contas', sourceId, 'extrato']"
+              >Ver extrato</a
+            >
+          }
+        </div>
+      }
+    }
+  </section>
+</div>
