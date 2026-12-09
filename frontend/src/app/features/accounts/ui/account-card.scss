@@ -1,0 +1,43 @@
+@use 'abstracts' as *;
+
+.account {
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: space(2);
+    margin-bottom: space(4);
+  }
+
+  &__title {
+    font-size: font-size(md);
+  }
+
+  &__label {
+    color: var(--color-text-muted);
+    font-size: font-size(sm);
+  }
+
+  &__balance {
+    font-size: font-size(2xl);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: space(5);
+    margin-top: space(4);
+
+    dt {
+      color: var(--color-text-muted);
+      font-size: font-size(xs);
+    }
+
+    dd {
+      margin: 0;
+      font-weight: 600;
+    }
+  }
+}

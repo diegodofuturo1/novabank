@@ -1,0 +1,23 @@
+@use 'light' as *;
+@use 'dark' as *;
+
+// 1) Padrão: claro.
+:root {
+  @include light-theme;
+}
+
+// 2) Sem escolha salva, segue o sistema operacional.
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    @include dark-theme;
+  }
+}
+
+// 3) Escolha explícita do usuário (ThemeService grava data-theme no <html>).
+:root[data-theme='light'] {
+  @include light-theme;
+}
+
+:root[data-theme='dark'] {
+  @include dark-theme;
+}

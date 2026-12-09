@@ -1,0 +1,52 @@
+{
+  "name": "novabank-web",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "node scripts/ng-test.mjs",
+    "test:ci": "node scripts/ng-test.mjs --watch=false --coverage",
+    "lint": "ng lint",
+    "api:fetch": "node scripts/fetch-openapi.mjs",
+    "api:types": "npx -y openapi-typescript@7.13.0 openapi/accounts-v1.json -o src/app/core/api/accounts.schema.ts",
+    "api:generate": "npm run api:fetch && npm run api:types"
+  },
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@ngrx/operators": "^22.0.1",
+    "@ngrx/signals": "^22.0.1",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@eslint/js": "^10.0.1",
+    "@testing-library/angular": "^19.6.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/user-event": "^14.6.14",
+    "@vitest/coverage-v8": "^5.1.2",
+    "angular-eslint": "22.8.0",
+    "eslint": "^10.14.0",
+    "jsdom": "^31.0.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "8.72.2",
+    "vitest": "^5.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@parcel/watcher": false,
+    "lmdb": false,
+    "msgpackr-extract": false
+  }
+}

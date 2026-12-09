@@ -1,0 +1,77 @@
+@use '../abstracts' as *;
+
+.form {
+  display: grid;
+  gap: space(4);
+}
+
+.field {
+  display: grid;
+  gap: space(1);
+
+  &__label {
+    font-weight: 600;
+    font-size: font-size(sm);
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: font-size(sm);
+  }
+
+  &__input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: space(2) space(3);
+    border: 1px solid var(--color-border);
+    border-radius: radius(md);
+    background: var(--color-surface);
+
+    &:focus-visible {
+      border-color: var(--color-primary);
+    }
+
+    &[readonly] {
+      background: var(--color-surface-2);
+    }
+
+    // Só marca como inválido depois que o usuário interagiu (classes do Angular Forms).
+    &.ng-invalid.ng-touched {
+      border-color: var(--color-danger);
+    }
+  }
+}
+
+.choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(3);
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: space(2);
+    font-weight: 600;
+    font-size: font-size(sm);
+  }
+}
+
+.choice {
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: center;
+  gap: space(2);
+  padding: space(3);
+  border: 1px solid var(--color-border);
+  border-radius: radius(md);
+  cursor: pointer;
+
+  &:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+
+  input {
+    accent-color: var(--color-primary);
+  }
+}

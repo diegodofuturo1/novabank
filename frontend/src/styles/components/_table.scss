@@ -1,0 +1,75 @@
+@use '../abstracts' as *;
+
+// Tabela responsiva: no celular cada linha vira um "cartão" (data-label vira o rótulo).
+.table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: space(3);
+    text-align: left;
+  }
+
+  th {
+    color: var(--color-text-muted);
+    font-size: font-size(xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  &__num {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead {
+    @include visually-hidden;
+  }
+
+  tr {
+    display: grid;
+    gap: space(1);
+    padding: space(3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  td {
+    display: flex;
+    justify-content: space-between;
+    gap: space(3);
+    padding: 0 space(2);
+
+    &::before {
+      content: attr(data-label);
+      color: var(--color-text-muted);
+      font-size: font-size(sm);
+    }
+  }
+
+  @include mq(md) {
+    thead {
+      position: static !important;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip: auto;
+      white-space: normal;
+    }
+
+    tr {
+      display: table-row;
+      padding: 0;
+    }
+
+    td {
+      display: table-cell;
+      padding: space(3);
+
+      &::before {
+        content: none;
+      }
+    }
+  }
+}

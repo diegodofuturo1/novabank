@@ -1,0 +1,28 @@
+// Tema escuro: os mesmos nomes de variável, outros valores. Os componentes não sabem qual tema está ativo.
+@mixin dark-theme {
+  color-scheme: dark;
+
+  --color-bg: #0f1117;
+  --color-surface: #181b24;
+  --color-surface-2: #20242f;
+  --color-border: #2f3441;
+
+  --color-text: #e8eaf0;
+  --color-text-muted: #a6acbb;
+
+  --color-primary: #a898ff;
+  --color-primary-hover: #c0b4ff;
+  --color-primary-contrast: #15102e;
+  --color-primary-soft: #262044;
+
+  --color-success: #6fd69b;
+  --color-success-soft: #15291e;
+  --color-danger: #ff8f85;
+  --color-danger-soft: #331a19;
+  --color-warning: #ffc861;
+  --color-warning-soft: #2e2411;
+
+  --color-focus: #7ab0ff;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 45%);
+}

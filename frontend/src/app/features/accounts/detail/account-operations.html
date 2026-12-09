@@ -1,0 +1,50 @@
+<section class="card" aria-labelledby="ops-title">
+  <h2 id="ops-title" class="card__title">Movimentar</h2>
+
+  @if (!isActive()) {
+    <p class="alert alert--danger" role="alert">Esta conta não aceita movimentações.</p>
+  } @else {
+    <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <fieldset class="choice-group">
+        <legend>Operação</legend>
+        <label class="choice">
+          <input type="radio" formControlName="operation" value="deposit" />
+          Depositar
+        </label>
+        <label class="choice">
+          <input type="radio" formControlName="operation" value="withdraw" />
+          Sacar
+        </label>
+      </fieldset>
+
+      <div class="field">
+        <label class="field__label" for="amount">Valor (R$)</label>
+        <input
+          id="amount"
+          class="field__input tabular"
+          formControlName="amount"
+          appMoneyInput
+          placeholder="0,00"
+          aria-describedby="amount-hint amount-error"
+          [attr.aria-invalid]="form.controls.amount.invalid && form.controls.amount.touched"
+        />
+        <span id="amount-hint" class="field__hint">
+          Digite só os números: 1250 vira 12,50. Saldo: {{ account().balance | brl }}
+        </span>
+        <app-field-error id="amount-error" [control]="form.controls.amount" />
+      </div>
+
+      @if (formError(); as message) {
+        <div class="alert alert--danger" role="alert">{{ message }}</div>
+      }
+
+      <button type="submit" class="btn btn--primary btn--block" [disabled]="submitting()">
+        @if (submitting()) {
+          Processando…
+        } @else {
+          Confirmar {{ form.controls.operation.value === 'deposit' ? 'depósito' : 'saque' }}
+        }
+      </button>
+    </form>
+  }
+</section>

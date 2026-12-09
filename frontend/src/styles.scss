@@ -1,0 +1,12 @@
+// Estilos globais: arquitetura Sass 7-1 adaptada (ver src/styles/README.md).
+// A ordem importa: tema → base → layout → componentes → utilitários (estes vencem na cascata).
+@use 'themes';
+@use 'base/reset';
+@use 'base/typography';
+@use 'layout/page';
+@use 'components/button';
+@use 'components/card';
+@use 'components/form';
+@use 'components/feedback';
+@use 'components/table';
+@use 'utilities/utilities';

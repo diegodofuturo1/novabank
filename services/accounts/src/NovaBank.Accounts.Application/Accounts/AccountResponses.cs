@@ -1,8 +1,12 @@
+using System.Text.Json.Serialization;
 using NovaBank.Accounts.Domain.Accounts;
 
 namespace NovaBank.Accounts.Application.Accounts;
 
-/// <summary>DTO de saída da conta. O CPF sai mascarado (LGPD).</summary>
+/// <summary>
+/// DTO de saída da conta. O CPF sai mascarado (LGPD).
+/// O status é serializado como texto ("Active"), e o OpenAPI o descreve como enum.
+/// </summary>
 public sealed record AccountResponse(
     Guid Id,
     string Branch,
@@ -11,7 +15,7 @@ public sealed record AccountResponse(
     string HolderCpf,
     decimal Balance,
     string Currency,
-    string Status,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<AccountStatus>))] AccountStatus Status,
     DateTimeOffset OpenedAt)
 {
     public static AccountResponse From(Account account) => new(
@@ -22,7 +26,7 @@ public sealed record AccountResponse(
         account.HolderCpf.Masked(),
         account.Balance.Amount,
         account.Balance.Currency,
-        account.Status.ToString(),
+        account.Status,
         account.OpenedAt);
 }
 

@@ -1,0 +1,64 @@
+@use '../abstracts' as *;
+
+body {
+  font-family: $font-family-base;
+  font-size: font-size(md);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: font-size(xl);
+
+  @include mq(md) {
+    font-size: font-size(2xl);
+  }
+}
+
+h2 {
+  font-size: font-size(lg);
+}
+
+a {
+  color: var(--color-primary);
+  text-underline-offset: 0.2em;
+
+  &:hover {
+    color: var(--color-primary-hover);
+  }
+}
+
+:focus-visible {
+  @include focus-ring;
+}
+
+code,
+.mono {
+  font-family: $font-family-mono;
+  font-variant-numeric: tabular-nums;
+}
+
+// Valores monetários alinham melhor com algarismos de largura fixa.
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-muted {
+  color: var(--color-text-muted);
+}
+
+// Valor monetário em destaque (saldo)
+.amount-xl {
+  font-size: font-size(2xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}

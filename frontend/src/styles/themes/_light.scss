@@ -1,0 +1,28 @@
+// Tema claro (padrão). Cores escolhidas para contraste mínimo de 4.5:1 com o texto (WCAG AA).
+@mixin light-theme {
+  color-scheme: light;
+
+  --color-bg: #f5f6fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef0f6;
+  --color-border: #d9dce6;
+
+  --color-text: #1a1d29;
+  --color-text-muted: #545a6b;
+
+  --color-primary: #4b2bd6;
+  --color-primary-hover: #3c1fb8;
+  --color-primary-contrast: #ffffff;
+  --color-primary-soft: #ece8ff;
+
+  --color-success: #1b6e3f;
+  --color-success-soft: #e3f5ea;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-warning: #7a4f00;
+  --color-warning-soft: #fff4dc;
+
+  --color-focus: #2563eb;
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 10%);
+  --shadow-md: 0 4px 12px rgb(16 24 40 / 10%);
+}

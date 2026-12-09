@@ -1,0 +1,58 @@
+@use '../abstracts' as *;
+
+// Estrutura comum das páginas
+.page {
+  display: grid;
+  gap: space(5);
+  width: 100%;
+  max-width: $content-max-width;
+  margin-inline: auto;
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: space(3);
+  }
+
+  &__narrow {
+    max-width: 36rem;
+  }
+
+  &__subtitle {
+    margin-top: space(1);
+    color: var(--color-text-muted);
+  }
+}
+
+// Grade responsiva de cartões: 1 coluna no celular, quantas couberem em telas maiores
+.grid {
+  display: grid;
+  gap: space(4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
+.stack {
+  display: grid;
+  gap: space(3);
+}
+
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+}
+
+// Header e navegação inferior são "sticky": ao rolar até um elemento (foco por Tab, âncora,
+// scrollIntoView), o navegador desconta essas áreas e não deixa o elemento escondido atrás delas.
+// Acessibilidade: WCAG 2.4.11 (Focus Not Obscured).
+html {
+  scroll-padding-top: calc(#{$header-height} + #{space(2)});
+  scroll-padding-bottom: 5rem; // altura da barra de navegação inferior no celular
+
+  @include mq(md) {
+    scroll-padding-bottom: space(2);
+  }
+}
