@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Casos de uso e portas (interfaces). Sem MediatR aqui: handlers injetados direto (ver README). -->
+  <ItemGroup>
+    <ProjectReference Include="..\NovaBank.Transfers.Domain\NovaBank.Transfers.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+</Project>

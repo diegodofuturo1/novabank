@@ -12,7 +12,7 @@ using NovaBank.Testing;
 namespace NovaBank.Gateway.Tests;
 
 /// <summary>O que o serviço falso recebeu do gateway.</summary>
-public sealed record EchoResponse(string Path, string? CorrelationId, string? Authorization, string? ForwardedFor);
+public sealed record EchoResponse(string Path, string? CorrelationId, string? Authorization, string? ForwardedFor, string? IdempotencyKey);
 
 /// <summary>
 /// Gateway real em memória + um "serviço de contas" falso rodando no Kestrel (porta livre).
@@ -34,7 +34,8 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>, IAsyncLifet
             context.Request.Path,
             context.Request.Headers["X-Correlation-Id"].FirstOrDefault(),
             context.Request.Headers.Authorization.FirstOrDefault(),
-            context.Request.Headers["X-Forwarded-For"].FirstOrDefault())));
+            context.Request.Headers["X-Forwarded-For"].FirstOrDefault(),
+            context.Request.Headers["Idempotency-Key"].FirstOrDefault())));
         await _backend.StartAsync();
     }
 
@@ -61,6 +62,7 @@ public sealed class GatewayFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("RateLimiting:TokensPerPeriod", "1");
         builder.UseSetting("RateLimiting:ReplenishmentPeriodSeconds", "60");
         builder.UseSetting("ReverseProxy:Clusters:accounts:Destinations:primary:Address", BackendAddress);
+        builder.UseSetting("ReverseProxy:Clusters:transfers:Destinations:primary:Address", BackendAddress);
         builder.ConfigureTestServices(services => services.UseTestTokens());
     }
 

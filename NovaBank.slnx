@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/building-blocks/">
+    <Project Path="building-blocks/NovaBank.Contracts/NovaBank.Contracts.csproj" />
+    <Project Path="building-blocks/NovaBank.Messaging/NovaBank.Messaging.csproj" />
     <Project Path="building-blocks/NovaBank.ServiceDefaults/NovaBank.ServiceDefaults.csproj" />
     <Project Path="building-blocks/NovaBank.SharedKernel/NovaBank.SharedKernel.csproj" />
     <Project Path="building-blocks/NovaBank.Testing/NovaBank.Testing.csproj" />
@@ -22,5 +24,16 @@
   </Folder>
   <Folder Name="/services/gateway/tests/">
     <Project Path="services/gateway/tests/NovaBank.Gateway.Tests/NovaBank.Gateway.Tests.csproj" />
+  </Folder>
+  <Folder Name="/services/transfers/" />
+  <Folder Name="/services/transfers/src/">
+    <Project Path="services/transfers/src/NovaBank.Transfers.Api/NovaBank.Transfers.Api.csproj" />
+    <Project Path="services/transfers/src/NovaBank.Transfers.Application/NovaBank.Transfers.Application.csproj" />
+    <Project Path="services/transfers/src/NovaBank.Transfers.Domain/NovaBank.Transfers.Domain.csproj" />
+    <Project Path="services/transfers/src/NovaBank.Transfers.Infrastructure/NovaBank.Transfers.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/services/transfers/tests/">
+    <Project Path="services/transfers/tests/NovaBank.Transfers.IntegrationTests/NovaBank.Transfers.IntegrationTests.csproj" />
+    <Project Path="services/transfers/tests/NovaBank.Transfers.UnitTests/NovaBank.Transfers.UnitTests.csproj" />
   </Folder>
 </Solution>

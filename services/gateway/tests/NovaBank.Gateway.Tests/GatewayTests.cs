@@ -32,6 +32,23 @@ public sealed class GatewayTests(GatewayFactory factory) : IClassFixture<Gateway
     }
 
     [Fact]
+    public async Task Transferencias_EncaminhaParaOServicoComIdempotencyKey()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/transfers")
+        {
+            Content = JsonContent.Create(new { amount = 10 }),
+        };
+        request.Headers.Add("Idempotency-Key", "chave-gateway-0001");
+
+        var response = await Authenticated().SendAsync(request, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var echo = await response.Content.ReadFromJsonAsync<EchoResponse>(Ct);
+        echo!.Path.Should().Be("/api/v1/transfers");
+        echo.IdempotencyKey.Should().Be("chave-gateway-0001");
+    }
+
+    [Fact]
     public async Task SemCorrelationId_GatewayCriaUmEEnviaAoServico()
     {
         var response = await Authenticated().GetAsync(AccountsUrl, Ct);
@@ -88,7 +105,7 @@ public sealed class GatewayTests(GatewayFactory factory) : IClassFixture<Gateway
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         response.Headers.GetValues("Access-Control-Allow-Origin").Should().ContainSingle(AllowedOrigin);
         string.Join(',', response.Headers.GetValues("Access-Control-Allow-Headers")).ToLowerInvariant()
-            .Should().Contain("authorization");
+            .Should().Contain("authorization").And.Contain("idempotency-key");
     }
 
     [Fact]
@@ -117,7 +134,7 @@ public sealed class GatewayTests(GatewayFactory factory) : IClassFixture<Gateway
         var request = new HttpRequestMessage(HttpMethod.Options, AccountsUrl);
         request.Headers.Add("Origin", origin);
         request.Headers.Add("Access-Control-Request-Method", "POST");
-        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type,idempotency-key");
         return factory.CreateClient().SendAsync(request, Ct);
     }
 }

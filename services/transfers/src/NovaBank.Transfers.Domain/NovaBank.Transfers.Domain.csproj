@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Coração do serviço: o agregado Transfer e suas regras. Sem dependência de banco, HTTP ou Kafka. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\building-blocks\NovaBank.SharedKernel\NovaBank.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Hosting;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using NovaBank.Testing;
 using Testcontainers.PostgreSql;
 
@@ -35,7 +37,13 @@ public sealed class AccountsApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseSetting("Auth:Audience", TestTokens.Audience);
 
         // Os tokens vêm do emissor de teste (mesmas regras de validação, outra chave)
-        builder.ConfigureTestServices(services => services.UseTestTokens());
+        builder.ConfigureTestServices(services =>
+        {
+            services.UseTestTokens();
+            // Igual ao Development: erro de binding vira exceção (passa pelo GlobalExceptionHandler).
+            // Sem isto, os testes não enxergariam como a API responde a JSON mal formado em dev.
+            services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+        });
     }
 
     /// <summary>Cliente HTTP que envia "Authorization: Bearer {token}" em toda requisição.</summary>

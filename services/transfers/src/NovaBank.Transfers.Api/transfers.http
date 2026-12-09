@@ -1,0 +1,24 @@
+# Requisições de exemplo (VS Code: extensão REST Client · Rider/Visual Studio: suporte nativo)
+# Token: entre no app (http://localhost:4200) e copie o "Authorization: Bearer ..." de uma chamada (DevTools → Network),
+# ou use o botão Authorize em http://localhost:5102/scalar. O token vale 5 minutos.
+@baseUrl = http://localhost:5100
+@token = cole-aqui-o-access-token
+@transferId = cole-aqui-o-id-retornado
+
+### Pedir transferência (202 Accepted)
+# Rode duas vezes: a segunda devolve a MESMA resposta, com o header "Idempotent-Replayed: true".
+# Troque o valor mantendo a chave: 422 (chave reutilizada com outros dados).
+POST {{baseUrl}}/api/v1/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: exemplo-transferencia-0001
+
+{
+  "sourceAccountId": "0193b5a0-0000-7000-8000-000000000001",
+  "destinationAccountId": "0193b5a0-0000-7000-8000-000000000002",
+  "amount": 150.75
+}
+
+### Consultar transferência
+GET {{baseUrl}}/api/v1/transfers/{{transferId}}
+Authorization: Bearer {{token}}
