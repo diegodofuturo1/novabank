@@ -19,17 +19,8 @@ public sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> option
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
-    async Task IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken)
-    {
-        await SaveChangesAsync(cancellationToken);
-
-        // Os eventos de domínio da conta ainda ficam só em memória: o extrato (Fase 4.3) vai publicá-los em
-        // accounts.events pelo outbox. Os eventos da saga de transferência já vão pelo outbox (TransferOutcomePublisher).
-        foreach (var entry in ChangeTracker.Entries<AggregateRoot<Guid>>())
-        {
-            entry.Entity.ClearDomainEvents();
-        }
-    }
+    // Os eventos de domínio viram outbox (accounts.events) no AccountEventsOutboxInterceptor, dentro deste SaveChanges.
+    async Task IUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken) => await SaveChangesAsync(cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

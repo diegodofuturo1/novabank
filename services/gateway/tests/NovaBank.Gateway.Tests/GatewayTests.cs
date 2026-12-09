@@ -49,6 +49,17 @@ public sealed class GatewayTests(GatewayFactory factory) : IClassFixture<Gateway
     }
 
     [Fact]
+    public async Task Extrato_EncaminhaComAQueryString()
+    {
+        var response = await Authenticated().GetAsync("/api/v1/statements/conta-1?pageSize=10&cursor=abc", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var echo = await response.Content.ReadFromJsonAsync<EchoResponse>(Ct);
+        echo!.Path.Should().Be("/api/v1/statements/conta-1");
+        echo.Query.Should().Be("?pageSize=10&cursor=abc");
+    }
+
+    [Fact]
     public async Task SemCorrelationId_GatewayCriaUmEEnviaAoServico()
     {
         var response = await Authenticated().GetAsync(AccountsUrl, Ct);

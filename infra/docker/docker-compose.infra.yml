@@ -224,6 +224,26 @@ services:
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
       Kafka__BootstrapServers: kafka:29092
 
+  statement-api:
+    profiles: ['apps']
+    build:
+      context: ../..
+      dockerfile: services/statement/src/NovaBank.Statement.Api/Dockerfile
+    image: novabank/statement-api:dev
+    depends_on:
+      mongo:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__StatementDb: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/statement?authSource=admin
+      Kafka__BootstrapServers: kafka:29092
+      Auth__Authority: http://keycloak:8080/realms/novabank
+      Auth__RequireHttpsMetadata: 'false'
+    ports:
+      - '${STATEMENT_API_PORT:-5103}:8080'
+
   gateway:
     profiles: ['apps']
     build:
@@ -233,6 +253,7 @@ services:
     depends_on:
       - accounts-api
       - transfers-api
+      - statement-api
       - keycloak
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -240,6 +261,7 @@ services:
       Auth__RequireHttpsMetadata: 'false'
       ReverseProxy__Clusters__accounts__Destinations__primary__Address: http://accounts-api:8080
       ReverseProxy__Clusters__transfers__Destinations__primary__Address: http://transfers-api:8080
+      ReverseProxy__Clusters__statement__Destinations__primary__Address: http://statement-api:8080
     ports:
       - '${GATEWAY_PORT:-5100}:8080'
 

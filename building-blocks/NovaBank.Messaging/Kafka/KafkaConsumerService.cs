@@ -116,6 +116,8 @@ public sealed partial class KafkaConsumerService<T>(
             return;
         }
 
+        // Eventos gerados pelo handler herdam o correlation id da mensagem (ver CorrelationContext)
+        using var correlation = CorrelationContext.Begin(envelope.CorrelationId);
         using var scope = logger.BeginScope(new Dictionary<string, object>
         {
             ["CorrelationId"] = envelope.CorrelationId ?? string.Empty,

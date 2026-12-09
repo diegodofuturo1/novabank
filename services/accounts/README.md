@@ -64,7 +64,7 @@ HTTP → Endpoint → MediatR → LoggingBehavior → ValidationBehavior → Han
 - **Número da conta** vem de uma `SEQUENCE` do banco, com dígito verificador módulo 11.
 - **IDs Guid v7**: ordenáveis por tempo, o que evita fragmentar o índice.
 - **CPF mascarado** em todas as respostas (LGPD).
-- **Eventos de domínio** (`AccountOpened`, `MoneyDeposited`, `TransferDebited`…) já são gerados. Na Fase 4.3 serão publicados em `accounts.events` via outbox (extrato).
+- **Eventos de domínio** (`AccountOpened`, `MoneyDeposited`, `TransferDebited`…) viram eventos de integração em `accounts.events` (ver abaixo).
 
 ## Saga de transferência (Fase 4.2)
 
@@ -80,3 +80,18 @@ Kafka: transfers.approved ──► TransferApprovedConsumer (Inbox) ──► E
 - **Titularidade:** o CPF de quem pediu (vindo do token, na Transfers) precisa ser o titular da conta de origem.
 - **Recusas** são desfechos de negócio publicados em `transfers.rejected`: `account.insufficient_funds`, `account.not_active`, `transfer.not_account_holder`, `transfer.source_not_found`, `transfer.destination_not_found`, `transfer.destination_not_active`.
 - **Concorrência:** transferências simultâneas da mesma conta são serializadas pela partição do Kafka (chave = conta de origem). O `xmin` cobre o crédito concorrente no destino (o conflito vira nova tentativa).
+
+## Livro-razão para o extrato (Fase 4.3)
+
+Toda alteração de conta gravada vira evento em `accounts.events`, pelo outbox, na mesma transação do saldo ([ADR-0009](../../docs/adr/0009-extrato-cqrs-mongodb.md)):
+
+| Evento de domínio                      | Evento de integração                                                             |
+| -------------------------------------- | -------------------------------------------------------------------------------- |
+| `AccountOpened`                        | `accounts.opened` (com titular e CPF)                                            |
+| `MoneyDeposited` / `MoneyWithdrawn`    | `accounts.entry_posted` (deposit / withdrawal)                                   |
+| `TransferDebited` / `TransferCredited` | `accounts.entry_posted` (transfer_out / transfer_in, com a conta da outra ponta) |
+
+- Quem faz a tradução é o **`AccountEventsOutboxInterceptor`** (interceptor do EF Core): qualquer handler que altere uma conta publica sem precisar lembrar. `AccountBlocked` ainda não vira contrato (nenhum consumidor precisa).
+- Chave da mensagem = id da conta: a abertura sempre chega antes dos lançamentos, e eles chegam em ordem.
+- O correlation id vem do header HTTP ou, nos consumidores, da mensagem que está sendo processada (`CorrelationContext`).
+- **Carga inicial:** a migration `AccountLedgerBackfill` põe no outbox as contas que já existiam (abertura + `opening_balance` com o saldo atual), com ids determinísticos.
