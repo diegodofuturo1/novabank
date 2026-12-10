@@ -26,7 +26,7 @@ public sealed class IdempotencySettings
 /// Se o Redis cair, o store "falha aberto": deixa a requisição seguir e o índice único do banco
 /// segura a duplicata. Indisponibilidade do cache não pode derrubar as transferências.
 /// </summary>
-public sealed partial class RedisIdempotencyStore(
+internal sealed partial class RedisIdempotencyStore(
     IConnectionMultiplexer redis,
     IOptions<IdempotencySettings> settings,
     ILogger<RedisIdempotencyStore> logger) : IIdempotencyStore

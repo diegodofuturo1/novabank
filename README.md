@@ -39,21 +39,24 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | [0008](docs/adr/0008-saga-de-transferencia.md)           | Saga por coreografia, Inbox e dead letter           |
 | [0009](docs/adr/0009-extrato-cqrs-mongodb.md)            | Extrato: read model CQRS em MongoDB                 |
 | [0010](docs/adr/0010-notificacoes-rabbitmq-signalr.md)   | Notificações: RabbitMQ, retry com TTL, DLQ, SignalR |
+| [0011](docs/adr/0011-testes-de-arquitetura.md)           | Testes de arquitetura com NetArchTest               |
 
 ## Status
 
-| Fase | Entrega                                                                                                 | Status |
-| ---- | ------------------------------------------------------------------------------------------------------- | ------ |
-| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                                      | ✅     |
-| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL                  | ✅     |
-| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest                              | ✅     |
-| 3    | Segurança: [Keycloak](infra/docker/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway)     | ✅     |
-| 4    | Microsserviços e mensageria: Transfers, Kafka, Saga, RabbitMQ                                           | ✅     |
-| 4.1  | [Transfers API](services/transfers): Transactional Outbox → Kafka, Idempotency-Key (Redis + banco)      | ✅     |
-| 4.2  | Saga de transferência: [Fraud Worker](services/fraud), débito/crédito na Accounts, Inbox, dead letter   | ✅     |
-| 4.3  | [Statement API](services/statement): extrato projetado em MongoDB (CQRS), paginação por cursor          | ✅     |
-| 4.4  | [Notifications](services/notifications): Kafka → RabbitMQ, e-mail, push SignalR, retry e DLQ            | ✅     |
-| 4.5  | [Telas](frontend): transferência em passos com status ao vivo, extrato com scroll virtual, notificações | ✅     |
+| Fase | Entrega                                                                                                               | Status |
+| ---- | --------------------------------------------------------------------------------------------------------------------- | ------ |
+| 0    | Fundação: monorepo, infraestrutura Docker, padrões                                                                    | ✅     |
+| 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL                                | ✅     |
+| 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest                                            | ✅     |
+| 3    | Segurança: [Keycloak](infra/docker/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway)                   | ✅     |
+| 4    | Microsserviços e mensageria: Transfers, Kafka, Saga, RabbitMQ                                                         | ✅     |
+| 4.1  | [Transfers API](services/transfers): Transactional Outbox → Kafka, Idempotency-Key (Redis + banco)                    | ✅     |
+| 4.2  | Saga de transferência: [Fraud Worker](services/fraud), débito/crédito na Accounts, Inbox, dead letter                 | ✅     |
+| 4.3  | [Statement API](services/statement): extrato projetado em MongoDB (CQRS), paginação por cursor                        | ✅     |
+| 4.4  | [Notifications](services/notifications): Kafka → RabbitMQ, e-mail, push SignalR, retry e DLQ                          | ✅     |
+| 4.5  | [Telas](frontend): transferência em passos com status ao vivo, extrato com scroll virtual, notificações               | ✅     |
+| 5    | Qualidade e testes: arquitetura, contrato, E2E, quality gate                                                          | 🚧     |
+| 5.1  | [Testes de arquitetura](tests/architecture): Clean Architecture, convenções e fronteiras entre serviços (NetArchTest) | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 

@@ -404,7 +404,7 @@ dotnet_naming_style.s_camelcase.capitalization = camel_case
 dotnet_diagnostic.CA1716.severity = none
 
 # Projetos de teste: nomes no padrão Metodo_Cenario_ResultadoEsperado
-[**/tests/**.cs]
+[{**/tests/**.cs,tests/**.cs}]
 dotnet_diagnostic.CA1707.severity = none
 
 # Migrations do EF Core são código GERADO: não aplicamos regras de estilo/qualidade nelas

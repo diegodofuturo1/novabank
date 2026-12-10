@@ -57,4 +57,8 @@
     <Project Path="services/transfers/tests/NovaBank.Transfers.IntegrationTests/NovaBank.Transfers.IntegrationTests.csproj" />
     <Project Path="services/transfers/tests/NovaBank.Transfers.UnitTests/NovaBank.Transfers.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/architecture/">
+    <Project Path="tests/architecture/NovaBank.ArchitectureTests/NovaBank.ArchitectureTests.csproj" />
+  </Folder>
 </Solution>
