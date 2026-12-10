@@ -21,6 +21,7 @@ npm start            # http://localhost:4200 (o proxy encaminha /api para o gate
 | `npm start`            | Servidor de desenvolvimento com proxy para a API (`proxy.conf.json`)                                          |
 | `npm test`             | Testes unitários (Vitest) em modo watch                                                                       |
 | `npm run test:ci`      | Testes uma vez, com cobertura (`coverage/`)                                                                   |
+| `npm run test:pact`    | Só os testes de contrato (Pact): regera `pacts/`, que as APIs .NET verificam (ver ADR 0012)                   |
 | `npm run lint`         | angular-eslint (TypeScript + templates + regras de acessibilidade)                                            |
 | `npm run build`        | Build de produção (`dist/`), com orçamento de tamanho (budgets)                                               |
 | `npm run api:generate` | Baixa o OpenAPI das 4 APIs em execução e regenera os tipos TypeScript (`api:fetch -- statement` baixa só uma) |

@@ -1,0 +1,238 @@
+{
+  "consumer": {
+    "name": "novabank-web"
+  },
+  "interactions": [
+    {
+      "description": "a consulta do extrato de uma conta",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "a conta do usuário tem lançamentos"
+        }
+      ],
+      "request": {
+        "generators": {
+          "path": {
+            "expression": "/api/v1/statements/${accountId}",
+            "type": "ProviderState"
+          }
+        },
+        "matchingRules": {
+          "path": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        },
+        "method": "GET",
+        "path": "/api/v1/statements/0193a1b2-0000-7000-8000-000000000001",
+        "query": {
+          "pageSize": [
+            "50"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "content": {
+            "account": {
+              "branch": "0001",
+              "holderName": "Ana Souza",
+              "id": "0193a1b2-0000-7000-8000-000000000001",
+              "number": "00000001-9"
+            },
+            "balance": 100,
+            "currency": "BRL",
+            "items": [
+              {
+                "amount": 100,
+                "balanceAfter": 100,
+                "counterpartAccountNumber": null,
+                "description": "Depósito",
+                "direction": "credit",
+                "id": "0193a1b2-0000-7000-8000-00000000e001",
+                "kind": "deposit",
+                "postedAt": "2026-12-09T10:00:00+00:00",
+                "transferId": null
+              }
+            ],
+            "nextCursor": null
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.account.branch": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}$"
+                }
+              ]
+            },
+            "$.account.holderName": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.account.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.account.number": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{8}-\\d$"
+                }
+              ]
+            },
+            "$.balance": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.currency": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.items[*].amount": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.items[*].balanceAfter": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.items[*].description": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].direction": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^(credit|debit)$"
+                }
+              ]
+            },
+            "$.items[*].id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].kind": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^(deposit|withdrawal|transfer_in|transfer_out|opening_balance)$"
+                }
+              ]
+            },
+            "$.items[*].postedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?(Z|[+-]\\d{2}:\\d{2})$"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a consulta do extrato de uma conta desconhecida",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "o usuário está autenticado"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/statements/0193a1b2-0000-7000-8000-0000000000ff",
+        "query": {
+          "pageSize": [
+            "50"
+          ]
+        }
+      },
+      "response": {
+        "status": 404
+      },
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "17.1.4"
+    },
+    "pactRust": {
+      "ffi": "0.5.8",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "statement-api"
+  }
+}

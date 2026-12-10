@@ -3,6 +3,44 @@
   "$id": "https://novabank.local/schemas/accounts.entry_posted.v1.schema.json",
   "title": "accounts.entry_posted v1",
   "description": "Lançamento na conta (o saldo mudou). Tópico accounts.events, chave da mensagem: accountId.",
+  "$comment": "examples: mensagens válidas (a mínima sem correlationId e uma completa). Os testes de CONSUMIDOR leem cada uma como o serviço lê.",
+  "examples": [
+    {
+      "id": "0193a1b2-0000-7000-8000-00000000e003",
+      "type": "accounts.entry_posted",
+      "version": 1,
+      "occurredAt": "2026-12-09T10:01:00Z",
+      "data": {
+        "accountId": "0193a1b2-0000-7000-8000-000000000001",
+        "kind": "deposit",
+        "amount": 100,
+        "balanceAfter": 100,
+        "currency": "BRL",
+        "transferId": null,
+        "counterpartAccountId": null,
+        "counterpartAccountNumber": null,
+        "postedAt": "2026-12-09T10:01:00Z"
+      }
+    },
+    {
+      "id": "0193a1b2-0000-7000-8000-00000000e004",
+      "type": "accounts.entry_posted",
+      "version": 1,
+      "occurredAt": "2026-12-09T10:02:00.5+00:00",
+      "correlationId": "corr-123",
+      "data": {
+        "accountId": "0193a1b2-0000-7000-8000-000000000002",
+        "kind": "transfer_in",
+        "amount": 150.75,
+        "balanceAfter": 1150.75,
+        "currency": "BRL",
+        "transferId": "0193a1b2-0000-7000-8000-0000000000f1",
+        "counterpartAccountId": "0193a1b2-0000-7000-8000-000000000001",
+        "counterpartAccountNumber": "00000001-9",
+        "postedAt": "2026-12-09T10:02:00.5+00:00"
+      }
+    }
+  ],
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "type", "version", "occurredAt", "data"],

@@ -1,0 +1,311 @@
+{
+  "consumer": {
+    "name": "novabank-web"
+  },
+  "interactions": [
+    {
+      "description": "a listagem das DLQs",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "o usuário é administrador"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/notifications/admin/dead-letters"
+      },
+      "response": {
+        "body": {
+          "content": [
+            {
+              "deadLetterQueue": "notifications.email.dlq",
+              "messages": 0,
+              "queue": "notifications.email"
+            }
+          ],
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$[*].deadLetterQueue": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$[*].messages": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$[*].queue": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a listagem das notificações",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "o usuário tem notificações"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/notifications",
+        "query": {
+          "limit": [
+            "50"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "content": {
+            "items": [
+              {
+                "createdAt": "2026-12-09T10:00:00.123456+00:00",
+                "id": "0193a1b2-0000-7000-8000-0000000000a1",
+                "isRead": false,
+                "kind": "transfer_completed",
+                "message": "Você transferiu R$ 150,00.",
+                "readAt": null,
+                "title": "Transferência concluída",
+                "transferId": "0193a1b2-0000-7000-8000-0000000000f1"
+              }
+            ],
+            "unreadCount": 1
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.items": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.items[*].createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?(Z|[+-]\\d{2}:\\d{2})$"
+                }
+              ]
+            },
+            "$.items[*].id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.items[*].isRead": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].kind": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^(transfer_completed|transfer_rejected)$"
+                }
+              ]
+            },
+            "$.items[*].message": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].title": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.items[*].transferId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.unreadCount": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a marcação de todas as notificações como lidas",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "o usuário tem notificações"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/notifications/read-all"
+      },
+      "response": {
+        "status": 204
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a marcação de uma notificação como lida",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "o usuário tem notificações"
+        }
+      ],
+      "request": {
+        "generators": {
+          "path": {
+            "expression": "/api/v1/notifications/${notificationId}/read",
+            "type": "ProviderState"
+          }
+        },
+        "matchingRules": {
+          "path": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        },
+        "method": "POST",
+        "path": "/api/v1/notifications/0193a1b2-0000-7000-8000-0000000000a1/read"
+      },
+      "response": {
+        "status": 204
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "o reprocessamento de uma DLQ",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "o usuário é administrador"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/notifications/admin/dead-letters/notifications.email/replay"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "queue": "notifications.email",
+            "replayed": 0
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.replayed": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "17.1.4"
+    },
+    "pactRust": {
+      "ffi": "0.5.8",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "notifications-api"
+  }
+}
