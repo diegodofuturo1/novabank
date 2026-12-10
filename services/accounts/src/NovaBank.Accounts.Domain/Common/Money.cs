@@ -69,6 +69,7 @@ public sealed record Money
         return Amount < other.Amount;
     }
 
+    // Stryker disable once all : só para depuração e logs, sem regra de negócio
     public override string ToString() => $"{Currency} {Amount:N2}";
 
     private void EnsureSameCurrency(Money other)
@@ -80,6 +81,8 @@ public sealed record Money
     }
 }
 
+// Stryker disable String : campos static readonly são inicializados uma vez por processo, antes de o mutante
+// ser ativado (o Stryker não consegue testá-los). Os códigos e mensagens ficam protegidos pelo ErrorCatalogTests.
 public static class MoneyErrors
 {
     public static readonly Error MustBePositive =

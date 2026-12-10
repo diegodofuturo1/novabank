@@ -6,7 +6,8 @@ public sealed class AccountNumberTests
 {
     [Theory]
     [InlineData(1, "00000001-9")]
-    [InlineData(123456, "00123456-0")]
+    [InlineData(6, "00000006-0")]       // 11 - resto dá 10, que vira 0
+    [InlineData(123456, "00123456-0")]  // 11 - resto dá 11, que também vira 0
     [InlineData(99_999_999, "99999999-0")]
     public void FromSequence_FormataComDigitoVerificador(long sequence, string expected)
     {
@@ -21,7 +22,7 @@ public sealed class AccountNumberTests
     {
         var act = () => AccountNumber.FromSequence(sequence);
 
-        act.Should().Throw<ArgumentOutOfRangeException>();
+        act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*8 dígitos*");
     }
 }
 
@@ -43,6 +44,8 @@ public sealed class AccountNumberParseTests
     [InlineData("00000001-8")] // dígito verificador errado (erro de digitação)
     [InlineData("0000001-9")]
     [InlineData("0000000a-9")]
+    // Com 'a' no lugar de um dígito, a conta do verificador dá 1: só a checagem "todos são dígitos" recusa
+    [InlineData("0000000a-1")]
     public void TryParse_Invalido_RetornaFalse(string? input)
     {
         AccountNumber.TryParse(input, out var number).Should().BeFalse();

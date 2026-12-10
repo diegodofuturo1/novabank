@@ -1,4 +1,4 @@
-import { FormControl } from '@angular/forms';
+import { AbstractControl, FormControl } from '@angular/forms';
 import { AppValidators } from './validators';
 
 describe('AppValidators', () => {
@@ -26,9 +26,19 @@ describe('AppValidators', () => {
     });
 
     it('ignora vazio', () => expect(validate(null)).toBeNull());
-    it('rejeita zero', () => expect(validate(0)).toHaveProperty('moneyMin'));
-    it('rejeita negativo', () => expect(validate(-5)).toHaveProperty('moneyMin'));
-    it('rejeita acima do máximo', () => expect(validate(1000.01)).toHaveProperty('moneyMax'));
+    // FormControl troca undefined por null; um ControlValueAccessor próprio pode entregar undefined
+    it('ignora undefined', () =>
+      expect(
+        AppValidators.money()({ value: undefined } as unknown as AbstractControl<number | null>),
+      ).toBeNull());
+    // Os detalhes (min, max, actual) alimentam a mensagem de erro: conferir só "tem erro" não basta
+    it('rejeita zero', () => expect(validate(0)).toEqual({ moneyMin: { min: 0, actual: 0 } }));
+    it('rejeita negativo', () =>
+      expect(validate(-5)).toEqual({ moneyMin: { min: 0, actual: -5 } }));
+    it('rejeita acima do máximo', () =>
+      expect(validate(1000.01)).toEqual({ moneyMax: { max: 1000, actual: 1000.01 } }));
+    it('sem máximo, aceita valor alto', () =>
+      expect(AppValidators.money()(new FormControl(1_000_000))).toBeNull());
     it('rejeita 3 casas decimais', () => expect(validate(10.005)).toEqual({ moneyScale: true }));
   });
 

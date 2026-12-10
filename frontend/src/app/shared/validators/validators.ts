@@ -15,11 +15,18 @@ export class AppValidators {
     const { min = 0, max } = options;
     return (control: AbstractControl<number | null>): ValidationErrors | null => {
       const value = control.value;
+      // Mutante equivalente: sem o `=== undefined`, as comparações abaixo dão todas false com undefined (NaN) e
+      // o resultado também é null. A checagem fica por clareza.
+      // Stryker disable next-line ConditionalExpression
       if (value === null || value === undefined) return null;
       if (value <= min) return { moneyMin: { min, actual: value } };
+      // Mutante equivalente: em JS, `value > undefined` é sempre false. O `max !== undefined` existe pelo tipo.
+      // Stryker disable next-line ConditionalExpression
       if (max !== undefined && value > max) return { moneyMax: { max, actual: value } };
       // Tolerância: em ponto flutuante 0.29 * 100 = 28.999999999999996
       const cents = value * 100;
+      // Mutante equivalente: `>` ou `>=` só diferem com a diferença EXATAMENTE igual a 1e-6, que não ocorre
+      // Stryker disable next-line EqualityOperator
       if (Math.abs(cents - Math.round(cents)) > 1e-6) return { moneyScale: true };
       return null;
     };

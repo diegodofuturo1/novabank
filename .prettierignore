@@ -16,3 +16,6 @@ frontend/pacts/
 tests/e2e/test-results/
 tests/e2e/playwright-report/
 tests/e2e/.auth/
+# Relatórios do teste de mutação (Stryker)
+frontend/reports/
+StrykerOutput/

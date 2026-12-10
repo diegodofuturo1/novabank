@@ -4,8 +4,8 @@
   "description": "NovaBank — plataforma bancária digital (Angular + .NET + microsserviços)",
   "scripts": {
     "prepare": "husky",
-    "format": "prettier --write \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\" \"tests/e2e/**/*.ts\"",
-    "format:check": "prettier --check \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\" \"tests/e2e/**/*.ts\"",
+    "format": "prettier --write \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\" \"tests/e2e/**/*.ts\" \"tests/mutation/*.mjs\"",
+    "format:check": "prettier --check \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\" \"tests/e2e/**/*.ts\" \"tests/mutation/*.mjs\"",
     "infra:up": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env up -d",
     "infra:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env down",
     "infra:reset": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env down -v",
@@ -14,7 +14,9 @@
     "apps:up": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps up -d --build",
     "apps:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps rm --stop --force accounts-api transfers-api fraud-worker statement-api notifications-api gateway",
     "web:start": "npm --prefix frontend start",
-    "web:test": "npm --prefix frontend run test:ci"
+    "web:test": "npm --prefix frontend run test:ci",
+    "mutation:dotnet": "node tests/mutation/run.mjs",
+    "mutation:web": "npm --prefix frontend run test:mutation"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

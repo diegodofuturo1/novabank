@@ -1,11 +1,16 @@
 /** Regras de CPF espelhando o value object Cpf do backend (mesmo algoritmo módulo 11). */
 
 export function onlyDigits(value: string | null | undefined): string {
+  // Mutante equivalente: qualquer texto sem dígito no lugar do '' vira '' depois do replace
+  // Stryker disable next-line StringLiteral
   return (value ?? '').replace(/\D/g, '');
 }
 
 export function isValidCpf(value: string | null | undefined): boolean {
   const cpf = onlyDigits(value);
+  // Mutante equivalente: com o tamanho já travado em 11, tirar o ^ ou o $ da regex não muda o resultado.
+  // Nenhum teste consegue distinguir; por isso a mutação de regex fica desligada só nesta linha.
+  // Stryker disable next-line Regex
   if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
 
   const digits = [...cpf].map(Number);

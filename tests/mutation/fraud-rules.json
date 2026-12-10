@@ -1,0 +1,13 @@
+{
+  "stryker-config": {
+    "project": "NovaBank.Fraud.Worker.csproj",
+    "test-projects": [
+      "../../services/fraud/tests/NovaBank.Fraud.Tests/NovaBank.Fraud.Tests.csproj"
+    ],
+    "test-runner": "mtp",
+    "mutate": ["**/Rules/FraudRules.cs"],
+    "test-case-filter": "FullyQualifiedName~FraudRulesTests",
+    "reporters": ["progress", "cleartext", "html", "json"],
+    "thresholds": { "high": 95, "low": 90, "break": 90 }
+  }
+}

@@ -4,6 +4,9 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Direta (e não só via Application): os testes da pasta Domain/ testam esses tipos, e o Stryker.NET só
+         muta projetos referenciados diretamente pelo projeto de teste -->
+    <ProjectReference Include="..\..\src\NovaBank.Transfers.Domain\NovaBank.Transfers.Domain.csproj" />
     <ProjectReference Include="..\..\src\NovaBank.Transfers.Application\NovaBank.Transfers.Application.csproj" />
     <ProjectReference Include="..\..\src\NovaBank.Transfers.Infrastructure\NovaBank.Transfers.Infrastructure.csproj" />
   </ItemGroup>

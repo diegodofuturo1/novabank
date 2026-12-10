@@ -17,6 +17,7 @@ public sealed record Cpf
 
     public static Result<Cpf> Create(string? input)
     {
+        // Stryker disable once String : equivalente, qualquer texto sem dígito no lugar do "" vira "" no filtro
         var digits = new string((input ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
 
         if (digits.Length != Length || digits.Distinct().Count() == 1 || !HasValidCheckDigits(digits))
@@ -55,6 +56,8 @@ public sealed record Cpf
     }
 }
 
+// Stryker disable String : campos static readonly são inicializados uma vez por processo, antes de o mutante
+// ser ativado (o Stryker não consegue testá-los). Os códigos e mensagens ficam protegidos pelo ErrorCatalogTests.
 public static class CpfErrors
 {
     public static readonly Error Invalid = Error.Validation("cpf.invalid", "CPF inválido.");

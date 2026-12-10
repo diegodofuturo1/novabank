@@ -1,0 +1,11 @@
+{
+  "stryker-config": {
+    "project": "NovaBank.Transfers.Domain.csproj",
+    "test-projects": [
+      "../../services/transfers/tests/NovaBank.Transfers.UnitTests/NovaBank.Transfers.UnitTests.csproj"
+    ],
+    "test-runner": "mtp",
+    "reporters": ["progress", "cleartext", "html", "json"],
+    "thresholds": { "high": 95, "low": 90, "break": 90 }
+  }
+}

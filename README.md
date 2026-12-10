@@ -42,6 +42,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | [0011](docs/adr/0011-testes-de-arquitetura.md)           | Testes de arquitetura com NetArchTest                |
 | [0012](docs/adr/0012-testes-de-contrato-pact.md)         | Testes de contrato: Pact (HTTP) e exemplos de schema |
 | [0013](docs/adr/0013-testes-e2e-playwright.md)           | Testes E2E com Playwright contra a stack inteira     |
+| [0014](docs/adr/0014-teste-de-mutacao.md)                | Teste de mutação nas regras de negócio (Stryker)     |
 
 ## Status
 
@@ -61,6 +62,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | 5.1  | [Testes de arquitetura](tests/architecture): Clean Architecture, convenções e fronteiras entre serviços (NetArchTest)              | ✅     |
 | 5.2  | [Testes de contrato](docs/adr/0012-testes-de-contrato-pact.md): Pact entre o front e as 4 APIs, eventos lidos como o consumidor lê | ✅     |
 | 5.3  | [Testes E2E](tests/e2e): Playwright com login no Keycloak, transferência concluída e recusada, extrato e notificação               | ✅     |
+| 5.5  | [Teste de mutação](tests/mutation): Stryker.NET nos Domains e no antifraude, Stryker JS nas regras puras do front, mínimo de 90%   | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
@@ -159,6 +161,8 @@ npm run web:test             # frontend: Vitest com cobertura
 
 E2E (Playwright) com a stack no ar (`npm run apps:up`): veja [tests/e2e](tests/e2e/README.md).
 
+Teste de mutação das regras de negócio (`npm run mutation:dotnet` e `npm run mutation:web`): veja [tests/mutation](tests/mutation/README.md).
+
 Para criar uma migration nova:
 
 ```bash
@@ -174,7 +178,7 @@ services/          microsserviços .NET (um diretório por serviço)
 building-blocks/   bibliotecas técnicas compartilhadas
 serverless/        funções AWS Lambda
 infra/             docker, k8s (Helm), terraform
-tests/             e2e (Playwright) e carga (k6)
+tests/             arquitetura, e2e (Playwright), mutação (Stryker) e carga (k6)
 docs/              ADRs e diagramas
 ```
 

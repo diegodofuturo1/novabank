@@ -57,6 +57,20 @@ public sealed class TransferTests
         transfer.IsSameRequestAs(TestData.Source, TestData.Destination, 100.01m).Should().BeFalse();
         transfer.IsSameRequestAs(TestData.Destination, TestData.Source, 100m).Should().BeFalse();
     }
+
+    // Um campo diferente de cada vez. Encontrado pelo teste de mutação: trocar o 1º && por || passava, porque
+    // nenhum caso mudava SÓ a origem. Na prática, a mesma Idempotency-Key com outra conta de origem seria
+    // aceita como "o mesmo pedido" e devolveria a transferência antiga.
+    [Fact]
+    public void IsSameRequestAs_QualquerCampoDiferente_EhOutroPedido()
+    {
+        var transfer = TestData.NewTransfer(amount: 100m);
+        var other = Guid.Parse("0193b5a0-0000-7000-8000-000000000099");
+
+        transfer.IsSameRequestAs(other, TestData.Destination, 100m).Should().BeFalse();
+        transfer.IsSameRequestAs(TestData.Source, other, 100m).Should().BeFalse();
+        transfer.IsSameRequestAs(TestData.Source, TestData.Destination, 99.99m).Should().BeFalse();
+    }
 }
 
 public sealed class TransferStatusTests
@@ -97,6 +111,21 @@ public sealed class TransferStatusTests
         transfer.Complete(Later.AddMinutes(1)).IsSuccess.Should().BeTrue();
 
         transfer.ProcessedAt.Should().Be(Later, "a repetição não altera nada");
+    }
+
+    // A saga pode entregar o mesmo evento de recusa duas vezes (at-least-once). O teste de mutação mostrou que
+    // esse caminho nunca era executado: o comentário dizia "idempotente", mas nada provava.
+    [Fact]
+    public void Reject_DuasVezes_EIdempotente()
+    {
+        var transfer = TestData.NewTransfer();
+        transfer.Reject("fraud", "fraud.amount_above_limit", "Acima do limite.", Later);
+
+        transfer.Reject("accounts", "account.insufficient_funds", "Outro motivo.", Later.AddMinutes(1))
+            .IsSuccess.Should().BeTrue();
+
+        transfer.RejectionCode.Should().Be("fraud.amount_above_limit", "a repetição não altera nada");
+        transfer.ProcessedAt.Should().Be(Later);
     }
 
     [Fact]

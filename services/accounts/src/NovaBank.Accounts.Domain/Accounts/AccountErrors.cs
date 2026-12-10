@@ -3,6 +3,8 @@ using NovaBank.SharedKernel.Results;
 namespace NovaBank.Accounts.Domain.Accounts;
 
 /// <summary>Catálogo de erros do agregado Account. Códigos estáveis para o frontend tratar.</summary>
+// Stryker disable String : campos static readonly são inicializados uma vez por processo, antes de o mutante
+// ser ativado (o Stryker não consegue testá-los). Os códigos e mensagens ficam protegidos pelo ErrorCatalogTests.
 public static class AccountErrors
 {
     public const int HolderNameMaxLength = 120;
