@@ -10,5 +10,9 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Confluent.Kafka" />
+    <!-- Verificação dos contratos (pacts) do front contra a API real: ver Pact/ProviderVerification.cs -->
+    <PackageReference Include="PactNet" />
+    <PackageReference Include="NJsonSchema" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 </Project>

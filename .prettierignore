@@ -10,3 +10,5 @@ infra/docker/keycloak/*.json
 # Gerados a partir do contrato OpenAPI (npm run api:generate)
 frontend/src/app/core/api/*.schema.ts
 frontend/openapi/
+# Contratos gerados pelos testes Pact do front (npm run test:pact)
+frontend/pacts/

@@ -8,5 +8,7 @@ const result = spawnSync('npx', ['ng', 'test', ...process.argv.slice(2)], {
   cwd,
   stdio: 'inherit',
   shell: process.platform === 'win32',
+  // O core do Pact (testes de contrato) manda telemetria anônima por padrão: aqui não sai nada da máquina
+  env: { ...process.env, PACT_DO_NOT_TRACK: 'true' },
 });
 process.exit(result.status ?? 1);

@@ -3,6 +3,40 @@
   "$id": "https://novabank.local/schemas/accounts.opened.v1.schema.json",
   "title": "accounts.opened v1",
   "description": "Conta aberta na Accounts. Tópico accounts.events, chave da mensagem: accountId.",
+  "$comment": "examples: mensagens válidas (a mínima sem correlationId e uma completa). Os testes de CONSUMIDOR leem cada uma como o serviço lê.",
+  "examples": [
+    {
+      "id": "0193a1b2-0000-7000-8000-00000000e001",
+      "type": "accounts.opened",
+      "version": 1,
+      "occurredAt": "2026-12-09T10:00:00Z",
+      "data": {
+        "accountId": "0193a1b2-0000-7000-8000-000000000001",
+        "branch": "0001",
+        "number": "00000001-9",
+        "holderName": "Ana Souza",
+        "holderCpf": "52998224725",
+        "currency": "BRL",
+        "openedAt": "2026-12-09T10:00:00Z"
+      }
+    },
+    {
+      "id": "0193a1b2-0000-7000-8000-00000000e002",
+      "type": "accounts.opened",
+      "version": 1,
+      "occurredAt": "2026-12-09T10:00:00.1234567+00:00",
+      "correlationId": "corr-123",
+      "data": {
+        "accountId": "0193a1b2-0000-7000-8000-000000000002",
+        "branch": "0001",
+        "number": "00000002-7",
+        "holderName": "Bruno Lima",
+        "holderCpf": "11144477735",
+        "currency": "BRL",
+        "openedAt": "2026-12-09T07:00:00.1234567-03:00"
+      }
+    }
+  ],
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "type", "version", "occurredAt", "data"],

@@ -1,7 +1,7 @@
-namespace NovaBank.Accounts.IntegrationTests;
+namespace NovaBank.Testing;
 
 /// <summary>Gera CPFs válidos e únicos para que os testes não interfiram uns nos outros no banco compartilhado.</summary>
-internal static class CpfGenerator
+public static class CpfGenerator
 {
     public static string Next()
     {

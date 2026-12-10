@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "node scripts/ng-test.mjs",
     "test:ci": "node scripts/ng-test.mjs --watch=false --coverage",
+    "test:pact": "node scripts/ng-test.mjs --watch=false --include=src/app/core/api/contracts/*.pact.spec.ts",
     "lint": "ng lint",
     "api:fetch": "node scripts/fetch-openapi.mjs",
     "api:types": "node scripts/generate-api-types.mjs",
@@ -35,6 +36,7 @@
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
     "@eslint/js": "^10.0.1",
+    "@pact-foundation/pact": "^17.1.4",
     "@testing-library/angular": "^19.6.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/user-event": "^14.6.14",
@@ -50,6 +52,7 @@
     "esbuild@0.28.2": true,
     "@parcel/watcher": false,
     "lmdb": false,
-    "msgpackr-extract": false
+    "msgpackr-extract": false,
+    "@scarf/scarf": false
   }
 }
