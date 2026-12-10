@@ -38,8 +38,20 @@ jobs:
       - name: Lint (angular-eslint)
         run: npm run lint
 
-      - name: Testes (Vitest) com cobertura
-        run: npm run test:ci
+      # Os pacts são regerados do zero (o Pact JS mescla no arquivo existente: uma interação removida ficaria lá)
+      - name: Testes (Vitest) com cobertura, incluindo os contratos (Pact)
+        run: |
+          rm -rf pacts
+          npm run test:ci
+
+      # O pact versionado é o que as APIs verificam no workflow dotnet: tem que ser o que o front gera hoje
+      - name: Contratos (pacts) versionados estão atualizados
+        run: |
+          git add -N pacts
+          git diff --exit-code --stat -- pacts || {
+            echo "::error::frontend/pacts desatualizado. Rode 'npm run test:pact' e versione os arquivos."
+            exit 1
+          }
 
       - name: Build de produção (budgets de tamanho)
         run: npm run build

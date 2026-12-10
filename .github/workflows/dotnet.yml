@@ -7,6 +7,9 @@ on:
     paths:
       - 'services/**'
       - 'building-blocks/**'
+      - 'tests/architecture/**'
+      # Mudou o contrato do front? As APIs precisam provar de novo que o cumprem
+      - 'frontend/pacts/**'
       - '*.props'
       - 'global.json'
       - 'NovaBank.slnx'
@@ -17,6 +20,9 @@ on:
     paths:
       - 'services/**'
       - 'building-blocks/**'
+      - 'tests/architecture/**'
+      # Mudou o contrato do front? As APIs precisam provar de novo que o cumprem
+      - 'frontend/pacts/**'
       - '*.props'
       - 'global.json'
       - 'NovaBank.slnx'

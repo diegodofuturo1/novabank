@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Referencia TODOS os serviços: as regras olham o sistema inteiro (inclusive quem depende de quem) -->
+    <ProjectReference Include="../../../services/accounts/src/NovaBank.Accounts.Api/NovaBank.Accounts.Api.csproj" />
+    <ProjectReference Include="../../../services/transfers/src/NovaBank.Transfers.Api/NovaBank.Transfers.Api.csproj" />
+    <ProjectReference Include="../../../services/statement/src/NovaBank.Statement.Api/NovaBank.Statement.Api.csproj" />
+    <ProjectReference Include="../../../services/notifications/src/NovaBank.Notifications.Api/NovaBank.Notifications.Api.csproj" />
+    <ProjectReference Include="../../../services/fraud/src/NovaBank.Fraud.Worker/NovaBank.Fraud.Worker.csproj" />
+    <ProjectReference Include="../../../services/gateway/src/NovaBank.Gateway/NovaBank.Gateway.csproj" />
+    <ProjectReference Include="../../../building-blocks/NovaBank.Contracts/NovaBank.Contracts.csproj" />
+    <ProjectReference Include="../../../building-blocks/NovaBank.SharedKernel/NovaBank.SharedKernel.csproj" />
+    <ProjectReference Include="../../../building-blocks/NovaBank.Messaging/NovaBank.Messaging.csproj" />
+    <ProjectReference Include="../../../building-blocks/NovaBank.ServiceDefaults/NovaBank.ServiceDefaults.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="NetArchTest.eNhancedEdition" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="AwesomeAssertions" />
+  </ItemGroup>
+</Project>

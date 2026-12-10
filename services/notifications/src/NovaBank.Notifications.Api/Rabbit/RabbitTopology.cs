@@ -144,7 +144,17 @@ public sealed class RabbitConnection(IConfiguration configuration) : IAsyncDispo
     {
         if (_connection is not null)
         {
-            await _connection.CloseAsync();
+            // Best-effort, como o fechamento dos canais: com o broker lento ou já fora do ar, esperar sem prazo (ou
+            // deixar a exceção escapar) faria o host falhar ao parar. O Dispose abaixo derruba o socket de qualquer jeito.
+            try
+            {
+                await _connection.CloseAsync(TimeSpan.FromSeconds(5));
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or RabbitMQ.Client.Exceptions.RabbitMQClientException or ObjectDisposedException)
+            {
+                // nada a fazer: a conexão vai ser descartada
+            }
+
             _connection.Dispose();
         }
 

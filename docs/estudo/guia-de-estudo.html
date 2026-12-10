@@ -126,6 +126,8 @@
     <li><a href="#fase4-3">O que foi feito na Fase 4.3: Extrato (CQRS) em MongoDB</a></li>
     <li><a href="#fase4-4">O que foi feito na Fase 4.4: Notificações com RabbitMQ e SignalR</a></li>
     <li><a href="#fase4-5">O que foi feito na Fase 4.5: Telas de transferência, extrato e notificações</a></li>
+    <li><a href="#fase5-1">O que foi feito na Fase 5.1: Testes de arquitetura</a></li>
+    <li><a href="#fase5-2">O que foi feito na Fase 5.2: Testes de contrato (Pact)</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -150,7 +152,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
-  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
+  <div class="phase"><span class="badge plan">Em andamento (5.1 ✓ 5.2 ✓)</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 8 — Observabilidade</b>OpenTelemetry, Grafana</div>
@@ -789,8 +791,8 @@ npm run infra:reset   # para e APAGA volumes</code></pre></dd>
         <tr><th>Ferramenta</th><th>Tipo</th><th>Uso</th></tr>
         <tr><td>xUnit + AwesomeAssertions + NSubstitute</td><td>Unitário .NET</td><td>Regras de domínio, handlers</td></tr>
         <tr><td>Testcontainers</td><td>Integração</td><td>Sobe Postgres/Kafka reais em Docker durante o teste</td></tr>
-        <tr><td>NetArchTest</td><td>Arquitetura</td><td>Garante que o Domain não depende de Infrastructure</td></tr>
-        <tr><td>Pact</td><td>Contrato</td><td>Produtor e consumidor concordam com o formato da API ou evento</td></tr>
+        <tr><td>NetArchTest (eNhancedEdition)</td><td>Arquitetura</td><td>Garante que o Domain não depende de Infrastructure, que serviços não se referenciam e mais (38 testes, seção 24)</td></tr>
+        <tr><td>Pact (Pact JS + PactNet)</td><td>Contrato</td><td>O front escreve o que espera de cada API (16 interações) e cada API .NET verifica contra o código real; eventos têm exemplos no JSON Schema lidos pelos consumidores (seção 25)</td></tr>
         <tr><td>Vitest + Angular Testing Library</td><td>Unitário Angular</td><td>Componentes, diretivas, pipes, stores e interceptors (73 testes na Fase 2)</td></tr>
         <tr><td>Playwright</td><td>E2E</td><td>Login → transferência → extrato no navegador</td></tr>
         <tr><td>k6</td><td>Carga</td><td>Milhares de transferências por segundo (Fase 10)</td></tr>
@@ -2143,7 +2145,214 @@ Em paralelo, no Shell (área logada):
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">24. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase5-1">24. O que foi feito na Fase 5.1: Testes de arquitetura</h2>
+<p>As regras de arquitetura estavam escritas nos ADRs e dependiam de lembrança e de code review: "o Domain não conhece o banco", "um serviço não referencia outro", "adapters são internos". Agora são <b>testes</b>: se alguém quebrar uma regra, o <code>dotnet test</code> (e o CI) falha e mostra o tipo culpado. É o "SOLID verificável" que o plano pede.</p>
+<div class="analogy"><b>Analogia:</b> a planta de um prédio diz que a parede da escada é corta-fogo. Sem fiscalização, um dia alguém abre uma porta nela para ganhar espaço. O teste de arquitetura é o fiscal que passa todo dia: não constrói nada, mas não deixa a planta virar só um desenho.</div>
+
+<h3>24.1 O que o compilador não pega</h3>
+<pre><code>Compilador:  Accounts.Domain NÃO referencia o projeto Infrastructure → impossível usar tipos de lá ✔
+             mas... alguém adiciona o pacote do EF Core no Domain e escreve
+             "using Microsoft.EntityFrameworkCore;"  → compila! ✘
+
+Teste:       Types.InAssembly(Domain)
+               .Should().NotHaveDependencyOnAny("Microsoft.EntityFrameworkCore", ...)
+               → falha: "NovaBank.Accounts.Domain.Accounts.Account depende de EF Core"</code></pre>
+<p>Nos serviços de projeto único (Statement, Notifications, Fraud) é ainda mais importante: tudo está no mesmo projeto, então só o teste protege a fronteira entre pastas (namespaces).</p>
+
+<h3>24.2 As regras</h3>
+<table>
+  <tr><th>Grupo</th><th>Exemplos</th></tr>
+  <tr><td>Clean Architecture</td><td>Domain sem frameworks e sem conhecer as outras camadas; Application sem EF Core, Kafka, Redis ou HTTP; endpoints não acessam o banco.</td></tr>
+  <tr><td>Convenções</td><td>Domain sem setter público (o estado só muda pelos métodos de negócio); classes <code>sealed</code>; handlers só na Application; adapters <code>internal</code>.</td></tr>
+  <tr><td>Fronteiras de serviço</td><td>Nenhum serviço referencia outro (falam por HTTP ou eventos em <code>NovaBank.Contracts</code>); <code>Contracts</code> e <code>SharedKernel</code> só usam a biblioteca padrão.</td></tr>
+  <tr><td>Projeto único</td><td>Regras de antifraude (Strategy) não conhecem o Redis; só a <code>Projection</code> do Statement fala com o MongoDB.</td></tr>
+</table>
+
+<h3>24.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>tests/architecture/.../Architecture.cs</code></td><td>Catálogo dos assemblies por <b>tipo âncora</b> e o helper <code>ShouldPass</code> (mensagem com os culpados).</td></tr>
+  <tr><td><code>CleanArchitectureTests.cs</code></td><td>Regra da Dependência, rodando para Accounts e Transfers (<code>[Theory]</code>).</td></tr>
+  <tr><td><code>ConventionsTests.cs</code></td><td>Setters, <code>sealed</code>, handlers, validadores, adapters internos.</td></tr>
+  <tr><td><code>ServiceBoundaryTests.cs</code></td><td>Quem referencia quem entre serviços e building blocks (reflexão).</td></tr>
+  <tr><td><code>SingleProjectServicesTests.cs</code></td><td>Fronteiras por namespace nos serviços de projeto único.</td></tr>
+  <tr><td><code>RulesSanityTests.cs</code></td><td>"Teste do teste": as regras falham onde devem falhar.</td></tr>
+  <tr><td><code>docs/adr/0011-testes-de-arquitetura.md</code></td><td>Por que NetArchTest (fork mantido), as regras e as exceções.</td></tr>
+</table>
+
+<h3>24.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="testes-de-arquitetura">
+  <div class="card-head"><h4>Testes de arquitetura (NetArchTest)</h4><span class="badge ok">Em uso — Fase 5.1</span></div>
+  <dl>
+    <dt>O que testam</dt><dd>A <b>estrutura</b> do código, não o comportamento: quem depende de quem, nomes, visibilidade, imutabilidade. Leem os assemblies compilados (com Mono.Cecil), sem executar nada.</dd>
+    <dt>A API</dt><dd>Fluente, como uma frase: <code>Types.InAssembly(x).That().ResideInNamespace("...").Should().NotHaveDependencyOnAny("...").GetResult()</code>.</dd>
+    <dt>Fork mantido</dt><dd>O NetArchTest original parou em 2021; o <code>NetArchTest.eNhancedEdition</code> tem a mesma API, é MIT e explica <b>por que</b> cada tipo falhou.</dd>
+    <dt>Custo</dt><dd>38 testes em menos de 1 s, sem Docker. É barato rodar em todo PR.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="teste-do-teste">
+  <div class="card-head"><h4>"Teste do teste": regra que nunca falha é suspeita</h4><span class="badge ok">Em uso — Fase 5.1</span></div>
+  <dl>
+    <dt>O risco</dt><dd>Uma regra com o namespace digitado errado ("NovaBank.Acounts.Domain") seleciona <b>zero</b> tipos e passa para sempre, protegendo nada.</dd>
+    <dt>Defesa 1</dt><dd><code>ShouldPass</code> falha se a seleção estiver vazia.</dd>
+    <dt>Defesa 2</dt><dd><code>RulesSanityTests</code> aplica as regras onde elas <b>têm</b> que falhar (EF Core na Infrastructure, Redis no adapter).</dd>
+    <dt>Defesa 3</dt><dd><b>Mutação manual</b>: um setter público no <code>Account</code> e um <code>AccountQueries</code> público, de propósito. As duas regras certas falharam, com o nome do tipo; o código foi restaurado. É a ideia do mutation testing (Fase 5.5), feita à mão.</dd>
+    <dt>Tipos âncora</dt><dd><code>typeof(Account).Assembly</code> em vez do nome do assembly em texto: se o tipo mudar de lugar, o teste nem compila.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="excecoes-documentadas">
+  <div class="card-head"><h4>Exceções documentadas e o bug encontrado</h4><span class="badge ok">Em uso — Fase 5.1</span></div>
+  <dl>
+    <dt>Primeira execução: 4 falhas</dt><dd>Duas eram regras largas demais; duas eram uma violação real.</dd>
+    <dt>Regra larga 1</dt><dd>"Nada fora da Application termina em Handler" pegou o <code>GlobalExceptionHandler</code>, que é a convenção do próprio ASP.NET (<code>IExceptionHandler</code>). Virou exceção explícita na regra.</dd>
+    <dt>Regra larga 2</dt><dd>"Adapters são internal" pegou o <code>DbContext</code>, que implementa a porta <code>IUnitOfWork</code> mas precisa ser público para o <code>dotnet ef</code> e o health check. Também virou exceção, com o motivo num comentário.</dd>
+    <dt>Violação real</dt><dd>O <code>RedisIdempotencyStore</code> era público só por descuido (ninguém fora da Infrastructure o usa). Virou <code>internal</code> e os 22 testes de integração da Transfers continuaram verdes.</dd>
+    <dt>A lição</dt><dd>Exceção não é "desligar a regra": fica no código, explicada, e só para o caso específico.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>24.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Testes de arquitetura</td><td>38 casos: 19 regras (várias rodando uma vez por serviço) + 3 testes de sanidade, em menos de 1 s.</td></tr>
+  <tr><td>Testes .NET no total</td><td>292 (eram 254).</td></tr>
+  <tr><td>Violação real encontrada</td><td>1 (<code>RedisIdempotencyStore</code> público), corrigida.</td></tr>
+  <tr><td>CI</td><td>O workflow do .NET também roda quando só <code>tests/architecture/**</code> muda.</td></tr>
+</table>
+
+<h3>24.6 Como explorar sozinho</h3>
+<ol>
+  <li>Rode <code>dotnet test tests/architecture/NovaBank.ArchitectureTests</code> e veja os nomes dos casos (<code>service: Accounts</code>, <code>service: Transfers</code>).</li>
+  <li>Troque <code>private set</code> por <code>set</code> em <code>Account.HolderName</code> e rode de novo. Leia a mensagem: ela aponta o tipo. Desfaça.</li>
+  <li>No <code>StatementEndpoints</code>, adicione <code>using MongoDB.Driver;</code> e use um tipo dele. Qual regra falha?</li>
+  <li><b>Exercício:</b> escreva a regra "eventos de domínio (<code>AccountEvents.cs</code>) são <code>record</code>s imutáveis". Dica: <code>BeImmutableExternally</code> e <code>ResideInNamespace</code>. Ela passa hoje?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="fase5-2">25. O que foi feito na Fase 5.2: Testes de contrato (Pact)</h2>
+<p>O front e as APIs são implantados separadamente. Os tipos gerados do OpenAPI (Fase 2) garantem que os dois lados concordam com a <b>forma</b> dos dados, mas não com o <b>comportamento</b>: que a transferência responde <b>202</b>, que o destinatário inexistente vem com o <code>code</code> <code>account.recipient_not_found</code>, que o <code>nextCursor</code> vem <code>null</code> na última página. Agora isso também é testado: o <b>front escreve o contrato</b> do que espera, e cada API prova, contra o código real, que o cumpre.</p>
+<div class="analogy"><b>Analogia:</b> o cliente de uma marcenaria entrega um molde de papelão do móvel que precisa, com as medidas que importam ("a gaveta tem que caber uma pasta A4"). A marcenaria testa cada móvel no molde antes de entregar. O cliente não diz como fazer; diz o que precisa caber. Se a marcenaria mudar o processo e o móvel parar de caber, ela descobre na oficina, não na casa do cliente.</div>
+
+<h3>25.1 O fluxo do contrato</h3>
+<pre><code>FRONT (consumidor)                                   API .NET (provider)
+──────────────────                                   ───────────────────
+accounts.pact.spec.ts                                AccountsContractTests
+  given "o usuário tem uma conta"                      sobe a API REAL (Kestrel + Postgres + Kafka)
+  GET /api/v1/accounts/${accountId}                    para cada interação do pact:
+  espera 200 { id: uuid, balance: number, ... }          1. POST /_pact/provider-states  → handler cria
+        │                                                   cliente + conta e devolve { accountId }
+        │ roda contra um servidor FALSO do Pact          2. troca ${accountId} pelo id criado
+        ▼                                                 3. repete a requisição, com o token do usuário
+frontend/pacts/novabank-web-accounts-api.json  ──────▶   4. compara a resposta real com o que o front espera
+(versionado no git)                                     ✘ "$.code -> Expected 'account.recipient_not_found'..."</code></pre>
+<p>O pact é o arquivo do meio: o front gera, o git guarda, as APIs leem. O CI do front falha se o pact versionado não for o que os testes geram hoje. O CI das APIs roda de novo quando o pact muda.</p>
+
+<h3>25.2 O que cada contrato cobre</h3>
+<table>
+  <tr><th>API</th><th>Interações</th><th>Estados (given)</th></tr>
+  <tr><td>Accounts</td><td>abrir conta (201), consultar, listar, depositar, sacar, destinatário encontrado e 404 com <code>code</code></td><td>sem conta, com conta, com saldo, conta de outro cliente</td></tr>
+  <tr><td>Transfers</td><td>pedir com <code>Idempotency-Key</code> (202, desfecho <code>null</code>), acompanhar pelo id</td><td>autenticado, pediu uma transferência</td></tr>
+  <tr><td>Statement</td><td>primeira página do extrato (<code>nextCursor: null</code>), 404 para conta desconhecida</td><td>conta com lançamentos (eventos no Kafka → MongoDB)</td></tr>
+  <tr><td>Notifications</td><td>listar, marcar lida (204), marcar todas, DLQs e reprocessar (admin)</td><td>com notificações (evento no Kafka → RabbitMQ), administrador</td></tr>
+</table>
+
+<h3>25.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>frontend/src/app/core/api/contracts/*.pact.spec.ts</code></td><td>O contrato, escrito pelo front: 16 interações chamando os clientes HTTP reais (<code>AccountsApi</code>…).</td></tr>
+  <tr><td><code>contracts/pact.ts</code></td><td><code>pactWith</code>, o TestBed apontando para o servidor do Pact, o matcher de data ISO e os nomes dos estados (<code>States</code>).</td></tr>
+  <tr><td><code>frontend/pacts/*.json</code></td><td>Os contratos gerados (um por API), versionados.</td></tr>
+  <tr><td><code>building-blocks/NovaBank.Testing/Pact/</code></td><td><code>ProviderVerification</code> (sobe a API em Kestrel e roda o verificador) e <code>ProviderStates</code> (handlers + token do usuário).</td></tr>
+  <tr><td><code>services/*/tests/*ContractTests.cs</code></td><td>Um por API: os handlers de estado e a chamada da verificação.</td></tr>
+  <tr><td><code>NovaBank.Testing/EventContracts.cs</code> + <code>ConsumedEventsContractTests.cs</code></td><td>Lado consumidor dos <b>eventos</b>: cada exemplo do JSON Schema é lido como o serviço lê, sem perder campo.</td></tr>
+  <tr><td><code>docs/adr/0012-testes-de-contrato-pact.md</code></td><td>Por que Pact no HTTP, exemplos de schema nos eventos e sem Pact Broker.</td></tr>
+</table>
+
+<h3>25.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="consumer-driven-contracts">
+  <div class="card-head"><h4>Contratos dirigidos pelo consumidor (Pact)</h4><span class="badge ok">Em uso — Fase 5.2</span></div>
+  <dl>
+    <dt>A ideia</dt><dd>Quem <b>usa</b> a API escreve o que precisa dela. O provider não pode quebrar o que alguém usa, mas pode mudar à vontade o que ninguém usa. Isso é mais preciso que o OpenAPI, que descreve tudo o que a API oferece.</dd>
+    <dt>Lado do consumidor</dt><dd>O teste do front chama o <b>cliente HTTP real</b> contra um servidor falso do Pact. Se o front montar a URL ou o corpo diferente do contrato, o teste falha.</dd>
+    <dt>Lado do provider</dt><dd>O PactNet repete cada requisição contra a API de verdade e compara a resposta com o contrato.</dd>
+    <dt>Matchers</dt><dd><code>uuid()</code>, <code>regex()</code>, <code>number()</code>, <code>eachLike()</code>: o contrato fixa o <b>formato</b>, não o valor. O valor exato fica só para o que o front usa como regra (o <code>code</code> do erro, o <code>null</code> de "ainda não processado").</dd>
+    <dt>Por que não E2E para tudo</dt><dd>O E2E é lento, frágil e diz "algo quebrou". O Pact roda em segundos e diz "o campo <code>$.code</code> da interação X mudou".</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="provider-states">
+  <div class="card-head"><h4>Provider states e fromProviderState</h4><span class="badge ok">Em uso — Fase 5.2</span></div>
+  <dl>
+    <dt>O problema</dt><dd>"Consultar a conta X" só dá 200 se a conta X existir. O contrato diz o que precisa existir com <code>given("o usuário tem uma conta")</code>, e a API tem um <b>handler</b> com esse nome que cria os dados antes da interação.</dd>
+    <dt>Ids gerados</dt><dd>O id é gerado pelo banco, então o contrato não pode fixá-lo. O handler devolve <code>{ accountId }</code>, e o pact usa <code>fromProviderState('/api/v1/accounts/${accountId}', exemplo)</code>: o verificador troca pelo id real.</dd>
+    <dt>Pelo caminho de produção</dt><dd>Accounts e Transfers semeiam pela própria API. Statement e Notifications publicam eventos no Kafka e esperam a projeção, porque é assim que os dados nascem lá.</dd>
+    <dt>E o token?</dt><dd>O pact não leva <code>Authorization</code> (quem põe é o interceptor do front). O handler decide quem é o usuário, e um filtro de teste injeta o JWT desse usuário. A validação do token continua a de produção.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="kestrel-no-teste">
+  <div class="card-head"><h4>API real numa porta: UseKestrel no WebApplicationFactory</h4><span class="badge ok">Em uso — Fase 5.2</span></div>
+  <dl>
+    <dt>Por que</dt><dd>O <code>TestServer</code> dos testes de integração é em memória: só um <code>HttpClient</code> .NET consegue falar com ele. O verificador do Pact é um <b>processo nativo</b> (Rust) e precisa de HTTP de verdade.</dd>
+    <dt>No .NET 10</dt><dd><code>factory.UseKestrel(0); factory.StartServer();</code> sobe a mesma aplicação numa porta livre. O endereço sai de <code>IServerAddressesFeature</code>.</dd>
+    <dt>Reaproveitamento</dt><dd><code>factory.WithWebHostBuilder(...)</code> herda a configuração da factory (os mesmos containers) e adiciona só o endpoint de estados, via <code>IStartupFilter</code>, que entra antes do pipeline da API.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="contrato-eventos-consumidor">
+  <div class="card-head"><h4>Eventos: o consumidor prova que entende o schema</h4><span class="badge ok">Em uso — Fase 5.2</span></div>
+  <dl>
+    <dt>Antes</dt><dd>O produtor validava o que publica contra o JSON Schema. Ninguém provava o outro lado.</dd>
+    <dt>Agora</dt><dd>Cada schema tem <code>examples</code> (uma mensagem mínima e uma completa). O teste valida o exemplo contra o schema, lê como o consumidor lê (<code>EventSerializer</code>), escreve de volta e compara <b>por valor</b> (<code>150.70</code> = <code>150.7</code>, <code>Z</code> = <code>+00:00</code>).</dd>
+    <dt>O que pega</dt><dd>Propriedade renomeada no record. O System.Text.Json <b>ignora</b> o campo desconhecido e a propriedade vira <code>null</code>, sem erro nenhum. O teste mostra <code>$.data.requestedBy: esperado "...", lido nada</code>.</dd>
+    <dt>Por que não Pact também</dt><dd>O JSON Schema já é a fonte da verdade dos eventos e o produtor já o usa. Um message pact duplicaria essa fonte.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="armadilhas-pact">
+  <div class="card-head"><h4>Armadilhas encontradas</h4><span class="badge ok">Em uso — Fase 5.2</span></div>
+  <dl>
+    <dt>Fração de segundo variável</dt><dd>O System.Text.Json corta zeros à direita (<code>10:00:00.12+00:00</code>). Um matcher de data com formato fixo falharia de vez em quando, então o contrato usa uma regex ISO 8601.</dd>
+    <dt><code>decimal(0)</code></dt><dd>O matcher <code>decimal</code> do Pact exige casa decimal; saldo zero vem como <code>0</code>. Para dinheiro, use <code>number()</code>.</dd>
+    <dt>O pact mescla</dt><dd>O Pact JS <b>junta</b> interações no arquivo existente: uma interação apagada do spec continuaria no pact. Por isso o CI apaga <code>pacts/</code> antes de gerar.</dd>
+    <dt>CORS no jsdom</dt><dd>O XHR do jsdom aplica CORS, e o servidor do Pact está em outra porta. <code>provideHttpClient(withFetch())</code> usa o fetch do Node, sem CORS.</dd>
+    <dt>Telemetria</dt><dd>O core do Pact manda estatísticas anônimas por padrão. Foi desligada com <code>PACT_DO_NOT_TRACK=true</code>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>25.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Interações de contrato HTTP</td><td>16: Accounts 7, Notifications 5, Transfers 2, Statement 2. Todas verificadas contra as APIs reais.</td></tr>
+  <tr><td>Contratos de eventos (consumidor)</td><td>8 testes em 5 serviços, 12 exemplos de schema (2 por evento).</td></tr>
+  <tr><td>Testes do front</td><td>154 (eram 138).</td></tr>
+  <tr><td>Testes .NET no total</td><td>304 (eram 292).</td></tr>
+  <tr><td>Validação por mutação</td><td>Trocar o <code>code</code> no pact faz a Accounts falhar; renomear o JSON de <code>RequestedBy</code> faz o consumidor falhar. As duas mensagens apontam o campo.</td></tr>
+  <tr><td>CI</td><td>O front regera os pacts e falha se estiverem desatualizados; o workflow .NET também roda quando <code>frontend/pacts/**</code> muda.</td></tr>
+</table>
+
+<h3>25.6 Como explorar sozinho</h3>
+<ol>
+  <li>Rode <code>npm run test:pact</code> no <code>frontend</code> e abra <code>pacts/novabank-web-accounts-api.json</code>. Ache os <code>matchingRules</code> e o <code>generators</code> do tipo <code>ProviderState</code>.</li>
+  <li>Rode <code>dotnet test services/accounts/tests/NovaBank.Accounts.IntegrationTests --filter "FullyQualifiedName~ContractTests" --logger "console;verbosity=detailed"</code> e leia o relatório do verificador.</li>
+  <li>No <code>accounts.pact.spec.ts</code>, troque <code>status: 404</code> por <code>status: 400</code> na interação do destinatário inexistente. O teste do front passa (ele só testa o que você escreveu), mas a verificação da Accounts falha. Esse é o ponto: o contrato só vale quando o provider confirma. Desfaça.</li>
+  <li><b>Exercício:</b> escreva a interação "sacar sem saldo responde 422 com <code>account.insufficient_funds</code>". Você vai precisar de um estado novo na Accounts.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">26. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -2187,6 +2396,8 @@ Em paralelo, no Shell (área logada):
 <details class="qa"><summary>Como uma lib grande entrou no app sem estourar o orçamento de bundle?</summary>
 <p>Com <code>import()</code> dinâmico no momento do uso: o bundler gera um chunk separado. O SignalR (64 kB) saiu do bundle inicial, que voltou de 554 kB para 489 kB (orçamento de 500 kB). O cuidado é usar <code>import type</code> para tipos e não importar nem um enum da lib no código carregado de início.</p></details>
 
+<details class="qa"><summary>Como você testa, no Angular, que o front chama a API do jeito que o backend espera?</summary>
+<p>Com teste de contrato do lado do consumidor: o teste chama o <b>serviço HTTP real</b> (não um mock dele) contra o servidor falso do Pact, que só responde se a requisição bater com a interação declarada (método, caminho, query, headers como o <code>Idempotency-Key</code>, corpo). O que o front espera da resposta vira matchers (<code>uuid</code>, <code>regex</code>, <code>number</code>). O arquivo gerado é versionado e cada API o verifica. No Vitest do Angular, uso <code>provideHttpClient(withFetch())</code>, porque o XHR do jsdom aplicaria CORS ao servidor do Pact, que está em outra porta.</p></details>
 <h3>.NET e Backend</h3>
 <details class="qa"><summary>Quais os tempos de vida da injeção de dependência no ASP.NET Core?</summary>
 <p><b>Transient</b>: nova instância a cada injeção. <b>Scoped</b>: uma por requisição HTTP (o DbContext é scoped). <b>Singleton</b>: uma para toda a aplicação. Cuidado com a <i>captive dependency</i>: um singleton que guarda um scoped.</p></details>
@@ -2215,6 +2426,18 @@ Em paralelo, no Shell (área logada):
 <details class="qa"><summary>Qual a diferença entre 401 e 403?</summary>
 <p>O <b>401</b> significa que você não está autenticado (sem token ou com token inválido). O <b>403</b> significa que você está autenticado, mas não tem permissão para aquele recurso.</p></details>
 
+<details class="qa"><summary>Como garantir que a Clean Architecture não se degrade com o tempo?</summary>
+<p>Com <b>testes de arquitetura</b> (NetArchTest ou ArchUnitNET) rodando no CI. O compilador só barra referências entre projetos; o teste olha o uso de tipos e bibliotecas: "o Domain não depende de EF Core", "a Application não conhece a Infrastructure", "adapters são internal". No NovaBank são 38 testes, em menos de 1 s, e na primeira execução já acharam um adapter público por descuido.</p></details>
+<details class="qa"><summary>Como você sabe que um teste de arquitetura não está passando "sem testar nada"?</summary>
+<p>Três defesas: a regra falha se a seleção de tipos vier vazia (namespace digitado errado); há testes que aplicam as regras onde elas <b>devem</b> falhar; e fiz mutação manual (um setter público de propósito) para ver a regra certa falhar com o nome do tipo. Os assemblies são achados por tipos âncora (<code>typeof(Account).Assembly</code>), então mover um tipo quebra a compilação, em vez de passar silenciosamente.</p></details>
+<details class="qa"><summary>Como impedir que microsserviços virem um "monólito distribuído"?</summary>
+<p>Nenhum serviço referencia o código de outro: eles conversam por HTTP ou por eventos cujo formato fica num projeto de contratos que só depende da biblioteca padrão. No NovaBank, um teste de arquitetura confere as referências de todos os assemblies de serviço. Se a Transfers referenciasse a Accounts, uma mudança interna numa quebraria a outra, e elas teriam que ser implantadas juntas.</p></details>
+<details class="qa"><summary>O que é teste de contrato e quando ele vale mais que um E2E?</summary>
+<p>É verificar que consumidor e provider concordam sobre a interface, testando cada lado <b>separadamente</b>. No modelo dirigido pelo consumidor (Pact), quem usa a API escreve o que espera dela, e a API repete essas requisições contra o código real. Vale mais quando os lados são implantados de forma independente: roda em segundos, não precisa do sistema inteiro no ar e aponta o campo exato que quebrou. O E2E continua útil para os poucos fluxos críticos, mas é lento e diz só "algo quebrou".</p></details>
+<details class="qa"><summary>No Pact, como a API verifica "consultar a conta X" se o id é gerado pelo banco?</summary>
+<p>Com <b>provider states</b>. A interação declara <code>given("o usuário tem uma conta")</code>; antes de repeti-la, o verificador chama um endpoint de teste da API, cujo handler cria a conta e devolve <code>{ accountId }</code>. O pact usa <code>fromProviderState('/accounts/${accountId}')</code>, e o verificador troca pelo id real. No NovaBank o handler cria os dados pelo caminho de produção (pela API ou publicando eventos no Kafka) e também decide qual usuário fica no token, já que o pact não carrega <code>Authorization</code>.</p></details>
+<details class="qa"><summary>Como garantir que o consumidor de um evento entende tudo o que o produtor pode mandar?</summary>
+<p>O produtor valida o que publica contra o JSON Schema, mas isso não cobre o consumidor. No NovaBank cada schema tem exemplos (uma mensagem mínima e uma completa), e o teste de cada serviço consumidor lê os exemplos com o mesmo serializador de produção, escreve de volta e compara campo a campo. Isso pega o erro silencioso clássico: renomear uma propriedade no record faz o System.Text.Json ignorar o campo, que vira <code>null</code> sem exceção nenhuma.</p></details>
 <h3>Mensageria e Arquitetura</h3>
 <details class="qa"><summary>Quando usar Kafka e quando usar RabbitMQ?</summary>
 <p>Use o Kafka para <b>eventos</b>: alto volume, vários consumidores independentes, replay e ordem por chave. Use o RabbitMQ para <b>tarefas e comandos</b>: roteamento flexível, retry, DLQ e consumo competitivo. Veja o ADR-0003.</p></details>
@@ -2303,7 +2526,7 @@ Em paralelo, no Shell (área logada):
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">25. Glossário rápido</h2>
+<h2 id="glossario">27. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -2378,6 +2601,10 @@ Em paralelo, no Shell (área logada):
   <tr><td>Push</td><td>O servidor avisa o cliente na hora (no NovaBank, SignalR sobre WebSocket).</td></tr>
   <tr><td>Scroll virtual</td><td>Renderizar só as linhas visíveis de uma lista longa, reciclando-as ao rolar.</td></tr>
   <tr><td>Wizard (assistente)</td><td>Fluxo dividido em passos curtos (destinatário → valor → confirmação → resultado).</td></tr>
+  <tr><td>Teste de arquitetura</td><td>Teste que verifica a estrutura do código (dependências, nomes, visibilidade), não o comportamento.</td></tr>
+  <tr><td>Tipo âncora</td><td>Um tipo usado para achar o assembly no teste (<code>typeof(Account).Assembly</code>): se ele mudar de lugar, o teste nem compila.</td></tr>
+  <tr><td>Monólito distribuído</td><td>Microsserviços tão acoplados (código compartilhado, deploy conjunto) que têm os custos dos dois mundos e os benefícios de nenhum.</td></tr>
+  <tr><td>Teste de contrato (consumer-driven)</td><td>O consumidor escreve o que espera da API (o contrato) e o provider prova, contra o código real, que o cumpre. Cada lado é testado separadamente.</td></tr>  <tr><td>Pact / pact file</td><td>Ferramenta de testes de contrato. O pact file é o JSON gerado pelo consumidor com as interações; no NovaBank fica em <code>frontend/pacts/</code>.</td></tr>  <tr><td>Provider state</td><td>O <i>given</i> de uma interação: o que precisa existir na API antes dela (ex.: "o usuário tem uma conta"). Um handler no provider cria esses dados.</td></tr>  <tr><td>Matcher (Pact)</td><td>Regra que diz o formato esperado em vez do valor exato: <code>uuid()</code>, <code>regex()</code>, <code>number()</code>, <code>eachLike()</code>.</td></tr>
   <tr><td>Realm</td><td>No Keycloak, um espaço isolado de usuários, clients, papéis e configurações.</td></tr>
   <tr><td>Reverse proxy</td><td>Servidor que recebe requisições e as repassa aos serviços internos.</td></tr>
   <tr><td>Rolling update</td><td>Deploy que troca os pods aos poucos, sem downtime.</td></tr>
@@ -2398,9 +2625,11 @@ Em paralelo, no Shell (área logada):
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">26. Histórico de atualizações</h2>
+<h2 id="historico">28. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>09/12/2026</td><td>Fase 5.2</td><td>Seção 25 (Testes de contrato): o fluxo do contrato, o que cada API cobre, arquivos, 5 cartões novos (contratos dirigidos pelo consumidor, provider states, Kestrel no teste, eventos do lado do consumidor, armadilhas) e números. 3 flashcards de .NET e 1 de Angular; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 26, glossário 27, histórico 28).</td></tr>
+  <tr><td>09/12/2026</td><td>Fase 5.1</td><td>Seção 24 (Testes de arquitetura): o que o compilador não pega, as regras, arquivos, 3 cartões novos (NetArchTest, teste do teste, exceções documentadas e o bug encontrado) e números. 3 flashcards de .NET; Fase 5 em andamento; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 25, glossário 26, histórico 27).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.5</td><td>Seção 23 (Telas de transferência, extrato e notificações): uma transferência pela tela, o endpoint de destinatário no backend, arquivos, 6 cartões novos (push + polling, idempotência no front, scroll virtual, biblioteca sob demanda e budget, atualização otimista, wizard com store de componente) e números. 5 flashcards de Angular; Fase 4 marcada como concluída; glossário ampliado. Seções seguintes renumeradas (entrevista 24, glossário 25, histórico 26).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.4</td><td>Seção 22 (Notificações com RabbitMQ e SignalR): uma transferência virando aviso, testes com containers reais, arquivos, 5 cartões novos (evento × comando, RabbitMQ na prática, retry com TTL e DLQ, SignalR na prática, bug do binder de arrays) e números. 5 flashcards; cartões de RabbitMQ, SignalR e MassTransit atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 23, glossário 24, histórico 25).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.3</td><td>Seção 21 (Extrato em MongoDB): um depósito chegando ao extrato, testes com containers reais, arquivos, 6 cartões novos (CQRS entre serviços, interceptor do EF Core, tolerant reader, paginação por cursor, MongoDB na prática, backfill) e números. 5 flashcards; cartões de MongoDB e CQRS atualizados; glossário ampliado. Seções seguintes renumeradas (entrevista 22, glossário 23, histórico 24).</td></tr>

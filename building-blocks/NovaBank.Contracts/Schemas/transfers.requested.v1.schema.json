@@ -3,6 +3,40 @@
   "$id": "https://novabank.local/schemas/transfers.requested.v1.schema.json",
   "title": "transfers.requested v1",
   "description": "Um cliente pediu uma transferência. Chave da mensagem no Kafka: sourceAccountId.",
+  "$comment": "examples: mensagens válidas (a mínima sem correlationId e uma completa). Os testes de CONSUMIDOR leem cada uma como o serviço lê.",
+  "examples": [
+    {
+      "id": "0193a1b2-0000-7000-8000-00000000e005",
+      "type": "transfers.requested",
+      "version": 1,
+      "occurredAt": "2026-12-09T10:00:00Z",
+      "data": {
+        "transferId": "0193a1b2-0000-7000-8000-0000000000f1",
+        "sourceAccountId": "0193a1b2-0000-7000-8000-000000000001",
+        "destinationAccountId": "0193a1b2-0000-7000-8000-000000000002",
+        "amount": 150.75,
+        "currency": "BRL",
+        "requestedBy": "8c1d6f0e-3a4b-4e5f-9a1b-2c3d4e5f6a7b",
+        "requesterCpf": "52998224725"
+      }
+    },
+    {
+      "id": "0193a1b2-0000-7000-8000-00000000e006",
+      "type": "transfers.requested",
+      "version": 1,
+      "occurredAt": "2026-12-09T10:00:00.1234567+00:00",
+      "correlationId": "corr-123",
+      "data": {
+        "transferId": "0193a1b2-0000-7000-8000-0000000000f1",
+        "sourceAccountId": "0193a1b2-0000-7000-8000-000000000001",
+        "destinationAccountId": "0193a1b2-0000-7000-8000-000000000002",
+        "amount": 0.01,
+        "currency": "BRL",
+        "requestedBy": "8c1d6f0e-3a4b-4e5f-9a1b-2c3d4e5f6a7b",
+        "requesterCpf": "52998224725"
+      }
+    }
+  ],
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "type", "version", "occurredAt", "data"],
