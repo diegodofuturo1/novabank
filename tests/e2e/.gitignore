@@ -1,0 +1,5 @@
+node_modules/
+test-results/
+playwright-report/
+# Cookies da sessão do Keycloak gerados pelo auth.setup.ts (nunca versionar sessões)
+.auth/

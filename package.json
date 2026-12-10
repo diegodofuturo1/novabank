@@ -4,8 +4,8 @@
   "description": "NovaBank — plataforma bancária digital (Angular + .NET + microsserviços)",
   "scripts": {
     "prepare": "husky",
-    "format": "prettier --write \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\"",
-    "format:check": "prettier --check \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\"",
+    "format": "prettier --write \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\" \"tests/e2e/**/*.ts\"",
+    "format:check": "prettier --check \"**/*.{md,json,yml,yaml}\" \"frontend/src/**/*.{ts,html,scss}\" \"frontend/scripts/*.mjs\" \"tests/e2e/**/*.ts\"",
     "infra:up": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env up -d",
     "infra:down": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env down",
     "infra:reset": "docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env down -v",

@@ -41,6 +41,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | [0010](docs/adr/0010-notificacoes-rabbitmq-signalr.md)   | Notificações: RabbitMQ, retry com TTL, DLQ, SignalR  |
 | [0011](docs/adr/0011-testes-de-arquitetura.md)           | Testes de arquitetura com NetArchTest                |
 | [0012](docs/adr/0012-testes-de-contrato-pact.md)         | Testes de contrato: Pact (HTTP) e exemplos de schema |
+| [0013](docs/adr/0013-testes-e2e-playwright.md)           | Testes E2E com Playwright contra a stack inteira     |
 
 ## Status
 
@@ -59,6 +60,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | 5    | Qualidade e testes: arquitetura, contrato, E2E, quality gate                                                                       | 🚧     |
 | 5.1  | [Testes de arquitetura](tests/architecture): Clean Architecture, convenções e fronteiras entre serviços (NetArchTest)              | ✅     |
 | 5.2  | [Testes de contrato](docs/adr/0012-testes-de-contrato-pact.md): Pact entre o front e as 4 APIs, eventos lidos como o consumidor lê | ✅     |
+| 5.3  | [Testes E2E](tests/e2e): Playwright com login no Keycloak, transferência concluída e recusada, extrato e notificação               | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
@@ -154,6 +156,8 @@ cd frontend && npm install && npm start
 dotnet test NovaBank.slnx    # unitários + integração + gateway (Testcontainers sobe PostgreSQL, Redis e Kafka descartáveis; requer Docker)
 npm run web:test             # frontend: Vitest com cobertura
 ```
+
+E2E (Playwright) com a stack no ar (`npm run apps:up`): veja [tests/e2e](tests/e2e/README.md).
 
 Para criar uma migration nova:
 

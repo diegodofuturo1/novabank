@@ -128,6 +128,7 @@
     <li><a href="#fase4-5">O que foi feito na Fase 4.5: Telas de transferência, extrato e notificações</a></li>
     <li><a href="#fase5-1">O que foi feito na Fase 5.1: Testes de arquitetura</a></li>
     <li><a href="#fase5-2">O que foi feito na Fase 5.2: Testes de contrato (Pact)</a></li>
+    <li><a href="#fase5-3">O que foi feito na Fase 5.3: Testes E2E com Playwright</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -794,7 +795,7 @@ npm run infra:reset   # para e APAGA volumes</code></pre></dd>
         <tr><td>NetArchTest (eNhancedEdition)</td><td>Arquitetura</td><td>Garante que o Domain não depende de Infrastructure, que serviços não se referenciam e mais (38 testes, seção 24)</td></tr>
         <tr><td>Pact (Pact JS + PactNet)</td><td>Contrato</td><td>O front escreve o que espera de cada API (16 interações) e cada API .NET verifica contra o código real; eventos têm exemplos no JSON Schema lidos pelos consumidores (seção 25)</td></tr>
         <tr><td>Vitest + Angular Testing Library</td><td>Unitário Angular</td><td>Componentes, diretivas, pipes, stores e interceptors (73 testes na Fase 2)</td></tr>
-        <tr><td>Playwright</td><td>E2E</td><td>Login → transferência → extrato no navegador</td></tr>
+        <tr><td>Playwright</td><td>E2E</td><td>Login no Keycloak → depósito → transferência → extrato e notificação dos dois lados, mais a recusa do antifraude, num Chrome de verdade contra a stack inteira (seção 26)</td></tr>
         <tr><td>k6</td><td>Carga</td><td>Milhares de transferências por segundo (Fase 10)</td></tr>
       </table></dd>
     <dt>Conceitos-chave</dt><dd>Padrão AAA (Arrange, Act, Assert), mocks vs stubs vs fakes, cobertura de código, TDD, testes determinísticos.</dd>
@@ -2303,7 +2304,8 @@ frontend/pacts/novabank-web-accounts-api.json  ──────▶   4. compar
   <div class="card-head"><h4>API real numa porta: UseKestrel no WebApplicationFactory</h4><span class="badge ok">Em uso — Fase 5.2</span></div>
   <dl>
     <dt>Por que</dt><dd>O <code>TestServer</code> dos testes de integração é em memória: só um <code>HttpClient</code> .NET consegue falar com ele. O verificador do Pact é um <b>processo nativo</b> (Rust) e precisa de HTTP de verdade.</dd>
-    <dt>No .NET 10</dt><dd><code>factory.UseKestrel(0); factory.StartServer();</code> sobe a mesma aplicação numa porta livre. O endereço sai de <code>IServerAddressesFeature</code>.</dd>
+    <dt>No .NET 10</dt><dd><code>factory.UseKestrel(); factory.StartServer();</code> sobe a mesma aplicação numa porta TCP. O endereço sai de <code>IServerAddressesFeature</code>.</dd>
+    <dt>Porta livre de verdade</dt><dd>O <code>UseKestrel(0)</code> não chegou à factory derivada do <code>WithWebHostBuilder</code>, e o Kestrel caiu no padrão <code>localhost:5000</code>. Com dois projetos de teste em paralelo, um deles falhava com "address already in use". A correção foi <code>builder.UseUrls("http://127.0.0.1:0")</code> dentro do próprio <code>WithWebHostBuilder</code>: a porta 0 faz o sistema operacional escolher uma livre.</dd>
     <dt>Reaproveitamento</dt><dd><code>factory.WithWebHostBuilder(...)</code> herda a configuração da factory (os mesmos containers) e adiciona só o endpoint de estados, via <code>IStartupFilter</code>, que entra antes do pipeline da API.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
@@ -2352,7 +2354,118 @@ frontend/pacts/novabank-web-accounts-api.json  ──────▶   4. compar
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">26. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase5-3">26. O que foi feito na Fase 5.3: Testes E2E com Playwright</h2>
+<p>Os testes de unidade, integração, arquitetura e contrato provam cada peça. Falta provar o <b>sistema montado</b>: que uma pessoa, num navegador, consegue entrar pelo Keycloak, depositar, transferir, e que o dinheiro aparece do outro lado, no extrato e na central de notificações. É o topo da pirâmide: poucos testes, lentos, mas os únicos que passam por <b>tudo</b> de verdade.</p>
+<div class="analogy"><b>Analogia:</b> a fábrica de carros testa cada peça na bancada (unitário), testa o motor ligado no banco de provas (integração) e confere que o encaixe do motor bate com o do chassi (contrato). Mas antes de entregar, alguém senta no carro pronto e dá uma volta no quarteirão. Esse test drive é o E2E: não diz qual peça falhou, mas é o único que garante que o carro anda.</div>
+
+<h3>26.1 A jornada testada</h3>
+<pre><code>Navegador (Chrome)   Ana                                   Bruno
+──────────────────   ───                                   ─────
+setup                login no Keycloak (página real)       login no Keycloak
+                     abre conta se não tiver               abre conta se não tiver
+                     salva os cookies da sessão ────┐      salva os cookies da sessão
+                                                    │
+teste 1              entra (SSO, sem senha) ◀───────┘      entra (SSO)
+                     deposita R$ 37,41   (Accounts, síncrono)
+                     transfere para o Bruno ──▶ Transfers ──▶ Kafka ──▶ antifraude ──▶ Accounts
+                     tela: "Processando…" → "Transferência concluída" (SignalR / polling)
+                     saldo caiu                            saldo subiu
+                     extrato: "enviada para a conta…"      extrato: "recebida da conta…"   (MongoDB)
+                     notificação "Transferência concluída"                                (RabbitMQ)
+
+teste 2                                                    deposita R$ 5.0xx,xx
+                     ◀────────── transfere acima do limite (R$ 5.000) ──────────
+                                                           tela: "Transferência recusada" + o motivo
+                                                           saldo igual · notificação de recusa</code></pre>
+<p>Os valores têm <b>centavos aleatórios</b>. O banco local não é zerado entre execuções, e é o valor único que acha o lançamento <i>desta</i> execução no extrato.</p>
+
+<h3>26.2 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>tests/e2e/playwright.config.ts</code></td><td>Projetos (<code>setup</code> antes de <code>chromium</code>), 1 worker, retry só no CI, trace na falha e o <code>webServer</code>, que sobe o <code>ng serve</code>.</td></tr>
+  <tr><td><code>specs/auth.setup.ts</code></td><td>Preflight do ambiente; login completo de cada usuário no Keycloak; garante a conta; salva o <code>storageState</code>.</td></tr>
+  <tr><td><code>specs/transfer.spec.ts</code></td><td>Os dois cenários, divididos em <code>test.step</code>.</td></tr>
+  <tr><td><code>pages/*.page.ts</code></td><td>Page Objects: login do Keycloak, início, conta, transferência, extrato e notificações.</td></tr>
+  <tr><td><code>support/fixtures.ts</code></td><td>A fixture <code>loginAs(usuário)</code>: um contexto de navegador isolado por pessoa, fechado no fim do teste.</td></tr>
+  <tr><td><code>support/money.ts</code></td><td>Formatação igual à do front, regex que aceita os dois tipos de espaço depois do "R$" e soma em centavos.</td></tr>
+  <tr><td><code>.github/workflows/e2e.yml</code></td><td>Sobe a stack com o compose (profile <code>apps</code>), espera ficar pronta, roda e publica o relatório com os traces.</td></tr>
+</table>
+
+<h3>26.3 Conceitos novos explicados</h3>
+
+<div class="card" data-id="playwright-basico">
+  <div class="card-head"><h4>Playwright: locators, auto-wait e asserções que esperam</h4><span class="badge ok">Em uso — Fase 5.3</span></div>
+  <dl>
+    <dt>Locator</dt><dd>Uma <b>receita</b> para achar o elemento, não o elemento. Ela é reavaliada a cada uso, então sobrevive ao Angular redesenhar a tela.</dd>
+    <dt>Por papel, não por CSS</dt><dd><code>getByRole('button', { name: 'Confirmar transferência' })</code>, <code>getByLabel('Valor (R$)')</code>: acha como um leitor de tela acharia. A acessibilidade feita na Fase 2 virou seletor estável, e um botão sem nome acessível nem é encontrado.</dd>
+    <dt>Auto-wait</dt><dd><code>click()</code> espera o elemento existir, ficar visível, parar de animar e estar habilitado. O formulário <code>@defer (on idle)</code> da conta funciona sem nenhuma espera manual.</dd>
+    <dt>Asserções web-first</dt><dd><code>await expect(locator).toHaveText(...)</code> repete até passar ou estourar o prazo. Nunca <code>waitForTimeout</code>: um sleep fixo ou sobra (teste lento) ou falta (teste flaky).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="e2e-login-oidc">
+  <div class="card-head"><h4>Login OIDC no E2E: setup project e storageState</h4><span class="badge ok">Em uso — Fase 5.3</span></div>
+  <dl>
+    <dt>O problema</dt><dd>O login é na página do <b>Keycloak</b> (Authorization Code + PKCE). Digitar a senha em todo teste é lento. Pegar token por <i>password grant</i> exigiria abrir um fluxo inseguro no realm só para teste.</dd>
+    <dt>A solução</dt><dd>Um projeto <code>setup</code> faz o login de verdade uma vez por usuário e salva os cookies (<code>storageState</code>). Os testes criam um contexto com esses cookies: "Entrar" vai ao Keycloak, que reconhece a sessão (SSO) e devolve na hora.</dd>
+    <dt>Por que não salvar o token</dt><dd>O <code>angular-auth-oidc-client</code> guarda os tokens no <code>sessionStorage</code>, que o storageState não leva. E é bom que não leve: cada teste faz a troca do código pelos tokens como em produção.</dd>
+    <dt>Dois usuários no mesmo teste</dt><dd>Cada <code>browser.newContext()</code> é um navegador isolado (cookies e storage próprios). Ana e Bruno aparecem no mesmo teste como duas pessoas em máquinas diferentes.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="e2e-consistencia-eventual">
+  <div class="card-head"><h4>Esperar consistência eventual com toPass</h4><span class="badge ok">Em uso — Fase 5.3</span></div>
+  <dl>
+    <dt>O problema</dt><dd>O saldo muda na hora (Accounts é síncrono), mas o extrato e as notificações chegam pelo Kafka e pelo RabbitMQ, um pouco depois. A página carrega uma vez e não sabe que o dado chegou.</dd>
+    <dt>A solução</dt><dd><code>await expect(async () =&gt; { await page.goto(extrato); await expect(lancamento).toBeVisible({ timeout: 3_000 }); }).toPass({ timeout: 30_000 })</code> recarrega e confere até passar, com prazo máximo.</dd>
+    <dt>A saga</dt><dd>A tela de resultado espera o desfecho (push do SignalR, ou o polling de segurança a cada 5 s). O teste espera o atributo <code>data-status</code> virar <code>Completed</code> ou <code>Rejected</code>, com prazo de 60 s.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="page-object">
+  <div class="card-head"><h4>Page Object Model</h4><span class="badge ok">Em uso — Fase 5.3</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Uma classe por tela, com ações de negócio (<code>deposit(valor)</code>, <code>send(conta, valor)</code>, <code>expectEntry(...)</code>). O spec fala a língua do usuário, e os seletores ficam num lugar só.</dd>
+    <dt>Por que</dt><dd>Se o botão mudar de nome, muda uma linha no Page Object, não em cada teste que transfere.</dd>
+    <dt>Armadilha do TypeScript</dt><dd>Locators como <b>getters</b>, não como campos: com <code>useDefineForClassFields</code>, os campos de classe são inicializados antes do construtor atribuir <code>page</code>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="armadilhas-e2e">
+  <div class="card-head"><h4>O que o E2E encontrou e as armadilhas</h4><span class="badge ok">Em uso — Fase 5.3</span></div>
+  <dl>
+    <dt><code>ng serve</code> antigo</dt><dd>O <code>webServer</code> reaproveita um servidor já aberto na 4200. Um servidor de antes da Fase 4.4 não tinha <code>/hubs</code> no proxy: notificações davam 404 e o SignalR não conectava. Agora um <b>preflight</b> confere, antes de tudo, que cada rota responde 401 (o gateway pedindo login) e diz o que fazer quando não responde.</dd>
+    <dt>Nome mascarado</dt><dd>A busca de destinatário mostra "Ana S.", não o nome completo (privacidade de terceiros). O teste aplica a mesma regra ao titular lido da tela, em vez de fixar um nome que depende dos dados.</dd>
+    <dt>Dados que sobram</dt><dd>O banco local guarda as execuções anteriores. Por isso o setup abre a conta só se ela não existir, e os valores com centavos aleatórios identificam os lançamentos.</dd>
+    <dt>Aviso em todo carregamento</dt><dd>O E2E mostrou, no console, um aviso do <code>angular-auth-oidc-client</code> pedindo o escopo <code>offline_access</code> para o refresh token. O Keycloak não precisa dele, e <code>offline_access</code> daria um token que sobrevive ao logout. O aviso foi silenciado com <code>disableRefreshTokenOfflineAccessScopeWarning</code>, com o motivo comentado.</dd>
+    <dt>Antifraude por conta</dt><dd>A regra de velocidade conta 5 transferências por minuto por conta de origem. Por isso o caminho de recusa sai da conta do Bruno, e não da Ana, e não gasta a cota do caminho feliz.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>26.4 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Cenários E2E</td><td>2: transferência concluída (saldo, extrato e notificação dos dois lados) e recusa pelo antifraude (motivo, saldo intacto, aviso).</td></tr>
+  <tr><td>Setup</td><td>3 passos: preflight do ambiente e login + conta de cada usuário.</td></tr>
+  <tr><td>Serviços atravessados</td><td>Todos: Keycloak, gateway, Accounts, Transfers, Fraud, Statement, Notifications, Kafka, RabbitMQ, Postgres, MongoDB e Redis.</td></tr>
+  <tr><td>CI</td><td>Workflow <code>e2e</code>: roda quando muda front, serviços, infra ou os próprios testes; cancela a execução anterior do mesmo PR; publica o relatório e os logs dos containers quando falha.</td></tr>
+</table>
+
+<h3>26.5 Como explorar sozinho</h3>
+<ol>
+  <li>Com a stack no ar (<code>npm run apps:up</code>), rode <code>cd tests/e2e &amp;&amp; npm ci &amp;&amp; npx playwright install chromium &amp;&amp; npm test</code>. Sem conseguir baixar o Chromium, use o Chrome instalado: <code>E2E_CHANNEL=chrome npm test</code>.</li>
+  <li>Rode <code>npm run test:ui</code>: o modo UI mostra cada passo, o DOM daquele momento e a rede. Clique em "Transferir" na linha do tempo.</li>
+  <li>Troque <code>'Transferência concluída'</code> por outro texto no spec, rode e abra o trace (<code>npx playwright show-trace test-results/.../trace.zip</code>). Veja o snapshot do momento da falha. Desfaça.</li>
+  <li><b>Exercício:</b> escreva o cenário "saque maior que o saldo mostra o erro e não muda o saldo". Ele só precisa da Accounts: pense se ele deveria mesmo ser E2E ou um teste de componente.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">27. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -2398,6 +2511,13 @@ frontend/pacts/novabank-web-accounts-api.json  ──────▶   4. compar
 
 <details class="qa"><summary>Como você testa, no Angular, que o front chama a API do jeito que o backend espera?</summary>
 <p>Com teste de contrato do lado do consumidor: o teste chama o <b>serviço HTTP real</b> (não um mock dele) contra o servidor falso do Pact, que só responde se a requisição bater com a interação declarada (método, caminho, query, headers como o <code>Idempotency-Key</code>, corpo). O que o front espera da resposta vira matchers (<code>uuid</code>, <code>regex</code>, <code>number</code>). O arquivo gerado é versionado e cada API o verifica. No Vitest do Angular, uso <code>provideHttpClient(withFetch())</code>, porque o XHR do jsdom aplicaria CORS ao servidor do Pact, que está em outra porta.</p></details>
+<details class="qa"><summary>Como você faz login num E2E quando a aplicação usa OIDC com PKCE?</summary>
+<p>Pela página real do provedor de identidade, uma vez por usuário, num projeto de <b>setup</b> do Playwright, salvando os cookies com <code>storageState</code>. Os testes reaproveitam a sessão: "Entrar" vai ao Keycloak, que reconhece o SSO e devolve sem pedir senha. Não habilito <i>password grant</i> só para testar, porque isso abre no realm um fluxo que a SPA não deveria ter. E o token do app não vai no storageState (ele fica no <code>sessionStorage</code>): cada teste troca o código pelos tokens como em produção.</p></details>
+<details class="qa"><summary>Como evitar que um teste E2E seja flaky?</summary>
+<p>Nada de <code>sleep</code>: asserções que esperam (<code>expect(locator).toHaveText</code>) e, para consistência eventual, <code>expect(...).toPass()</code> recarregando até o dado chegar, com prazo. Seletores por papel e nome acessível, que não mudam com o CSS. Dados únicos por execução (centavos aleatórios) e setup idempotente ("abre a conta se não tiver"). Testes que compartilham usuários rodam em série. No CI, 1 retry com trace: o teste que só passa na segunda aparece marcado como flaky no relatório, em vez de ficar escondido.</p></details>
+<details class="qa"><summary>O que você testa em E2E e o que deixa para níveis mais baixos?</summary>
+<p>No E2E fica só a jornada que atravessa tudo e dá dinheiro ao negócio: login, transferência concluída e recusada, extrato e notificação. Validação de formulário, mensagens de erro e regras de saldo ficam nos testes de componente e de unidade, e o formato das respostas fica no Pact. O E2E é lento e, quando falha, diz "algo quebrou", não o quê. Por isso são poucos, e os que existem cobrem os caminhos que nenhum outro nível cobre.</p></details>
+
 <h3>.NET e Backend</h3>
 <details class="qa"><summary>Quais os tempos de vida da injeção de dependência no ASP.NET Core?</summary>
 <p><b>Transient</b>: nova instância a cada injeção. <b>Scoped</b>: uma por requisição HTTP (o DbContext é scoped). <b>Singleton</b>: uma para toda a aplicação. Cuidado com a <i>captive dependency</i>: um singleton que guarda um scoped.</p></details>
@@ -2526,7 +2646,7 @@ frontend/pacts/novabank-web-accounts-api.json  ──────▶   4. compar
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">27. Glossário rápido</h2>
+<h2 id="glossario">28. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -2622,12 +2742,19 @@ frontend/pacts/novabank-web-accounts-api.json  ──────▶   4. compar
   <tr><td>WIP</td><td>Work In Progress: trabalho em andamento (Kanban).</td></tr>
   <tr><td>Zero trust</td><td>"Nunca confie, sempre verifique": estar dentro da rede não concede privilégio.</td></tr>
   <tr><td>Zoneless</td><td>Angular sem zone.js: a tela atualiza a partir de signals e eventos de template.</td></tr>
+  <tr><td>E2E (ponta a ponta)</td><td>Teste que usa o sistema inteiro como o usuário usa, pelo navegador, sem nada simulado.</td></tr>
+  <tr><td>Flaky</td><td>Teste que às vezes passa e às vezes falha sem mudança no código. Quase sempre é espera por tempo fixo ou dado compartilhado.</td></tr>
+  <tr><td>Locator (Playwright)</td><td>Receita para achar um elemento, reavaliada a cada uso (<code>getByRole</code>, <code>getByLabel</code>).</td></tr>
+  <tr><td>Page Object</td><td>Classe que representa uma tela nos testes, com ações de negócio e os seletores escondidos.</td></tr>
+  <tr><td>storageState</td><td>Cookies e localStorage salvos pelo Playwright para reaproveitar uma sessão logada.</td></tr>
+  <tr><td>Trace (Playwright)</td><td>Gravação da execução: DOM e screenshot de cada ação, rede e console. Abre com <code>npx playwright show-trace</code>.</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">28. Histórico de atualizações</h2>
+<h2 id="historico">29. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>10/12/2026</td><td>Fase 5.3</td><td>Seção 26 (Testes E2E com Playwright): a jornada testada, arquivos, 5 cartões novos (locators e auto-wait, login OIDC com setup e storageState, consistência eventual com toPass, Page Object, o que o E2E encontrou) e números. 3 flashcards; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 27, glossário 28, histórico 29).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 5.2</td><td>Seção 25 (Testes de contrato): o fluxo do contrato, o que cada API cobre, arquivos, 5 cartões novos (contratos dirigidos pelo consumidor, provider states, Kestrel no teste, eventos do lado do consumidor, armadilhas) e números. 3 flashcards de .NET e 1 de Angular; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 26, glossário 27, histórico 28).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 5.1</td><td>Seção 24 (Testes de arquitetura): o que o compilador não pega, as regras, arquivos, 3 cartões novos (NetArchTest, teste do teste, exceções documentadas e o bug encontrado) e números. 3 flashcards de .NET; Fase 5 em andamento; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 25, glossário 26, histórico 27).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 4.5</td><td>Seção 23 (Telas de transferência, extrato e notificações): uma transferência pela tela, o endpoint de destinatário no backend, arquivos, 6 cartões novos (push + polling, idempotência no front, scroll virtual, biblioteca sob demanda e budget, atualização otimista, wizard com store de componente) e números. 5 flashcards de Angular; Fase 4 marcada como concluída; glossário ampliado. Seções seguintes renumeradas (entrevista 24, glossário 25, histórico 26).</td></tr>
