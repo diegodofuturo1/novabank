@@ -16,6 +16,15 @@ public sealed class CpfTests
         result.Value.Value.Should().Be("52998224725");
     }
 
+    // Resto menor que 2 vira dígito 0 (regra do módulo 11). Nenhum CPF dos testes passava por aí.
+    [Theory]
+    [InlineData("10000000108")] // no 1º dígito verificador
+    [InlineData("10000000280")] // no 2º dígito verificador
+    public void Create_ComRestoMenorQueDois_DigitoZero(string input)
+    {
+        Cpf.Create(input).IsSuccess.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

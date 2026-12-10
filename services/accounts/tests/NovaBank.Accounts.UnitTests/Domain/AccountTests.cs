@@ -89,4 +89,26 @@ public sealed class AccountTests
         account.Block(TestData.Now).Error.Should().Be(AccountErrors.NotActive);
         account.Status.Should().Be(AccountStatus.Blocked);
     }
+
+    // Encontrado pelo teste de mutação: apagar o Raise(...) do Block não quebrava nenhum teste
+    [Fact]
+    public void Block_EmiteEvento()
+    {
+        var account = TestData.NewAccount();
+
+        account.Block(TestData.Now);
+
+        var blocked = account.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<AccountBlocked>().Subject;
+        blocked.AccountId.Should().Be(account.Id);
+        blocked.OccurredAt.Should().Be(TestData.Now);
+    }
+
+    // Limite exato: é onde um > trocado por >= apareceria (o teste de mutação mostrou que ninguém conferia)
+    [Fact]
+    public void Open_ComNomeNoTamanhoMaximo_Aceita()
+    {
+        var name = new string('a', AccountErrors.HolderNameMaxLength);
+
+        Account.Open(Number, Cpf, name, TestData.Now).IsSuccess.Should().BeTrue();
+    }
 }

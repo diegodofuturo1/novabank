@@ -129,6 +129,7 @@
     <li><a href="#fase5-1">O que foi feito na Fase 5.1: Testes de arquitetura</a></li>
     <li><a href="#fase5-2">O que foi feito na Fase 5.2: Testes de contrato (Pact)</a></li>
     <li><a href="#fase5-3">O que foi feito na Fase 5.3: Testes E2E com Playwright</a></li>
+    <li><a href="#fase5-5">O que foi feito na Fase 5.5: Teste de mutação (Stryker)</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -796,6 +797,7 @@ npm run infra:reset   # para e APAGA volumes</code></pre></dd>
         <tr><td>Pact (Pact JS + PactNet)</td><td>Contrato</td><td>O front escreve o que espera de cada API (16 interações) e cada API .NET verifica contra o código real; eventos têm exemplos no JSON Schema lidos pelos consumidores (seção 25)</td></tr>
         <tr><td>Vitest + Angular Testing Library</td><td>Unitário Angular</td><td>Componentes, diretivas, pipes, stores e interceptors (73 testes na Fase 2)</td></tr>
         <tr><td>Playwright</td><td>E2E</td><td>Login no Keycloak → depósito → transferência → extrato e notificação dos dois lados, mais a recusa do antifraude, num Chrome de verdade contra a stack inteira (seção 26)</td></tr>
+        <tr><td>Stryker.NET + Stryker JS</td><td>Mutação</td><td>Estraga as regras de negócio de propósito e confere se algum teste percebe: Domains, antifraude e regras puras do front, mínimo de 90% (seção 27)</td></tr>
         <tr><td>k6</td><td>Carga</td><td>Milhares de transferências por segundo (Fase 10)</td></tr>
       </table></dd>
     <dt>Conceitos-chave</dt><dd>Padrão AAA (Arrange, Act, Assert), mocks vs stubs vs fakes, cobertura de código, TDD, testes determinísticos.</dd>
@@ -2465,7 +2467,108 @@ teste 2                                                    deposita R$ 5.0xx,xx
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">27. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase5-5">27. O que foi feito na Fase 5.5: Teste de mutação (Stryker)</h2>
+<p>Cobertura de código diz quais linhas os testes <b>executam</b>. Não diz se eles <b>conferem</b> o que a linha faz. O teste de mutação mede isso: a ferramenta estraga o código de propósito, uma alteração de cada vez, e vê se algum teste percebe. Foi a fase que mais achou buraco real nos testes.</p>
+<div class="analogy"><b>Analogia:</b> para saber se o detector de fumaça funciona, não basta ver que ele está ligado na parede (cobertura). Você acende um fósforo embaixo dele (mutante). Se ele apita, o detector "matou o mutante". Se fica quieto, você descobriu um detector que só parecia funcionar.</div>
+
+<h3>27.1 Como funciona</h3>
+<pre><code>Código original                            Mutante (uma alteração por vez)
+───────────────                            ───────────────────────────────
+SourceAccountId == s &amp;&amp; Dest == d &amp;&amp; …    SourceAccountId == s || Dest == d &amp;&amp; …
+
+roda os testes que passam por essa linha
+  ├─ algum falhou?  → mutante MORTO       ✔ os testes conferem essa regra
+  └─ todos passaram → mutante SOBREVIVEU  ✘ a linha roda, mas ninguém confere o resultado
+
+score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
+<p>Mutadores típicos: trocar operador (<code>&gt;</code> por <code>&gt;=</code>, <code>&amp;&amp;</code> por <code>||</code>, <code>-</code> por <code>+</code>), apagar uma chamada, forçar uma condição para <code>true</code>/<code>false</code>, esvaziar uma string, trocar <code>All</code> por <code>Any</code>.</p>
+
+<h3>27.2 O que foi mutado e o resultado</h3>
+<table>
+  <tr><th>Alvo</th><th>Antes</th><th>Depois</th><th>Buracos reais encontrados</th></tr>
+  <tr><td>Accounts.Domain</td><td>69%</td><td>100%</td><td>evento <code>AccountBlocked</code> nunca conferido; nome no tamanho máximo exato; dígito verificador de conta que dá 10; CPF com resto &lt; 2; checagem de moeda no <code>Subtract</code>/<code>IsLessThan</code>; códigos de erro</td></tr>
+  <tr><td>Transfers.Domain</td><td>60%</td><td>100%</td><td>Idempotency-Key aceita com <b>outra conta de origem</b>; <code>Reject</code> repetido (idempotência) nunca testado</td></tr>
+  <tr><td>Regras antifraude</td><td>79%</td><td>100%</td><td>limite diário poderia ser <b>global</b> em vez de por conta; janela de velocidade nunca testada com o tempo passando; validade da chave no Redis</td></tr>
+  <tr><td>Front (CPF, dinheiro, validadores, pipes)</td><td>87%</td><td>100%</td><td>CPF com o <b>1º</b> dígito verificador errado e CPF de 12 dígitos aceitos sem teste; limites do <code>formatCpf</code>; detalhes do erro do validador de dinheiro; código morto no <code>CpfPipe</code></td></tr>
+</table>
+<p>Ficaram de fora Application, Infrastructure e Api, de propósito: lá quem protege são os testes de integração (com containers), que não dá para rodar centenas de vezes. Mutar essas camadas só com os unitários daria falsos sobreviventes.</p>
+
+<h3>27.3 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>tests/mutation/*.json</code></td><td>Um config do Stryker.NET por alvo: projeto mutado, projeto de teste, runner <code>mtp</code>, mínimo de 90%.</td></tr>
+  <tr><td><code>tests/mutation/run.mjs</code></td><td>Roda todos os alvos e mostra a tabela de scores (<code>npm run mutation:dotnet</code>).</td></tr>
+  <tr><td><code>tests/mutation/survivors.mjs</code></td><td>Lista os sobreviventes de um relatório, com a linha de código.</td></tr>
+  <tr><td><code>frontend/stryker.config.mjs</code> + <code>vitest.mutation.config.ts</code></td><td>Stryker JS com o runner do Vitest, só nos specs de código puro (<code>npm run test:mutation</code>).</td></tr>
+  <tr><td><code>*/Domain/ErrorCatalogTests.cs</code></td><td>Fixa o <code>code</code> de cada erro (contrato com o front) e exige mensagem.</td></tr>
+  <tr><td><code>.github/workflows/mutation.yml</code></td><td>Roda quando mudam os alvos, toda segunda-feira e sob demanda; publica os relatórios HTML.</td></tr>
+</table>
+
+<h3>27.4 Conceitos novos explicados</h3>
+
+<div class="card" data-id="mutation-testing">
+  <div class="card-head"><h4>Teste de mutação × cobertura</h4><span class="badge ok">Em uso — Fase 5.5</span></div>
+  <dl>
+    <dt>Cobertura</dt><dd>Mede o que é <b>executado</b>. Um teste sem nenhum <code>assert</code> pode dar 100% de cobertura.</dd>
+    <dt>Mutação</dt><dd>Mede o que é <b>verificado</b>. É o "teste dos testes": se você estraga o código e nada falha, aquele trecho não está protegido.</dd>
+    <dt>Custo</dt><dd>Roda a suíte uma vez por mutante. O Stryker reduz isso rodando, para cada mutante, só os testes que passam pela linha alterada (<code>perTest</code>). Mesmo assim, é ferramenta para testes rápidos.</dd>
+    <dt>Onde usar</dt><dd>Nas regras de negócio puras (domínio, cálculos, validações). Não vale para camadas protegidas por testes de integração.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="mutante-sobrevivente">
+  <div class="card-head"><h4>Um mutante sobreviveu: os três diagnósticos</h4><span class="badge ok">Em uso — Fase 5.5</span></div>
+  <dl>
+    <dt>1. Falta teste</dt><dd>O caso mais comum. Exemplo: <code>&amp;&amp;</code> → <code>||</code> na comparação da Idempotency-Key sobrevivia porque nenhum teste mudava <b>só</b> a conta de origem. Na prática, a mesma chave com outra origem devolveria a transferência antiga. Solução: um teste por campo.</dd>
+    <dt>2. Código morto</dt><dd>O <code>if (value.includes('*'))</code> do <code>CpfPipe</code> nunca decidia nada: valor mascarado tem 6 dígitos e já caía na checagem de 11. Solução: apagar o código, não inventar teste.</dd>
+    <dt>3. Mutante equivalente</dt><dd>O programa se comporta igual. Exemplos: no dígito da conta, <code>- '0'</code> → <code>+ '0'</code> soma 48 × 44 ao total, e 44 é múltiplo de 11; tirar o <code>^</code> de uma regex num texto de tamanho já fixo. Solução: marcar a linha, com o motivo (<code>// Stryker disable once Arithmetic : ...</code>).</dd>
+    <dt>Regra</dt><dd>Nunca desligar um mutador no config inteiro: esconderia também os que não são equivalentes.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="stryker-net-pratica">
+  <div class="card-head"><h4>Stryker.NET na prática (e as armadilhas)</h4><span class="badge ok">Em uso — Fase 5.5</span></div>
+  <dl>
+    <dt>Runner MTP</dt><dd>O xUnit v3 roda sobre a Microsoft Testing Platform. Com o runner padrão (VSTest), a captura de cobertura falhava e o score saía <b>0%</b>, como se nenhum teste existisse. Com <code>"test-runner": "mtp"</code>, cada alvo roda em ~20 s.</dd>
+    <dt>Referência direta</dt><dd>O Stryker.NET só muta projetos referenciados <b>diretamente</b> pelo projeto de teste. Os testes da Accounts referenciavam o Domain só através do Application.</dd>
+    <dt>Campos estáticos</dt><dd>Um <code>static readonly</code> é inicializado uma vez por processo, antes de o mutante ser ativado: o Stryker não consegue testá-lo e o mutante "sobrevive" sem cobertura. Os catálogos de erro ficaram protegidos por um teste que fixa cada código.</dd>
+    <dt>Teste que já falha</dt><dd>O Stryker tira da conta os testes que falham na rodada inicial. Um score de 100% com um teste quebrado é possível: rode sempre a suíte normal também.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="stryker-js-pratica">
+  <div class="card-head"><h4>Stryker JS num projeto Angular</h4><span class="badge ok">Em uso — Fase 5.5</span></div>
+  <dl>
+    <dt>O problema</dt><dd>Os testes do Angular rodam pelo builder (<code>ng test</code>), que compila os componentes e não expõe um config de Vitest que o Stryker consiga usar.</dd>
+    <dt>A solução</dt><dd>Um <code>vitest.mutation.config.ts</code> só com os specs de código puro, em Node. O <code>@angular/forms</code> vem pré-compilado parcialmente, então o <code>@angular/compiler</code> entra como <code>setupFiles</code> para o JIT terminar a compilação.</dd>
+    <dt>Armadilhas</dt><dd>O "related" do Vitest não achava os specs no Windows (<code>related: false</code> resolve). E o Vitest avulso não faz checagem de tipos: um cast inválido passou na mutação e só o <code>ng test</code> pegou.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>27.5 Números da fase</h3>
+<table>
+  <tr><th>Métrica</th><th>Resultado</th></tr>
+  <tr><td>Mutation score</td><td>100% nos quatro alvos (mínimo exigido: 90%).</td></tr>
+  <tr><td>Testes .NET</td><td>344 (eram 304).</td></tr>
+  <tr><td>Testes do front</td><td>167 (eram 154).</td></tr>
+  <tr><td>Tempo</td><td>~20 s por alvo .NET; ~5 s no front.</td></tr>
+  <tr><td>Mudança de código de produção</td><td>Só a remoção do código morto no <code>CpfPipe</code> e as marcações de equivalentes, cada uma com o motivo.</td></tr>
+</table>
+
+<h3>27.6 Como explorar sozinho</h3>
+<ol>
+  <li>Rode <code>dotnet tool restore</code> e <code>npm run mutation:dotnet -- fraud</code>. Abra o HTML em <code>StrykerOutput/fraud-rules/reports/</code> e clique num mutante morto para ver qual teste o matou.</li>
+  <li>Apague o teste <code>LimiteDiario_ContaPorContaDeOrigem</code> e rode de novo. Veja o mutante da chave do Redis sobreviver, e pense no que isso significaria em produção. Desfaça.</li>
+  <li>No front, rode <code>npm run test:mutation</code> e abra <code>frontend/reports/mutation/index.html</code>.</li>
+  <li><b>Exercício:</b> rode o Stryker.NET no <code>NovaBank.Accounts.Application</code> (copie um config e troque o <code>project</code>). Separe os sobreviventes em "falta teste unitário" e "coberto pela integração". Por que esse alvo ficou fora do CI?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">28. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -2558,6 +2661,13 @@ teste 2                                                    deposita R$ 5.0xx,xx
 <p>Com <b>provider states</b>. A interação declara <code>given("o usuário tem uma conta")</code>; antes de repeti-la, o verificador chama um endpoint de teste da API, cujo handler cria a conta e devolve <code>{ accountId }</code>. O pact usa <code>fromProviderState('/accounts/${accountId}')</code>, e o verificador troca pelo id real. No NovaBank o handler cria os dados pelo caminho de produção (pela API ou publicando eventos no Kafka) e também decide qual usuário fica no token, já que o pact não carrega <code>Authorization</code>.</p></details>
 <details class="qa"><summary>Como garantir que o consumidor de um evento entende tudo o que o produtor pode mandar?</summary>
 <p>O produtor valida o que publica contra o JSON Schema, mas isso não cobre o consumidor. No NovaBank cada schema tem exemplos (uma mensagem mínima e uma completa), e o teste de cada serviço consumidor lê os exemplos com o mesmo serializador de produção, escreve de volta e compara campo a campo. Isso pega o erro silencioso clássico: renomear uma propriedade no record faz o System.Text.Json ignorar o campo, que vira <code>null</code> sem exceção nenhuma.</p></details>
+<details class="qa"><summary>Cobertura de 90% garante que os testes são bons?</summary>
+<p>Não. Cobertura mede o que foi <b>executado</b>, não o que foi <b>conferido</b>: um teste sem asserção cobre a função inteira. Para medir a qualidade uso teste de mutação (Stryker): ele altera o código (troca <code>&amp;&amp;</code> por <code>||</code>, <code>&gt;</code> por <code>&gt;=</code>, apaga uma chamada) e vê se algum teste falha. No NovaBank, o domínio da Transfers tinha boa cobertura e 60% de mutation score: um dos sobreviventes mostrava que a mesma Idempotency-Key com outra conta de origem seria aceita como o mesmo pedido.</p></details>
+<details class="qa"><summary>O que é um mutante equivalente e o que fazer com ele?</summary>
+<p>É uma alteração que não muda o comportamento do programa, então nenhum teste pode matá-la. Exemplo real: no dígito verificador da conta, trocar <code>body[i] - '0'</code> por <code>+ '0'</code> soma 48 vezes a soma dos pesos (44) ao total, e como 44 é múltiplo de 11 o resto não muda. Marco a linha com <code>// Stryker disable once Arithmetic : motivo</code>, para o próximo leitor entender. Nunca desligo o mutador no config inteiro, que esconderia os casos que não são equivalentes.</p></details>
+<details class="qa"><summary>Onde vale (e onde não vale) rodar teste de mutação?</summary>
+<p>Vale onde os testes unitários são a proteção de verdade: regras de domínio, cálculos, validações, regras antifraude. Ali cada mutante roda em milissegundos. Não vale em camadas protegidas por testes de integração (repositórios, DI, pipeline HTTP): rodar containers uma vez por mutante é inviável, e com só os unitários o placar mostra falsos sobreviventes. Mede o tipo de teste, não a qualidade. No CI, coloco um mínimo (90%) em vez de exigir 100%, e cada sobrevivente novo é lido antes de decidir entre escrever teste ou marcar como equivalente.</p></details>
+
 <h3>Mensageria e Arquitetura</h3>
 <details class="qa"><summary>Quando usar Kafka e quando usar RabbitMQ?</summary>
 <p>Use o Kafka para <b>eventos</b>: alto volume, vários consumidores independentes, replay e ordem por chave. Use o RabbitMQ para <b>tarefas e comandos</b>: roteamento flexível, retry, DLQ e consumo competitivo. Veja o ADR-0003.</p></details>
@@ -2646,7 +2756,7 @@ teste 2                                                    deposita R$ 5.0xx,xx
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">28. Glossário rápido</h2>
+<h2 id="glossario">29. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -2748,12 +2858,17 @@ teste 2                                                    deposita R$ 5.0xx,xx
   <tr><td>Page Object</td><td>Classe que representa uma tela nos testes, com ações de negócio e os seletores escondidos.</td></tr>
   <tr><td>storageState</td><td>Cookies e localStorage salvos pelo Playwright para reaproveitar uma sessão logada.</td></tr>
   <tr><td>Trace (Playwright)</td><td>Gravação da execução: DOM e screenshot de cada ação, rede e console. Abre com <code>npx playwright show-trace</code>.</td></tr>
+  <tr><td>Teste de mutação</td><td>Alterar o código de propósito (mutantes) e conferir se algum teste falha. Mede se os testes verificam o resultado, não só se executam a linha.</td></tr>
+  <tr><td>Mutante (morto / sobrevivente)</td><td>Uma alteração no código. Morto: algum teste falhou. Sobrevivente: todos passaram, e a linha não está protegida.</td></tr>
+  <tr><td>Mutante equivalente</td><td>Alteração que não muda o comportamento; nenhum teste pode matá-la. Marca-se na linha, com o motivo.</td></tr>
+  <tr><td>Mutation score</td><td>Mortos ÷ (mortos + sobreviventes + sem cobertura).</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">29. Histórico de atualizações</h2>
+<h2 id="historico">30. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>09/12/2026</td><td>Fase 5.5</td><td>Seção 27 (Teste de mutação): como funciona, o que foi mutado com antes/depois e os buracos encontrados, arquivos, 4 cartões novos (mutação × cobertura, os três diagnósticos de um sobrevivente, Stryker.NET na prática, Stryker JS no Angular) e números. 3 flashcards de .NET; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 28, glossário 29, histórico 30).</td></tr>
   <tr><td>10/12/2026</td><td>Fase 5.3</td><td>Seção 26 (Testes E2E com Playwright): a jornada testada, arquivos, 5 cartões novos (locators e auto-wait, login OIDC com setup e storageState, consistência eventual com toPass, Page Object, o que o E2E encontrou) e números. 3 flashcards; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 27, glossário 28, histórico 29).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 5.2</td><td>Seção 25 (Testes de contrato): o fluxo do contrato, o que cada API cobre, arquivos, 5 cartões novos (contratos dirigidos pelo consumidor, provider states, Kestrel no teste, eventos do lado do consumidor, armadilhas) e números. 3 flashcards de .NET e 1 de Angular; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 26, glossário 27, histórico 28).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 5.1</td><td>Seção 24 (Testes de arquitetura): o que o compilador não pega, as regras, arquivos, 3 cartões novos (NetArchTest, teste do teste, exceções documentadas e o bug encontrado) e números. 3 flashcards de .NET; Fase 5 em andamento; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 25, glossário 26, histórico 27).</td></tr>

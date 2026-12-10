@@ -29,7 +29,8 @@ public sealed class Account : AggregateRoot<Guid>
         OpenedAt = openedAt;
     }
 
-    // Construtor usado apenas pelo EF Core para materializar a entidade.
+    // Construtor usado apenas pelo EF Core para materializar a entidade (coberto pelos testes de integração).
+    // Stryker disable once all : os testes unitários não passam pelo EF Core
     private Account()
         : base(Guid.Empty)
     {

@@ -65,6 +65,17 @@ public sealed class FundsTransferTests
     }
 
     [Fact]
+    public void Execute_ContaNula_LancaExcecao()
+    {
+        var account = TestData.NewAccount(initialBalance: 100);
+
+        FluentActions.Invoking(() => FundsTransfer.Execute(null!, account, TestData.Brl(1), TransferId, TestData.Now))
+            .Should().Throw<ArgumentNullException>().WithParameterName("source");
+        FluentActions.Invoking(() => FundsTransfer.Execute(account, null!, TestData.Brl(1), TransferId, TestData.Now))
+            .Should().Throw<ArgumentNullException>().WithParameterName("destination");
+    }
+
+    [Fact]
     public void Execute_MesmaConta_Falha()
     {
         var account = TestData.NewAccount(initialBalance: 100);

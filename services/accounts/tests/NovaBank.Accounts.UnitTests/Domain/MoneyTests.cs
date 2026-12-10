@@ -52,14 +52,20 @@ public sealed class MoneyTests
     {
         var act = () => TestData.Brl(1).Subtract(TestData.Brl(2));
 
-        act.Should().Throw<InvalidOperationException>();
+        act.Should().Throw<InvalidOperationException>().WithMessage("*negativo*");
     }
 
+    // Antes só o Add era testado: apagar a checagem de moeda do Subtract ou do IsLessThan passava despercebido
     [Fact]
     public void Operacao_ComMoedasDiferentes_LancaExcecao()
     {
-        var act = () => TestData.Brl(1).Add(Money.FromTrusted(1, "USD"));
+        var usd = Money.FromTrusted(1, "USD");
 
-        act.Should().Throw<InvalidOperationException>();
+        FluentActions.Invoking(() => TestData.Brl(1).Add(usd))
+            .Should().Throw<InvalidOperationException>().WithMessage("Moedas diferentes*");
+        FluentActions.Invoking(() => TestData.Brl(1).Subtract(usd))
+            .Should().Throw<InvalidOperationException>().WithMessage("Moedas diferentes*");
+        FluentActions.Invoking(() => TestData.Brl(1).IsLessThan(usd))
+            .Should().Throw<InvalidOperationException>().WithMessage("Moedas diferentes*");
     }
 }

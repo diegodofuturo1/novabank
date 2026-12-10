@@ -57,7 +57,11 @@ public sealed record AccountNumber
         var weight = 2;
         for (var i = body.Length - 1; i >= 0; i--)
         {
+            // Equivalente: trocar - por + soma 48 x (2+3+...+9) = 48 x 44 ao total, e 44 = 4 x 11 não muda o resto
+            // Stryker disable once Arithmetic : mutante equivalente (ver acima)
             sum += (body[i] - '0') * weight;
+            // Equivalente: com 8 dígitos os pesos vão de 2 a 9 e o reinício nunca acontece
+            // Stryker disable once Conditional : mutante equivalente (ver acima)
             weight = weight == 9 ? 2 : weight + 1;
         }
 

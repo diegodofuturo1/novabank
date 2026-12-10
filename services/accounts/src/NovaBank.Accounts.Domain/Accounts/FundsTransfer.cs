@@ -47,6 +47,8 @@ public static class FundsTransfer
 }
 
 /// <summary>Motivos de recusa de uma transferência na Accounts (viram o reasonCode do evento transfers.rejected).</summary>
+// Stryker disable String : campos static readonly são inicializados uma vez por processo, antes de o mutante
+// ser ativado (o Stryker não consegue testá-los). Os códigos e mensagens ficam protegidos pelo ErrorCatalogTests.
 public static class TransferExecutionErrors
 {
     public static readonly Error SourceNotFound =

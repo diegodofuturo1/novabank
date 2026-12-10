@@ -42,12 +42,15 @@ public sealed class Transfer : AggregateRoot<Guid>
     public TransferStatus Status { get; private set; }
 
     /// <summary>"sub" do token de quem pediu.</summary>
+    // Stryker disable once String : valor só até o Request preencher (e para o EF Core); nunca é lido vazio
     public string RequestedBy { get; private set; } = string.Empty;
 
     /// <summary>CPF de quem pediu: a Accounts confere se é o titular da conta de origem.</summary>
+    // Stryker disable once String : valor só até o Request preencher (e para o EF Core); nunca é lido vazio
     public string RequesterCpf { get; private set; } = string.Empty;
 
     /// <summary>Chave enviada pelo cliente. Única por usuário: a mesma chave nunca cria duas transferências.</summary>
+    // Stryker disable once String : valor só até o Request preencher (e para o EF Core); nunca é lido vazio
     public string IdempotencyKey { get; private set; } = string.Empty;
 
     public DateTimeOffset RequestedAt { get; private set; }
@@ -162,6 +165,8 @@ public sealed record TransferRequested(
     string RequesterCpf,
     DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
 
+// Stryker disable String : campos static readonly são inicializados uma vez por processo, antes de o mutante
+// ser ativado (o Stryker não consegue testá-los). Os códigos e mensagens ficam protegidos pelo ErrorCatalogTests.
 public static class TransferErrors
 {
     public static readonly Error AccountRequired =

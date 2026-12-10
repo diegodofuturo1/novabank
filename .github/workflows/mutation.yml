@@ -1,0 +1,89 @@
+# Teste de mutação: mede se os testes das REGRAS DE NEGÓCIO conferem o resultado de cada linha, e não só se a
+# executam. O Stryker altera o código (troca > por >=, apaga uma condição...) e roda os testes: se nenhum falha,
+# o mutante "sobreviveu" e há uma linha sem verificação. Falha abaixo de 90% (thresholds.break).
+name: mutation
+
+on:
+  pull_request:
+    paths:
+      - 'services/accounts/src/NovaBank.Accounts.Domain/**'
+      - 'services/accounts/tests/NovaBank.Accounts.UnitTests/**'
+      - 'services/transfers/src/NovaBank.Transfers.Domain/**'
+      - 'services/transfers/tests/NovaBank.Transfers.UnitTests/**'
+      - 'services/fraud/src/NovaBank.Fraud.Worker/Rules/**'
+      - 'services/fraud/tests/NovaBank.Fraud.Tests/FraudRulesTests.cs'
+      - 'frontend/src/app/shared/**'
+      - 'frontend/stryker.config.mjs'
+      - 'frontend/vitest.mutation.config.ts'
+      - 'tests/mutation/**'
+      - 'dotnet-tools.json'
+      - '.github/workflows/mutation.yml'
+  # Semanal: pega o que mudou sem passar pelos caminhos acima (ex.: um pacote atualizado)
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Restaurar ferramentas (Stryker.NET)
+        run: dotnet tool restore
+
+      - name: Teste de mutação (Domain da Accounts e da Transfers, regras antifraude)
+        run: npm run mutation:dotnet
+
+      - name: Publicar relatórios
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-dotnet
+          path: StrykerOutput/*/reports/*.html
+          retention-days: 14
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Teste de mutação (CPF, dinheiro, validadores e pipes)
+        run: npm run test:mutation
+
+      - name: Publicar relatório
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-web
+          path: frontend/reports/mutation/index.html
+          retention-days: 14

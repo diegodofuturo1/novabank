@@ -502,3 +502,5 @@ coverage/
 
 # --- Documentos privados (não versionar) ---
 JD - Dev Fullstack.pdf
+# Teste de mutação (Stryker.NET)
+StrykerOutput/

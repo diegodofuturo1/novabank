@@ -16,8 +16,8 @@ describe('BrlPipe', () => {
     expect(pipe.transform(value)).toBe(nbsp(expected));
   });
 
-  it('mostra travessão para valor ausente', () => {
-    expect(pipe.transform(null)).toBe('—');
+  it.each([null, undefined])('mostra travessão para valor ausente (%s)', (value) => {
+    expect(pipe.transform(value)).toBe('—');
   });
 });
 
@@ -30,10 +30,15 @@ describe('CpfPipe', () => {
   it('mantém valor já mascarado pelo backend', () =>
     expect(pipe.transform('***.982.247-**')).toBe('***.982.247-**'));
   it('vazio vira string vazia', () => expect(pipe.transform(null)).toBe(''));
+  it('CPF incompleto passa sem formatar', () => expect(pipe.transform('5299822')).toBe('5299822'));
 });
 
 describe('AccountStatusPipe', () => {
-  it('traduz o status', () => {
-    expect(new AccountStatusPipe().transform('Blocked')).toBe('Bloqueada');
+  it.each([
+    ['Active', 'Ativa'],
+    ['Blocked', 'Bloqueada'],
+    ['Closed', 'Encerrada'],
+  ] as const)('%s → %s', (status, label) => {
+    expect(new AccountStatusPipe().transform(status)).toBe(label);
   });
 });
