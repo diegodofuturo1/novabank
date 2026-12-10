@@ -1,0 +1,110 @@
+# E2E com Playwright: sobe a stack INTEIRA (infra + microsserviços em container + front) e roda a jornada do
+# usuário num navegador de verdade. É o teste mais caro da pirâmide: roda só quando algo que ele cobre muda.
+name: e2e
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'services/**'
+      - 'building-blocks/**'
+      - 'infra/docker/**'
+      - 'tests/e2e/**'
+      - '*.props'
+      - '.github/workflows/e2e.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'services/**'
+      - 'building-blocks/**'
+      - 'infra/docker/**'
+      - 'tests/e2e/**'
+      - '*.props'
+      - '.github/workflows/e2e.yml'
+
+permissions:
+  contents: read
+
+# Um push novo no mesmo PR cancela a execução anterior (a stack inteira é pesada)
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE: docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env --profile apps
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            tests/e2e/package-lock.json
+
+      # Build das 6 imagens .NET + infra: é a parte lenta do job
+      - name: Subir a stack (infra + microsserviços)
+        run: |
+          cp infra/docker/.env.example infra/docker/.env
+          $COMPOSE up -d --build
+
+      - name: Instalar o front
+        working-directory: frontend
+        run: npm ci
+
+      - name: Instalar o Playwright e o Chromium
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Type-check dos testes
+        working-directory: tests/e2e
+        run: npm run typecheck
+
+      # Keycloak e serviços não têm healthcheck no compose: espera as portas responderem de verdade
+      - name: Esperar a stack ficar pronta
+        run: |
+          wait_for() {
+            for i in $(seq 1 60); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$1" || true)
+              [ "$code" = "$2" ] && echo "ok: $1 ($code)" && return 0
+              sleep 5
+            done
+            echo "::error::$1 não respondeu $2 a tempo"; return 1
+          }
+          wait_for http://localhost:8080/realms/novabank/.well-known/openid-configuration 200
+          wait_for http://localhost:5100/api/v1/accounts 401
+          wait_for http://localhost:5100/api/v1/notifications 401
+
+      # O webServer do playwright.config.ts sobe o ng serve (com o proxy para o gateway)
+      - name: Testes E2E
+        working-directory: tests/e2e
+        run: npx playwright test
+
+      - name: Publicar relatório (com traces das falhas)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: tests/e2e/playwright-report
+          retention-days: 14
+
+      - name: Logs dos serviços (na falha)
+        if: failure()
+        run: $COMPOSE logs --no-color --tail=300 > compose.log; tail -n 200 compose.log
+
+      - name: Publicar logs dos serviços
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-logs
+          path: compose.log
+          retention-days: 7

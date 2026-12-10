@@ -12,3 +12,7 @@ frontend/src/app/core/api/*.schema.ts
 frontend/openapi/
 # Contratos gerados pelos testes Pact do front (npm run test:pact)
 frontend/pacts/
+# Saídas do Playwright
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+tests/e2e/.auth/

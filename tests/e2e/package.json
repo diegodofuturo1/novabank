@@ -1,0 +1,19 @@
+{
+  "name": "novabank-e2e",
+  "private": true,
+  "description": "Testes E2E do NovaBank com Playwright: navegador de verdade, Keycloak de verdade, todos os serviços no ar",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit",
+    "browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.2"
+  }
+}

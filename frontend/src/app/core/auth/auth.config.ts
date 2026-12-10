@@ -27,6 +27,9 @@ export function buildAuthConfig(origin: string): OpenIdConfiguration {
     silentRenew: true,
     useRefreshToken: true,
     renewTimeBeforeTokenExpiresInSeconds: 30,
+    // O Keycloak entrega refresh token sem o escopo offline_access (ele vale enquanto durar a sessão do SSO).
+    // offline_access daria um token que sobrevive ao logout, o que um app de banco não quer: aviso silenciado.
+    disableRefreshTokenOfflineAccessScopeWarning: true,
     ignoreNonceAfterRefresh: true,
 
     // Sem isto a biblioteca navega sozinha para "/" depois do login e o destino guardado se perde.
