@@ -14,12 +14,18 @@ Enquanto o secret `SONAR_TOKEN` não existir, os jobs são pulados, com um aviso
 1. Entre em [sonarcloud.io](https://sonarcloud.io) com a conta do GitHub e importe a organização `diegodofuturo1` (plano gratuito: o repositório é público).
    - Se a _organization key_ for outra, troque `SONAR_ORGANIZATION` em `.github/workflows/sonar.yml` e `sonar.organization` em `frontend/sonar-project.properties`.
 2. O import do repositório já cria o projeto `diegodofuturo1_novabank`, que fica com o backend. Crie o do front com **Analyze new project → create manually**, key `diegodofuturo1_novabank-web`.
+   - Projeto criado manualmente nasce com o branch principal chamado `master`. Em **Project → Branches**, renomeie para `main`; senão a análise da `main` vira "branch secundário" e o plano gratuito recusa (`Organization is not allowed to access data from non main branches`).
 3. Em cada projeto, **Administration → Analysis Method**: desligue a **Automatic Analysis**. A análise vem do CI; com as duas ligadas, a do CI falha.
 4. Em cada projeto, **Administration → New Code**: escolha **Previous version** ou **Number of days** (30). É sobre o código novo que o quality gate cobra.
 5. Crie um token em **My Account → Security** (avatar no canto superior direito, ou <https://sonarcloud.io/account/security>) e salve no GitHub como secret do repositório: **Settings → Secrets and variables → Actions → New repository secret**, nome `SONAR_TOKEN`.
 6. Rode o workflow `sonar` pela aba **Actions → sonar → Run workflow** na `main`. É a primeira análise, que vira a referência.
+   - Na primeira análise de um projeto (ou de um branch recém-renomeado) ainda não há "código novo" para comparar: o gate fica _Not computed_ e o job falha. Rode o workflow de novo; a partir da segunda análise o gate é calculado.
 
-A partir daí, todo PR recebe a análise como check, e o SonarCloud comenta no PR com o resultado do quality gate.
+A partir daí, cada merge na `main` gera uma análise, e o workflow falha se o quality gate reprovar.
+
+## Limite do plano gratuito
+
+O plano gratuito analisa **só o branch principal**. PRs e outros branches aparecem como _Not analyzed_, sem decoração no PR. Por isso o workflow roda apenas em `push` na `main` (e manualmente): o gate não barra o merge, ele avisa logo depois dele, e o próximo PR corrige. Barrar no PR exigiria um plano pago.
 
 ## Quality gate
 
