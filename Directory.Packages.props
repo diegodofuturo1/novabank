@@ -72,4 +72,10 @@
     <!-- Validação dos contratos de eventos (JSON Schema). MIT; o JsonSchema.Net mudou para licença própria (ADR 0004) -->
     <PackageVersion Include="NJsonSchema" Version="11.6.2" />
   </ItemGroup>
+
+  <!-- Correções de segurança em dependências transitivas (fixadas pelo CentralPackageTransitivePinning) -->
+  <ItemGroup>
+    <!-- GHSA-jhxf-6qff-p2jg (DoS): 10.0.0–10.0.15 vulneráveis; chega via Microsoft.IdentityModel.Tokens (JWT) -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
 </Project>

@@ -43,6 +43,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | [0012](docs/adr/0012-testes-de-contrato-pact.md)         | Testes de contrato: Pact (HTTP) e exemplos de schema |
 | [0013](docs/adr/0013-testes-e2e-playwright.md)           | Testes E2E com Playwright contra a stack inteira     |
 | [0014](docs/adr/0014-teste-de-mutacao.md)                | Teste de mutação nas regras de negócio (Stryker)     |
+| [0015](docs/adr/0015-sonarcloud-quality-gate.md)         | Análise estática e quality gate no SonarCloud        |
 
 ## Status
 
@@ -58,10 +59,11 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | 4.3  | [Statement API](services/statement): extrato projetado em MongoDB (CQRS), paginação por cursor                                     | ✅     |
 | 4.4  | [Notifications](services/notifications): Kafka → RabbitMQ, e-mail, push SignalR, retry e DLQ                                       | ✅     |
 | 4.5  | [Telas](frontend): transferência em passos com status ao vivo, extrato com scroll virtual, notificações                            | ✅     |
-| 5    | Qualidade e testes: arquitetura, contrato, E2E, quality gate                                                                       | 🚧     |
+| 5    | Qualidade e testes: arquitetura, contrato, E2E, quality gate                                                                       | ✅     |
 | 5.1  | [Testes de arquitetura](tests/architecture): Clean Architecture, convenções e fronteiras entre serviços (NetArchTest)              | ✅     |
 | 5.2  | [Testes de contrato](docs/adr/0012-testes-de-contrato-pact.md): Pact entre o front e as 4 APIs, eventos lidos como o consumidor lê | ✅     |
 | 5.3  | [Testes E2E](tests/e2e): Playwright com login no Keycloak, transferência concluída e recusada, extrato e notificação               | ✅     |
+| 5.4  | [SonarCloud](docs/sonarcloud.md): análise estática e quality gate no código novo, cobertura de unitários + integração              | ✅     |
 | 5.5  | [Teste de mutação](tests/mutation): Stryker.NET nos Domains e no antifraude, Stryker JS nas regras puras do front, mínimo de 90%   | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
@@ -162,6 +164,8 @@ npm run web:test             # frontend: Vitest com cobertura
 E2E (Playwright) com a stack no ar (`npm run apps:up`): veja [tests/e2e](tests/e2e/README.md).
 
 Teste de mutação das regras de negócio (`npm run mutation:dotnet` e `npm run mutation:web`): veja [tests/mutation](tests/mutation/README.md).
+
+Análise estática e quality gate: workflow `sonar` no SonarCloud, veja [docs/sonarcloud.md](docs/sonarcloud.md).
 
 Para criar uma migration nova:
 
