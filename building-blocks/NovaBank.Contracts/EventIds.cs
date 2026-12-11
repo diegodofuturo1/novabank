@@ -27,9 +27,10 @@ public static class EventIds
         namespaceBytes.CopyTo(input);
         name.CopyTo(input, 16);
 
-#pragma warning disable CA5350 // SHA-1 aqui não é segurança: é o algoritmo definido pela RFC para UUID v5
+        // SHA-1 aqui não é segurança: é o algoritmo que a RFC define para UUID v5 (CA5350 no .NET, S4790 no Sonar)
+#pragma warning disable CA5350, S4790
         var hash = SHA1.HashData(input);
-#pragma warning restore CA5350
+#pragma warning restore CA5350, S4790
 
         hash[6] = (byte)((hash[6] & 0x0F) | 0x50); // versão 5
         hash[8] = (byte)((hash[8] & 0x3F) | 0x80); // variante RFC

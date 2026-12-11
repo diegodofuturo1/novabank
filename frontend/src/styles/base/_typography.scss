@@ -19,7 +19,7 @@ h1 {
   font-size: font-size(xl);
 
   @include mq(md) {
-    font-size: font-size(2xl);
+    font-size: font-size('2xl');
   }
 }
 
@@ -57,7 +57,7 @@ code,
 
 // Valor monetário em destaque (saldo)
 .amount-xl {
-  font-size: font-size(2xl);
+  font-size: font-size('2xl');
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
