@@ -116,6 +116,8 @@ jobs:
           curl -fsS http://localhost:8080/config.json | tee config.json
           grep -qF "\"authAuthority\":\"$AUTHORITY\"" config.json
           curl -fsS http://localhost:8080/accounts/123 | grep -q '<app-root'
+          main=$(curl -fsS http://localhost:8080/ | grep -oE 'main-[A-Za-z0-9_-]{8}\.js' | head -1)
+          curl -fsSI "http://localhost:8080/$main" | grep -qi 'cache-control: public, max-age=31536000, immutable'
           test "$(docker exec web id -u)" != "0"
 
       # 2) Scan: reprova com vulnerabilidade HIGH/CRITICAL que JÁ TEM correção (ignore-unfixed).
