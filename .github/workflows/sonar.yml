@@ -1,11 +1,13 @@
 # Análise estática, cobertura e quality gate no SonarCloud (Fase 5.4).
 # Dois projetos no SonarCloud, um por stack: novabank (.NET, criado pelo import do repositório) e novabank-web
-# (Angular). Cada job espera o resultado do quality gate e falha se ele reprovar. Sem o secret SONAR_TOKEN (ainda não configurado, ou PR vindo
-# de um fork), os jobs são pulados com um aviso. Como ativar: docs/sonarcloud.md.
+# (Angular). Cada job espera o resultado do quality gate e falha se ele reprovar. Sem o secret SONAR_TOKEN, os jobs
+# são pulados com um aviso. Como ativar: docs/sonarcloud.md.
+#
+# Só roda na main: o plano gratuito do SonarCloud analisa apenas o branch principal. Em PRs a análise não é
+# calculada ("Not analyzed"), então o job só gastaria minutos de CI. O gate avisa depois do merge.
 name: sonar
 
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:

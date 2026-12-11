@@ -2575,7 +2575,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <div class="analogy"><b>Analogia:</b> os testes são os exames específicos (sangue, raio-x). O Sonar é o prontuário: junta os resultados, mostra a evolução ao longo do tempo e tem uma regra de alta. O quality gate é essa regra: "só sai se os exames de hoje estiverem bons". Ele não exige que o paciente nunca tenha ficado doente, só que não piore.</div>
 
 <h3>28.1 Como o fluxo funciona</h3>
-<pre><code>PR aberto ──▶ workflow sonar
+<pre><code>merge na main ──▶ workflow sonar (o plano gratuito não analisa PRs)
                │
                ├─ job token: o secret SONAR_TOKEN existe?  não ──▶ pula os outros jobs, com aviso
                │
@@ -2588,8 +2588,8 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
                │              SonarCloud: projeto api   SonarCloud: projeto web
                │                      │                       │
                └──────────────── quality gate (código novo) ──┘
-                                passou? check verde e comentário no PR
-                                reprovou? o job falha (sonar.qualitygate.wait=true)</code></pre>
+                                passou? check verde no commit da main
+                                reprovou? o job falha (sonar.qualitygate.wait=true) e o próximo PR corrige</code></pre>
 
 <h3>28.2 Arquivos principais</h3>
 <table>
@@ -2608,8 +2608,8 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
   <div class="card-head"><h4>Quality gate e "código novo"</h4><span class="badge ok">Em uso — Fase 5.4</span></div>
   <dl>
     <dt>O que é</dt><dd>Um conjunto de condições que decide se a análise "passou". O padrão do SonarCloud (<i>Sonar way</i>) exige no código novo: cobertura ≥ 80%, duplicação ≤ 3%, nota A em bugs, vulnerabilidades e manutenibilidade, e todo <i>security hotspot</i> revisado.</dd>
-    <dt>Por que só o código novo</dt><dd>Num projeto que já existe, exigir 80% de cobertura no código todo travaria tudo no primeiro dia. Olhando só o que mudou (o PR, ou os últimos N dias na <code>main</code>), a dívida antiga não bloqueia ninguém e a nova não entra. É a ideia de "deixar o lugar mais limpo do que encontrou" virando regra.</dd>
-    <dt>No CI</dt><dd><code>sonar.qualitygate.wait=true</code> faz o job esperar o resultado e falhar se o gate reprovar. Com proteção de branch, o PR não pode ser mergeado.</dd>
+    <dt>Por que só o código novo</dt><dd>Num projeto que já existe, exigir 80% de cobertura no código todo travaria tudo no primeiro dia. Olhando só o que mudou (os últimos N dias ou desde a versão anterior na <code>main</code>), a dívida antiga não bloqueia ninguém e a nova não entra. É a ideia de "deixar o lugar mais limpo do que encontrou" virando regra.</dd>
+    <dt>No CI</dt><dd><code>sonar.qualitygate.wait=true</code> faz o job esperar o resultado e falhar se o gate reprovar. Num plano pago, rodando em PRs e com proteção de branch, isso impediria o merge. No plano gratuito só a <code>main</code> é analisada: o gate avisa logo depois do merge.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -2650,9 +2650,9 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <table>
   <tr><th>Item</th><th>Estado</th></tr>
   <tr><td>Cobertura em OpenCover (.NET) e LCOV (front)</td><td>Pronta e conferida localmente.</td></tr>
-  <tr><td>Workflow <code>sonar</code></td><td>Pronto. Pula com aviso enquanto o <code>SONAR_TOKEN</code> não existir.</td></tr>
+  <tr><td>Workflow <code>sonar</code></td><td>Roda só em push na <code>main</code> (e manual). Pula com aviso se o <code>SONAR_TOKEN</code> não existir.</td></tr>
   <tr><td>Organização, projetos e token no SonarCloud</td><td>Feito: projetos <code>novabank</code> (backend, criado pelo import) e <code>novabank-web</code>, Automatic Analysis desligada, secret <code>SONAR_TOKEN</code> no repositório.</td></tr>
-  <tr><td>Primeira análise e quality gate verde</td><td>No PR da Fase 5.4.</td></tr>
+  <tr><td>Primeira análise e quality gate verde</td><td>Backend: OK na <code>main</code> (87,2% de cobertura, 0 bugs, 1 vulnerabilidade). Front: OK na <code>main</code> (87,5% de cobertura, 4 bugs, 0 vulnerabilidades, 10,8% de duplicação), depois de renomear o branch principal de <code>master</code> para <code>main</code>. A primeira análise do branch renomeado ficou <em>Not computed</em> (sem referência de código novo) e falhou; a segunda passou.</td></tr>
   <tr><td>Cobertura atual do front</td><td>89,7% das instruções, 91,9% das linhas.</td></tr>
 </table>
 
@@ -2660,7 +2660,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <ol>
   <li>Rode <code>npm run web:test</code> e abra <code>frontend/coverage/novabank-web/index.html</code>. Ache um arquivo abaixo de 80% e veja quais linhas estão vermelhas.</li>
   <li>Rode o <code>dotnet test</code> com o <code>Format=opencover</code> (como no workflow) num projeto de teste só e abra o <code>coverage.opencover.xml</code>: veja os <code>SequencePoint</code> com <code>vc="0"</code> (linhas não visitadas).</li>
-  <li>Depois de ativar o SonarCloud, abra um PR que adiciona uma função sem teste e veja o gate reprovar pela cobertura do código novo.</li>
+  <li>Depois de um merge na <code>main</code>, abra o painel do projeto no SonarCloud e veja o que entrou como "código novo": cobertura, problemas e duplicação só dessas linhas.</li>
   <li><b>Exercício:</b> abra uma regra do Sonar que apareceu na primeira análise e compare com o analisador do .NET (<code>CAxxxx</code>). Quando as duas dizem a mesma coisa, onde você desligaria uma delas?</li>
 </ol>
 
@@ -2973,6 +2973,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <h2 id="historico">31. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>11/12/2026</td><td>Fase 5.4</td><td>Seção 28 revisada: o plano gratuito do SonarCloud analisa só o branch principal, então o workflow <code>sonar</code> passou a rodar só na <code>main</code>; fluxo, cartão do quality gate, situação e exercício ajustados. Registro do primeiro resultado do backend.</td></tr>
   <tr><td>10/12/2026</td><td>Fase 5.4</td><td>Seção 28 (SonarCloud e quality gate): o fluxo, arquivos, 4 cartões novos (quality gate e código novo, dois scanners, formatos de cobertura, job que depende de um secret opcional) e situação. 2 flashcards de .NET; tabela de ferramentas de teste atualizada; glossário ampliado; status da Fase 5 no mapa. Seções seguintes renumeradas (entrevista 29, glossário 30, histórico 31).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 5.5</td><td>Seção 27 (Teste de mutação): como funciona, o que foi mutado com antes/depois e os buracos encontrados, arquivos, 4 cartões novos (mutação × cobertura, os três diagnósticos de um sobrevivente, Stryker.NET na prática, Stryker JS no Angular) e números. 3 flashcards de .NET; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 28, glossário 29, histórico 30).</td></tr>
   <tr><td>10/12/2026</td><td>Fase 5.3</td><td>Seção 26 (Testes E2E com Playwright): a jornada testada, arquivos, 5 cartões novos (locators e auto-wait, login OIDC com setup e storageState, consistência eventual com toPass, Page Object, o que o E2E encontrou) e números. 3 flashcards; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 27, glossário 28, histórico 29).</td></tr>
