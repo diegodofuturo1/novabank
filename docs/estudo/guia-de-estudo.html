@@ -2690,11 +2690,11 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <table>
   <tr><th>Arquivo</th><th>Para que serve</th></tr>
   <tr><td><code>.github/workflows/images.yml</code></td><td>A matriz das 7 imagens: build, scan com Trivy e publicação no GHCR (só na <code>main</code>).</td></tr>
-  <tr><td><code>frontend/Dockerfile</code></td><td>Imagem do front: Node só no build, nginx sem root na imagem final.</td></tr>
+  <tr><td><code>frontend/Dockerfile</code></td><td>Imagem do front: Node só no build, nginx oficial ajustado para rodar sem root na imagem final. O CI sobe o container e confere <code>/healthz</code>, <code>/config.json</code> e uma rota da SPA.</td></tr>
   <tr><td><code>frontend/nginx/default.conf.template</code></td><td>Servidor do front: rota da SPA, cache dos arquivos com hash e o <code>/config.json</code> gerado do ambiente.</td></tr>
   <tr><td><code>frontend/src/app/core/config/runtime-config.ts</code></td><td>Baixa e valida o <code>/config.json</code> antes de o Angular iniciar.</td></tr>
   <tr><td><code>frontend/public/config.json</code></td><td>Os valores de desenvolvimento (servidos pelo <code>ng serve</code>).</td></tr>
-  <tr><td><code>.trivyignore</code></td><td>Vulnerabilidades aceitas, cada uma com motivo e data para rever (hoje vazio).</td></tr>
+  <tr><td><code>.trivyignore</code></td><td>Vulnerabilidades aceitas, cada uma com motivo e data para rever (hoje, uma: a da <code>glibc</code> nas imagens .NET).</td></tr>
   <tr><td><code>docs/adr/0016-imagens-docker-e-registro.md</code></td><td>As decisões: o que reprova, por que GHCR, por que tag por commit, por que o CD ficou para a Fase 7.</td></tr>
 </table>
 
@@ -2704,7 +2704,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
   <div class="card-head"><h4>Imagem, camadas e cache no CI</h4><span class="badge ok">Em uso — Fase 6.1</span></div>
   <dl>
     <dt>Camadas</dt><dd>Cada instrução do Dockerfile gera uma camada. Se nada que ela usa mudou, o Docker reaproveita a camada do build anterior. Por isso os Dockerfiles copiam primeiro só os <code>.csproj</code> (ou o <code>package-lock.json</code>) e restauram, e só depois copiam o código: mudar uma linha de C# não refaz o restore.</dd>
-    <dt>Multi-stage</dt><dd>O estágio de build tem o SDK do .NET (ou o Node) inteiro. A imagem final só recebe o resultado (<code>COPY --from=build</code>): fica menor e com menos coisa para ter vulnerabilidade. No .NET a base final é <i>chiseled</i> (sem shell, não-root); no front, <code>nginx-unprivileged</code>.</dd>
+    <dt>Multi-stage</dt><dd>O estágio de build tem o SDK do .NET (ou o Node) inteiro. A imagem final só recebe o resultado (<code>COPY --from=build</code>): fica menor e com menos coisa para ter vulnerabilidade. No .NET a base final é <i>chiseled</i> (sem shell, não-root); no front, o nginx oficial ajustado para rodar sem root.</dd>
     <dt>No CI</dt><dd>O runner do GitHub começa vazio a cada execução. <code>cache-from/cache-to: type=gha</code> guarda as camadas no cache do Actions, um escopo por imagem, para o próximo build reaproveitar.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
@@ -2717,6 +2717,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
     <dt>O que reprova</dt><dd>HIGH e CRITICAL <b>com correção disponível</b> (<code>ignore-unfixed: true</code>). Sem correção não há nada a fazer além de esperar, e bloquear por isso travaria todos os PRs sem ganho nenhum.</dd>
     <dt>Por que antes do push</dt><dd>A imagem é montada com <code>load: true</code> (fica no Docker do runner), escaneada, e só então publicada. Uma imagem reprovada nunca chega ao registro.</dd>
     <dt>Exceções</dt><dd>Vão no <code>.trivyignore</code>, uma por linha, com o motivo e uma data para rever. Exceção sem data vira permanente sem ninguém perceber.</dd>
+    <dt>O primeiro scan</dt><dd>Reprovou as 7 imagens. Nas .NET, uma falha da <code>glibc</code> que só escala privilégio via programas <i>setuid</i>: a base chiseled não tem nenhum e roda sem root, e sem <code>apt</code> não há como atualizar. Virou exceção, a rever quando a Microsoft republicar a base. No front, 33 CVEs: a imagem <code>nginx-unprivileged</code> estava parada desde outubro. A troca pela oficial (<code>nginx:1.30-alpine</code>, já com o nginx corrigido) e um <code>apk upgrade</code> no build resolveram. Lição: a imagem base também é uma dependência, e uma variante pouco mantida envelhece rápido.</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -2766,7 +2767,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
   <li>Com o Docker ligado, monte o front: <code>docker build -t novabank/web frontend</code>. Depois rode <code>docker run -p 4200:8080 -e AUTH_AUTHORITY=https://exemplo.dev/realms/x novabank/web</code> e abra <code>http://localhost:4200/config.json</code>: o valor é o que você passou.</li>
   <li>Rode <code>docker history novabank/web</code> e veja as camadas e o tamanho de cada uma. Compare com o tamanho da imagem <code>node:24-alpine</code> do estágio de build.</li>
   <li>Instale o Trivy e rode <code>trivy image novabank/web</code> sem filtro de severidade. Quantas CVEs aparecem? Quantas têm correção?</li>
-  <li><b>Exercício:</b> troque a base do front por <code>nginx:1.30</code> (Debian, com root) e rode o Trivy de novo. Por que a lista muda tanto?</li>
+  <li><b>Exercício:</b> troque a base do front por <code>nginx:1.30</code> (Debian) e rode o Trivy de novo. Por que a lista muda tanto? E o que acontece se você tirar o <code>USER 101</code> do Dockerfile?</li>
 </ol>
 
 <!-- ============================================================ -->

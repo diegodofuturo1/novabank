@@ -16,14 +16,17 @@ COPY . .
 RUN npx ng build
 
 # ---------- Estágio 2: runtime ----------
-# nginx-unprivileged: roda como usuário não-root e escuta na 8080 (portas abaixo de 1024 exigem root)
-FROM nginxinc/nginx-unprivileged:1.30-alpine AS runtime
-
-# A tag da imagem base é republicada de tempos em tempos, mas os pacotes do Alpine recebem correção antes.
-# O upgrade aplica as correções de segurança já disponíveis (o Trivy do CI reprova o que tiver correção).
-# Precisa de root só para isso; depois volta ao usuário sem privilégio da imagem (uid 101).
-USER root
-RUN apk upgrade --no-cache
+# nginx oficial (Alpine), ajustado para rodar sem root. A variante nginx-unprivileged demorava a receber as
+# correções do nginx; a oficial é republicada logo. O que muda para rodar sem root:
+# - escuta na 8080 (portas abaixo de 1024 exigem root): está no default.conf.template;
+# - o arquivo de PID vai para /tmp e sai a diretiva "user" (só faz sentido quando o processo nasce como root);
+# - o usuário nginx (uid 101) passa a poder gravar o cache e o conf.d (onde o template é gerado ao subir).
+# O apk upgrade aplica as correções de segurança dos pacotes do Alpine já disponíveis (o Trivy do CI
+# reprova o que tiver correção).
+FROM nginx:1.30-alpine AS runtime
+RUN apk upgrade --no-cache \
+    && sed -i -e 's|^pid .*|pid /tmp/nginx.pid;|' -e '/^user /d' /etc/nginx/nginx.conf \
+    && chown -R nginx:nginx /var/cache/nginx /etc/nginx/conf.d
 USER 101
 
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template

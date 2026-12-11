@@ -103,6 +103,21 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
+      # Só o front sobe sozinho (os serviços precisam de banco, Kafka...). Prova que o nginx inicia sem root
+      # e que o /config.json sai da variável de ambiente.
+      - name: Smoke test (web)
+        if: matrix.name == 'web'
+        env:
+          AUTHORITY: https://login.exemplo.dev/realms/novabank
+        run: |
+          trap 'docker logs web' EXIT
+          docker run -d --name web -p 8080:8080 -e AUTH_AUTHORITY="$AUTHORITY" "$IMAGE:${{ steps.meta.outputs.version }}"
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          curl -fsS http://localhost:8080/config.json | tee config.json
+          grep -qF "\"authAuthority\":\"$AUTHORITY\"" config.json
+          curl -fsS http://localhost:8080/accounts/123 | grep -q '<app-root'
+          test "$(docker exec web id -u)" != "0"
+
       # 2) Scan: reprova com vulnerabilidade HIGH/CRITICAL que JÁ TEM correção (ignore-unfixed).
       # Sem correção não há o que fazer além de esperar; essas aparecem no relatório, mas não bloqueiam.
       # Action fixada por commit (não por tag): em 2026 tags desta action foram sequestradas para
