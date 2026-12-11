@@ -1,5 +1,6 @@
 # Build + testes dos serviços .NET.
-# Versão inicial (Fase 1). Na Fase 6 ganha filtros por serviço, cobertura no Sonar, imagens e deploy.
+# Versão inicial (Fase 1). A análise do Sonar fica no workflow sonar (Fase 5.4). Na Fase 6 ganha filtros por serviço,
+# imagens e deploy.
 name: dotnet
 
 on:

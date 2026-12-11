@@ -130,6 +130,7 @@
     <li><a href="#fase5-2">O que foi feito na Fase 5.2: Testes de contrato (Pact)</a></li>
     <li><a href="#fase5-3">O que foi feito na Fase 5.3: Testes E2E com Playwright</a></li>
     <li><a href="#fase5-5">O que foi feito na Fase 5.5: Teste de mutação (Stryker)</a></li>
+    <li><a href="#fase5-4">O que foi feito na Fase 5.4: SonarCloud e quality gate</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -154,7 +155,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 2 — Angular</b>SPA, Signals, Sass</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
-  <div class="phase"><span class="badge plan">Em andamento (5.1 ✓ 5.2 ✓)</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
+  <div class="phase"><span class="badge ok">Concluída</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 8 — Observabilidade</b>OpenTelemetry, Grafana</div>
@@ -798,6 +799,7 @@ npm run infra:reset   # para e APAGA volumes</code></pre></dd>
         <tr><td>Vitest + Angular Testing Library</td><td>Unitário Angular</td><td>Componentes, diretivas, pipes, stores e interceptors (73 testes na Fase 2)</td></tr>
         <tr><td>Playwright</td><td>E2E</td><td>Login no Keycloak → depósito → transferência → extrato e notificação dos dois lados, mais a recusa do antifraude, num Chrome de verdade contra a stack inteira (seção 26)</td></tr>
         <tr><td>Stryker.NET + Stryker JS</td><td>Mutação</td><td>Estraga as regras de negócio de propósito e confere se algum teste percebe: Domains, antifraude e regras puras do front, mínimo de 90% (seção 27)</td></tr>
+        <tr><td>SonarCloud</td><td>Análise estática</td><td>Bugs, vulnerabilidades, duplicação e cobertura acumulados; quality gate no código novo decide se o PR passa (seção 28)</td></tr>
         <tr><td>k6</td><td>Carga</td><td>Milhares de transferências por segundo (Fase 10)</td></tr>
       </table></dd>
     <dt>Conceitos-chave</dt><dd>Padrão AAA (Arrange, Act, Assert), mocks vs stubs vs fakes, cobertura de código, TDD, testes determinísticos.</dd>
@@ -2568,7 +2570,102 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">28. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase5-4">28. O que foi feito na Fase 5.4: SonarCloud e quality gate</h2>
+<p>Cada tipo de teste das fases anteriores responde a uma pergunta específica. O SonarCloud junta tudo num <b>painel acumulado</b>: quanto do código novo está coberto, se há duplicação, bugs prováveis, vulnerabilidades e trechos sensíveis de segurança. Ele também dá um critério único de "pode mergear": o <b>quality gate</b>.</p>
+<div class="analogy"><b>Analogia:</b> os testes são os exames específicos (sangue, raio-x). O Sonar é o prontuário: junta os resultados, mostra a evolução ao longo do tempo e tem uma regra de alta. O quality gate é essa regra: "só sai se os exames de hoje estiverem bons". Ele não exige que o paciente nunca tenha ficado doente, só que não piore.</div>
+
+<h3>28.1 Como o fluxo funciona</h3>
+<pre><code>PR aberto ──▶ workflow sonar
+               │
+               ├─ job token: o secret SONAR_TOKEN existe?  não ──▶ pula os outros jobs, com aviso
+               │
+               ├─ job dotnet                              job web
+               │   sonarscanner begin                      npm ci
+               │   dotnet build   ◀─ analisa cada projeto  npm run test:ci  ──▶ lcov.info
+               │   dotnet test    ──▶ coverage.opencover   sonarqube-scan-action
+               │   sonarscanner end ──┐                       │
+               │                      ▼                       ▼
+               │              SonarCloud: projeto api   SonarCloud: projeto web
+               │                      │                       │
+               └──────────────── quality gate (código novo) ──┘
+                                passou? check verde e comentário no PR
+                                reprovou? o job falha (sonar.qualitygate.wait=true)</code></pre>
+
+<h3>28.2 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>.github/workflows/sonar.yml</code></td><td>Os três jobs: checagem do token, análise do .NET e análise do front.</td></tr>
+  <tr><td><code>frontend/sonar-project.properties</code></td><td>Config do projeto do front: o que é código, o que é teste, onde está a cobertura.</td></tr>
+  <tr><td><code>dotnet-tools.json</code></td><td>Ganhou o <code>dotnet-sonarscanner</code> (versão fixa, como o Stryker).</td></tr>
+  <tr><td><code>frontend/angular.json</code></td><td>Reporter <code>lcovonly</code> na cobertura, formato que o Sonar lê.</td></tr>
+  <tr><td><code>docs/sonarcloud.md</code></td><td>Passo a passo para ativar (organização, projetos, Automatic Analysis, token).</td></tr>
+  <tr><td><code>docs/adr/0015-sonarcloud-quality-gate.md</code></td><td>As decisões: dois projetos, cobertura com integração, gate só no código novo.</td></tr>
+</table>
+
+<h3>28.3 Conceitos novos explicados</h3>
+
+<div class="card" data-id="quality-gate">
+  <div class="card-head"><h4>Quality gate e "código novo"</h4><span class="badge ok">Em uso — Fase 5.4</span></div>
+  <dl>
+    <dt>O que é</dt><dd>Um conjunto de condições que decide se a análise "passou". O padrão do SonarCloud (<i>Sonar way</i>) exige no código novo: cobertura ≥ 80%, duplicação ≤ 3%, nota A em bugs, vulnerabilidades e manutenibilidade, e todo <i>security hotspot</i> revisado.</dd>
+    <dt>Por que só o código novo</dt><dd>Num projeto que já existe, exigir 80% de cobertura no código todo travaria tudo no primeiro dia. Olhando só o que mudou (o PR, ou os últimos N dias na <code>main</code>), a dívida antiga não bloqueia ninguém e a nova não entra. É a ideia de "deixar o lugar mais limpo do que encontrou" virando regra.</dd>
+    <dt>No CI</dt><dd><code>sonar.qualitygate.wait=true</code> faz o job esperar o resultado e falhar se o gate reprovar. Com proteção de branch, o PR não pode ser mergeado.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="sonar-scanners">
+  <div class="card-head"><h4>Dois scanners, dois projetos</h4><span class="badge ok">Em uso — Fase 5.4</span></div>
+  <dl>
+    <dt>SonarScanner for .NET</dt><dd>Não lê os arquivos soltos: ele se <b>pendura no build</b>. O <code>begin</code> instala alvos do MSBuild, o <code>dotnet build</code> roda os analisadores do Sonar em cada projeto com as informações de tipo do compilador, e o <code>end</code> junta tudo e envia. Por isso ele analisa C# melhor que um scanner genérico.</dd>
+    <dt>Scanner genérico</dt><dd>Para TypeScript não há build para se pendurar: ele lê os arquivos de <code>src/</code> conforme o <code>sonar-project.properties</code>.</dd>
+    <dt>Por que separar</dt><dd>Um projeto só exigiria usar o scanner genérico também para o C#, perdendo a análise do build. Além disso, cada stack fica com seu próprio placar.</dd>
+    <dt>Workflow à parte</dt><dd>Durante a análise, o scanner desliga o <code>TreatWarningsAsErrors</code> para conseguir coletar os problemas. O build estrito continua no workflow <code>dotnet</code>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="formatos-cobertura">
+  <div class="card-head"><h4>Formatos de cobertura (Cobertura, OpenCover, LCOV)</h4><span class="badge ok">Em uso — Fase 5.4</span></div>
+  <dl>
+    <dt>O problema</dt><dd>Quem mede a cobertura (coverlet, Vitest/istanbul) não é quem a mostra (Sonar, Codecov). Os dois precisam combinar um formato de arquivo.</dd>
+    <dt>.NET</dt><dd>O coverlet gera vários formatos. O Sonar de C# lê <b>OpenCover</b>, pedido com <code>-- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover</code> no <code>dotnet test</code>.</dd>
+    <dt>Front</dt><dd>O Sonar de JS/TS lê <b>LCOV</b> (<code>lcov.info</code>), ligado com <code>coverageReporters: ["html", "lcovonly", "text-summary"]</code> no <code>angular.json</code>.</dd>
+    <dt>Qual cobertura</dt><dd>Unitários <b>e</b> integração. Application, Infrastructure e Api são protegidas pelos testes de integração: medir só os unitários mostraria um número falso, o mesmo motivo de essas camadas terem ficado fora da mutação.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="secret-opcional">
+  <div class="card-head"><h4>Job que depende de um secret que pode não existir</h4><span class="badge ok">Em uso — Fase 5.4</span></div>
+  <dl>
+    <dt>O problema</dt><dd>Sem o <code>SONAR_TOKEN</code> (conta ainda não criada, ou PR vindo de um fork, que não recebe secrets), o job falharia e deixaria todo PR vermelho.</dd>
+    <dt>A limitação</dt><dd>O GitHub Actions não deixa ler <code>secrets</code> no <code>if:</code> de um job.</dd>
+    <dt>A solução</dt><dd>Um job pequeno (<code>token</code>) lê o secret numa variável de ambiente, publica um <i>output</i> <code>enabled</code> e emite um <code>::warning::</code>. Os outros jobs usam <code>needs: token</code> e <code>if: needs.token.outputs.enabled == 'true'</code>: aparecem como "pulados", não como falha.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>28.4 Situação</h3>
+<table>
+  <tr><th>Item</th><th>Estado</th></tr>
+  <tr><td>Cobertura em OpenCover (.NET) e LCOV (front)</td><td>Pronta e conferida localmente.</td></tr>
+  <tr><td>Workflow <code>sonar</code></td><td>Pronto. Pula com aviso enquanto o <code>SONAR_TOKEN</code> não existir.</td></tr>
+  <tr><td>Organização, projetos e token no SonarCloud</td><td>Feito: projetos <code>novabank</code> (backend, criado pelo import) e <code>novabank-web</code>, Automatic Analysis desligada, secret <code>SONAR_TOKEN</code> no repositório.</td></tr>
+  <tr><td>Primeira análise e quality gate verde</td><td>No PR da Fase 5.4.</td></tr>
+  <tr><td>Cobertura atual do front</td><td>89,7% das instruções, 91,9% das linhas.</td></tr>
+</table>
+
+<h3>28.5 Como explorar sozinho</h3>
+<ol>
+  <li>Rode <code>npm run web:test</code> e abra <code>frontend/coverage/novabank-web/index.html</code>. Ache um arquivo abaixo de 80% e veja quais linhas estão vermelhas.</li>
+  <li>Rode o <code>dotnet test</code> com o <code>Format=opencover</code> (como no workflow) num projeto de teste só e abra o <code>coverage.opencover.xml</code>: veja os <code>SequencePoint</code> com <code>vc="0"</code> (linhas não visitadas).</li>
+  <li>Depois de ativar o SonarCloud, abra um PR que adiciona uma função sem teste e veja o gate reprovar pela cobertura do código novo.</li>
+  <li><b>Exercício:</b> abra uma regra do Sonar que apareceu na primeira análise e compare com o analisador do .NET (<code>CAxxxx</code>). Quando as duas dizem a mesma coisa, onde você desligaria uma delas?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">29. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -2668,6 +2765,11 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <details class="qa"><summary>Onde vale (e onde não vale) rodar teste de mutação?</summary>
 <p>Vale onde os testes unitários são a proteção de verdade: regras de domínio, cálculos, validações, regras antifraude. Ali cada mutante roda em milissegundos. Não vale em camadas protegidas por testes de integração (repositórios, DI, pipeline HTTP): rodar containers uma vez por mutante é inviável, e com só os unitários o placar mostra falsos sobreviventes. Mede o tipo de teste, não a qualidade. No CI, coloco um mínimo (90%) em vez de exigir 100%, e cada sobrevivente novo é lido antes de decidir entre escrever teste ou marcar como equivalente.</p></details>
 
+<details class="qa"><summary>O que é um quality gate e por que olhar só o código novo?</summary>
+<p>É o conjunto de condições que decide se a análise passou: no padrão do SonarCloud, cobertura ≥ 80%, duplicação ≤ 3% e nota A em bugs, vulnerabilidades e manutenibilidade, tudo medido nas linhas novas. Olhar só o código novo torna o gate aplicável a um projeto que já existe: a dívida antiga não trava ninguém, e a nova não entra. No CI uso <code>sonar.qualitygate.wait=true</code>, então o job falha se o gate reprovar e a proteção de branch impede o merge.</p></details>
+<details class="qa"><summary>Como você mede cobertura num projeto .NET com testes de integração?</summary>
+<p>Com o coverlet no <code>dotnet test</code>, rodando unitários <b>e</b> integração juntos (Testcontainers), e gerando OpenCover, que é o formato que o Sonar de C# lê. Somar as duas camadas importa: repositórios, DI e pipeline HTTP só são exercitados pela integração, então medir só os unitários mostraria um número enganosamente baixo nessas camadas. E cobertura alta não basta: para saber se os testes conferem alguma coisa, uso teste de mutação nas regras de negócio.</p></details>
+
 <h3>Mensageria e Arquitetura</h3>
 <details class="qa"><summary>Quando usar Kafka e quando usar RabbitMQ?</summary>
 <p>Use o Kafka para <b>eventos</b>: alto volume, vários consumidores independentes, replay e ordem por chave. Use o RabbitMQ para <b>tarefas e comandos</b>: roteamento flexível, retry, DLQ e consumo competitivo. Veja o ADR-0003.</p></details>
@@ -2756,7 +2858,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">29. Glossário rápido</h2>
+<h2 id="glossario">30. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -2862,12 +2964,16 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
   <tr><td>Mutante (morto / sobrevivente)</td><td>Uma alteração no código. Morto: algum teste falhou. Sobrevivente: todos passaram, e a linha não está protegida.</td></tr>
   <tr><td>Mutante equivalente</td><td>Alteração que não muda o comportamento; nenhum teste pode matá-la. Marca-se na linha, com o motivo.</td></tr>
   <tr><td>Mutation score</td><td>Mortos ÷ (mortos + sobreviventes + sem cobertura).</td></tr>
+  <tr><td>Quality gate</td><td>Condições que decidem se uma análise do Sonar passou (cobertura, duplicação, ratings), normalmente medidas só no código novo.</td></tr>
+  <tr><td>Security hotspot</td><td>Trecho sensível de segurança (criptografia, regex, CORS…) que não é necessariamente um bug, mas precisa ser revisado por uma pessoa.</td></tr>
+  <tr><td>OpenCover / LCOV</td><td>Formatos de arquivo de cobertura: OpenCover para .NET, LCOV para JS/TS. Quem mede e quem mostra precisam combinar o formato.</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">30. Histórico de atualizações</h2>
+<h2 id="historico">31. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>10/12/2026</td><td>Fase 5.4</td><td>Seção 28 (SonarCloud e quality gate): o fluxo, arquivos, 4 cartões novos (quality gate e código novo, dois scanners, formatos de cobertura, job que depende de um secret opcional) e situação. 2 flashcards de .NET; tabela de ferramentas de teste atualizada; glossário ampliado; status da Fase 5 no mapa. Seções seguintes renumeradas (entrevista 29, glossário 30, histórico 31).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 5.5</td><td>Seção 27 (Teste de mutação): como funciona, o que foi mutado com antes/depois e os buracos encontrados, arquivos, 4 cartões novos (mutação × cobertura, os três diagnósticos de um sobrevivente, Stryker.NET na prática, Stryker JS no Angular) e números. 3 flashcards de .NET; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 28, glossário 29, histórico 30).</td></tr>
   <tr><td>10/12/2026</td><td>Fase 5.3</td><td>Seção 26 (Testes E2E com Playwright): a jornada testada, arquivos, 5 cartões novos (locators e auto-wait, login OIDC com setup e storageState, consistência eventual com toPass, Page Object, o que o E2E encontrou) e números. 3 flashcards; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 27, glossário 28, histórico 29).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 5.2</td><td>Seção 25 (Testes de contrato): o fluxo do contrato, o que cada API cobre, arquivos, 5 cartões novos (contratos dirigidos pelo consumidor, provider states, Kestrel no teste, eventos do lado do consumidor, armadilhas) e números. 3 flashcards de .NET e 1 de Angular; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 26, glossário 27, histórico 28).</td></tr>

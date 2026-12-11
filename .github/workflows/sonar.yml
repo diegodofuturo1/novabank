@@ -1,0 +1,130 @@
+# Análise estática, cobertura e quality gate no SonarCloud (Fase 5.4).
+# Dois projetos no SonarCloud, um por stack: novabank (.NET, criado pelo import do repositório) e novabank-web
+# (Angular). Cada job espera o resultado do quality gate e falha se ele reprovar. Sem o secret SONAR_TOKEN (ainda não configurado, ou PR vindo
+# de um fork), os jobs são pulados com um aviso. Como ativar: docs/sonarcloud.md.
+name: sonar
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SONAR_HOST_URL: https://sonarcloud.io
+  SONAR_ORGANIZATION: diegodofuturo1
+
+jobs:
+  # Secrets não podem ser lidos no `if` de um job: este job olha o token e diz aos outros se devem rodar
+  token:
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=SonarCloud desligado::Secret SONAR_TOKEN não configurado. Veja docs/sonarcloud.md."
+          fi
+
+  dotnet:
+    needs: token
+    if: needs.token.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      # Histórico completo: o Sonar usa o blame para saber o que é "código novo"
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # O scanner roda em Java
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Restaurar ferramentas (SonarScanner for .NET)
+        run: dotnet tool restore
+
+      # O scanner se "pendura" no build: entre o begin e o end, cada projeto compilado é analisado.
+      # scanAll=false: só os projetos .NET (o front é o outro projeto). Migrations são geradas pelo EF Core.
+      - name: Início da análise
+        run: >-
+          dotnet sonarscanner begin
+          /k:"diegodofuturo1_novabank"
+          /n:"NovaBank API"
+          /o:"$SONAR_ORGANIZATION"
+          /d:sonar.host.url="$SONAR_HOST_URL"
+          /d:sonar.token="$SONAR_TOKEN"
+          /d:sonar.scanner.scanAll=false
+          /d:sonar.exclusions="**/Migrations/**"
+          /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml"
+          /d:sonar.cs.vstest.reportsPaths="TestResults/**/*.trx"
+          /d:sonar.qualitygate.wait=true
+
+      - name: Build
+        run: dotnet build NovaBank.slnx -c Release
+
+      # Unitários + integração (Testcontainers): a cobertura que conta é a soma das duas camadas
+      - name: Testes com cobertura (OpenCover)
+        run: >-
+          dotnet test NovaBank.slnx --no-build -c Release
+          --collect:"XPlat Code Coverage" --results-directory ./TestResults
+          --logger trx
+          -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+
+      - name: Fim da análise (envia e espera o quality gate)
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+
+  web:
+    needs: token
+    if: needs.token.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes com cobertura (LCOV)
+        run: npm run test:ci
+
+      # Lê frontend/sonar-project.properties
+      - name: Análise e quality gate
+        uses: SonarSource/sonarqube-scan-action@v8
+        with:
+          projectBaseDir: frontend
+          args: -Dsonar.qualitygate.wait=true
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
