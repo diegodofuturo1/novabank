@@ -65,6 +65,8 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | 5.3  | [Testes E2E](tests/e2e): Playwright com login no Keycloak, transferência concluída e recusada, extrato e notificação               | ✅     |
 | 5.4  | [SonarCloud](docs/sonarcloud.md): análise estática e quality gate no código novo, cobertura de unitários + integração              | ✅     |
 | 5.5  | [Teste de mutação](tests/mutation): Stryker.NET nos Domains e no antifraude, Stryker JS nas regras puras do front, mínimo de 90%   | ✅     |
+| 6    | CI/CD: imagens publicadas, CI por serviço, versionamento automático (o deploy entra na Fase 7)                                     | 🚧     |
+| 6.1  | [Imagens Docker](docs/adr/0016-imagens-docker-e-registro.md): 7 imagens, scan com Trivy, publicação no GHCR                        | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 

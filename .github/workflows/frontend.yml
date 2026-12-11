@@ -1,5 +1,6 @@
 # Lint + testes + build do frontend Angular.
-# Versão inicial (Fase 2). Na Fase 6 ganha Lighthouse CI, publicação de imagem e deploy.
+# Versão inicial (Fase 2). A imagem do front é montada e publicada pelo workflow images (Fase 6.1); o deploy entra
+# na Fase 7.
 name: frontend
 
 on:

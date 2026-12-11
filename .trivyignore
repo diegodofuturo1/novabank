@@ -1,0 +1,3 @@
+# Vulnerabilidades aceitas no scan das imagens (workflow images, Fase 6.1).
+# Uma por linha, sempre com o motivo e uma data para rever. Exemplo:
+#   CVE-2026-12345  # só afeta o modo X, que não usamos; rever em 2027-03
