@@ -1,0 +1,64 @@
+{{- if .Values.infra.enabled }}
+{{- $c := .Values.infra.rabbitmq }}
+# RabbitMQ: as filas de comandos do Notifications (e-mail, push), com retry e dead letter.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  labels:
+    {{- include "novabank.labels" (list . "rabbitmq") | nindent 4 }}
+spec:
+  selector:
+    {{- include "novabank.selectorLabels" (list . "rabbitmq") | nindent 4 }}
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: amqp
+    - name: management
+      port: 15672
+      targetPort: management
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+  labels:
+    {{- include "novabank.labels" (list . "rabbitmq") | nindent 4 }}
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "novabank.selectorLabels" (list . "rabbitmq") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "novabank.labels" (list . "rabbitmq") | nindent 8 }}
+    spec:
+      # Sem isto, RABBITMQ_PORT=tcp://... (a variável automática do Service) confunde a imagem do RabbitMQ
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: rabbitmq
+          image: {{ $c.image }}
+          ports:
+            - name: amqp
+              containerPort: 5672
+            - name: management
+              containerPort: 15672
+          env:
+            {{- include "novabank.secretEnv" (list "RABBITMQ_DEFAULT_USER" "rabbitmq-user") | nindent 12 }}
+            {{- include "novabank.secretEnv" (list "RABBITMQ_DEFAULT_PASS" "rabbitmq-password") | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ['rabbitmq-diagnostics', '-q', 'ping']
+            periodSeconds: 10
+            timeoutSeconds: 10
+          resources:
+            {{- toYaml $c.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+  volumeClaimTemplates:
+    {{- include "novabank.volumeClaim" (list . $c.storage) | nindent 4 }}
+{{- end }}

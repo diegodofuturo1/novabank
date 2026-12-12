@@ -1,0 +1,24 @@
+dependencies:
+- name: novabank-service
+  repository: file://../novabank-service
+  version: 0.1.0
+- name: novabank-service
+  repository: file://../novabank-service
+  version: 0.1.0
+- name: novabank-service
+  repository: file://../novabank-service
+  version: 0.1.0
+- name: novabank-service
+  repository: file://../novabank-service
+  version: 0.1.0
+- name: novabank-service
+  repository: file://../novabank-service
+  version: 0.1.0
+- name: novabank-service
+  repository: file://../novabank-service
+  version: 0.1.0
+- name: novabank-service
+  repository: file://../novabank-service
+  version: 0.1.0
+digest: sha256:de082b57ef516d35328691ed5bb162896a63e0401fafc16c32dd3889c270f642
+generated: "2026-12-12T00:55:12.2751756-03:00"

@@ -1,0 +1,104 @@
+# Valores padrão de um serviço. O umbrella chart (../novabank/values.yaml) sobrescreve por serviço.
+
+# Preenchido pelo umbrella (global.imageRegistry, global.imageTag, global.hosts...)
+global: {}
+
+image:
+  # Ex.: ghcr.io/diegodofuturo1/novabank-accounts-api
+  repository: ''
+  # Pode usar {{ }}: no umbrella, a tag vem de global.imageTag (o CI troca pela imagem que acabou de construir)
+  tag: '{{ .Values.global.imageTag | default "latest" }}'
+  # IfNotPresent: usa a imagem que já está no nó. No kind do CI a imagem é carregada direto no nó (kind load).
+  pullPolicy: IfNotPresent
+
+# Se o registro for privado: o nome de um Secret do tipo docker-registry (kubectl create secret docker-registry)
+imagePullSecrets: []
+
+replicaCount: 1
+
+# Porta do container. As imagens .NET e a do front escutam na 8080 (sem root, não podem usar a 80).
+port: 8080
+
+# Service (ClusterIP): o nome DNS estável do serviço dentro do cluster (http://<nome>:8080).
+# O worker não recebe requisições: service.enabled=false.
+service:
+  enabled: true
+  port: 8080
+
+# Configuração não secreta → ConfigMap, carregado como variáveis de ambiente (envFrom).
+# A convenção do .NET: "Kafka__BootstrapServers" vira a chave Kafka:BootstrapServers.
+config: {}
+
+# Variáveis lidas de um Secret: NOME_DA_VARIAVEL: { secret: <nome do Secret>, key: <chave> }.
+# Elas são declaradas antes das de "env", então "env" pode usá-las com $(NOME_DA_VARIAVEL).
+secretEnv: {}
+
+# Variáveis montadas aqui, que podem referenciar as de secretEnv. Ex.: uma connection string com a senha:
+#   ConnectionStrings__AccountsDb: Host=postgres;...;Password=$(POSTGRES_PASSWORD)
+# O Kubernetes troca $(POSTGRES_PASSWORD) pelo valor ao criar o container: a senha não aparece no chart.
+env: {}
+
+# Sondas: o Kubernetes usa para decidir se reinicia o container (liveness), se manda tráfego (readiness)
+# e quanto esperar a aplicação subir antes de começar a julgar (startup).
+probes:
+  enabled: true
+  # Processo vivo? Não consulta dependências: se o banco cair, reiniciar a API não resolve nada.
+  liveness:
+    path: /health/live
+  # Pronto para receber tráfego? Consulta as dependências (banco, broker). Falhou: sai do Service, sem reiniciar.
+  readiness:
+    path: /health/ready
+  # Enquanto a startup não passa, as outras duas nem começam. Aqui: até 30 × 2s = 60s para subir.
+  startup:
+    path: /health/live
+    failureThreshold: 30
+    periodSeconds: 2
+
+# requests: o que o scheduler reserva no nó (garantido). limits: o teto.
+# Memória acima do limite → o container é morto (OOMKilled). CPU acima do limite → só fica mais lento (throttling).
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 384Mi
+
+# Atualização sem indisponibilidade: sobe o pod novo (maxSurge 1), espera ficar pronto e só então
+# derruba o antigo (maxUnavailable 0).
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+
+# Sistema de arquivos da imagem somente leitura: um invasor não consegue gravar binários nem alterar a
+# configuração. As pastas em que a aplicação precisa escrever viram volumes temporários (emptyDir).
+readOnlyRootFilesystem: true
+writablePaths:
+  - /tmp
+
+# Containers que rodam antes da aplicação, em ordem (ex.: esperar o banco). Lista no formato do Kubernetes.
+initContainers: []
+
+# Usuário sem privilégios. As imagens já rodam sem root; aqui o cluster confere e recusa subir o pod se a
+# imagem tentar rodar como root. O UID é explícito porque o Kubernetes só consegue conferir um número:
+# 1654 é o usuário "app" das imagens .NET da Microsoft; o front usa 101 (o usuário nginx).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1654
+  runAsGroup: 1654
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+
+# Tempo para terminar as requisições em andamento quando o pod é desligado (SIGTERM → espera → SIGKILL)
+terminationGracePeriodSeconds: 30
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

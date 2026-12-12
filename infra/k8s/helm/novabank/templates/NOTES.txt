@@ -1,0 +1,10 @@
+NovaBank instalado no namespace {{ .Release.Namespace }}.
+
+  App:       {{ .Values.global.scheme }}://{{ .Values.global.hosts.app }}
+{{- if .Values.infra.enabled }}
+  Keycloak:  {{ .Values.global.scheme }}://{{ .Values.global.hosts.auth }}/admin
+  E-mails:   {{ .Values.global.scheme }}://{{ .Values.global.hosts.mail }}
+{{- end }}
+
+Acompanhar a subida:   kubectl get pods -n {{ .Release.Namespace }} -w
+Logs de um serviço:    kubectl logs -n {{ .Release.Namespace }} deploy/transfers-api -f

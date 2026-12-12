@@ -1,6 +1,8 @@
 # Keycloak: realm `novabank` como código
 
-`novabank-realm.json` é importado automaticamente na **primeira** subida do Keycloak (`start-dev --import-realm`).
+`novabank-realm.json` é importado automaticamente na **primeira** subida do Keycloak (`start-dev --import-realm`), tanto no
+docker compose (`infra/docker`) quanto no Kubernetes (o chart lê o arquivo daqui e monta num ConfigMap). Por isso ele mora
+dentro do chart: o Helm só enxerga arquivos da pasta do próprio chart.
 Se o realm já existe, a importação é ignorada: o banco do Keycloak é a fonte da verdade a partir daí.
 
 ## O que o realm define
@@ -25,7 +27,8 @@ Senha de todos: `Senha@123` (apenas ambiente local).
 | `bruno` | customer        | 111.444.777-35 |
 | `carla` | customer, admin | 390.533.447-05 |
 
-Console de administração: http://localhost:8080/admin (usuário/senha em `infra/docker/.env`).
+Console de administração: http://localhost:8080/admin no compose (usuário/senha em `infra/docker/.env`) ou
+http://auth.novabank.localhost/admin no cluster (`credentials` em `infra/k8s/helm/novabank/values.yaml`).
 
 ## Alterei o JSON: como reimportar?
 
@@ -33,6 +36,9 @@ Console de administração: http://localhost:8080/admin (usuário/senha em `infr
 2. `docker compose -f infra/docker/docker-compose.infra.yml --env-file infra/docker/.env restart keycloak`
 
 O realm é recriado a partir do arquivo. Para começar tudo do zero (todos os bancos): `npm run infra:reset && npm run infra:up`.
+
+No Kubernetes, o `helm upgrade` com o JSON alterado já recria o pod do Keycloak (o hash do arquivo está no pod), mas a
+importação continua ignorando um realm existente: apague o realm no console antes, ou recrie o cluster (`npm run k8s:down`).
 
 ## Editando o JSON
 

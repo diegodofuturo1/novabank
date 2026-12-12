@@ -6,7 +6,9 @@ obj
 .angular
 package-lock.json
 **/*.cs
-infra/docker/keycloak/*.json
+infra/k8s/helm/novabank/files/keycloak/*.json
+# Templates do Helm não são YAML puro ({{ }}): o Prettier quebraria a sintaxe
+infra/k8s/helm/*/templates/
 # Gerados a partir do contrato OpenAPI (npm run api:generate)
 frontend/src/app/core/api/*.schema.ts
 frontend/openapi/

@@ -1,0 +1,41 @@
+apiVersion: v2
+name: novabank
+description: >-
+  O NovaBank inteiro num release: os 7 serviços (o chart ../novabank-service, uma vez por serviço) e, para
+  ambientes locais e de CI, a infraestrutura (bancos, brokers, Keycloak, Mailpit).
+type: application
+version: 0.1.0
+appVersion: '0.5.0'
+
+# Umbrella chart: um chart "guarda-chuva" que só junta outros. O mesmo chart de serviço entra sete vezes, cada
+# uma com um alias: o alias é o nome do serviço e a chave dos seus valores em values.yaml.
+# Depois de mudar esta lista: helm dependency update infra/k8s/helm/novabank
+dependencies:
+  - name: novabank-service
+    alias: accounts-api
+    version: 0.1.0
+    repository: file://../novabank-service
+  - name: novabank-service
+    alias: transfers-api
+    version: 0.1.0
+    repository: file://../novabank-service
+  - name: novabank-service
+    alias: statement-api
+    version: 0.1.0
+    repository: file://../novabank-service
+  - name: novabank-service
+    alias: notifications-api
+    version: 0.1.0
+    repository: file://../novabank-service
+  - name: novabank-service
+    alias: fraud-worker
+    version: 0.1.0
+    repository: file://../novabank-service
+  - name: novabank-service
+    alias: gateway
+    version: 0.1.0
+    repository: file://../novabank-service
+  - name: novabank-service
+    alias: web
+    version: 0.1.0
+    repository: file://../novabank-service

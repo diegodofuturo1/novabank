@@ -1,0 +1,129 @@
+{{- if not .Values.image.repository }}
+{{- fail (printf "%s: image.repository é obrigatório" (include "novabank-service.name" .)) }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "novabank-service.name" . }}
+  labels:
+    {{- include "novabank-service.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: 3
+  strategy:
+    {{- toYaml .Values.strategy | nindent 4 }}
+  selector:
+    matchLabels:
+      {{- include "novabank-service.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "novabank-service.labels" . | nindent 8 }}
+      annotations:
+        # Mudou o ConfigMap? O hash muda, o template do pod muda e o Kubernetes recria os pods.
+        # Sem isso, a configuração nova só valeria no próximo restart.
+        checksum/config: {{ toYaml .Values.config | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      # A aplicação não fala com a API do Kubernetes: sem token montado no pod
+      automountServiceAccountToken: false
+      # Sem as variáveis automáticas de cada Service do namespace (KAFKA_PORT=tcp://...): além de inúteis aqui,
+      # imagens que leem variáveis com prefixo (como a do Kafka) as confundiriam com configuração
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- range . }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.initContainers }}
+      initContainers:
+        {{- tpl (toYaml .) $ | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ include "novabank-service.name" . }}
+          image: {{ include "novabank-service.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.service.enabled }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          {{- end }}
+          {{- if .Values.config }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "novabank-service.name" . }}
+          {{- end }}
+          {{- if or .Values.secretEnv .Values.env }}
+          env:
+            # Primeiro as que vêm do Secret, depois as que as usam com $(NOME): a ordem importa
+            {{- range $name, $ref := .Values.secretEnv }}
+            - name: {{ $name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $ref.secret }}
+                  key: {{ $ref.key }}
+            {{- end }}
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ tpl ($value | toString) $ | quote }}
+            {{- end }}
+          {{- end }}
+          {{- if .Values.probes.enabled }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startup.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            readOnlyRootFilesystem: {{ .Values.readOnlyRootFilesystem }}
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- with .Values.writablePaths }}
+          volumeMounts:
+            {{- range . }}
+            - name: {{ include "novabank-service.volumeName" . }}
+              mountPath: {{ . }}
+            {{- end }}
+          {{- end }}
+      {{- with .Values.writablePaths }}
+      volumes:
+        {{- range . }}
+        - name: {{ include "novabank-service.volumeName" . }}
+          emptyDir: {}
+        {{- end }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

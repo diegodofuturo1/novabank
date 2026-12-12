@@ -504,3 +504,6 @@ coverage/
 JD - Dev Fullstack.pdf
 # Teste de mutação (Stryker.NET)
 StrykerOutput/
+
+# Helm: dependências empacotadas por "helm dependency build" (geradas a partir de ../novabank-service)
+infra/k8s/helm/*/charts/

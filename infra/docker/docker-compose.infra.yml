@@ -15,7 +15,8 @@ services:
       - '${POSTGRES_PORT}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      # O mesmo script do Kubernetes: a fonte única fica no chart (infra/k8s/helm/novabank/files)
+      - ../k8s/helm/novabank/files/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER}']
       interval: 5s
@@ -150,8 +151,9 @@ services:
     ports:
       - '${KEYCLOAK_PORT}:8080'
     volumes:
-      # Realm-as-code: importado na primeira subida (ver keycloak/README.md)
-      - ./keycloak:/opt/keycloak/data/import:ro
+      # Realm-as-code: importado na primeira subida. O mesmo arquivo do Kubernetes, que fica no chart
+      # (ver infra/k8s/helm/novabank/files/keycloak/README.md)
+      - ../k8s/helm/novabank/files/keycloak:/opt/keycloak/data/import:ro
 
   # ---------------------------------------------------------------- Email
   mailpit:

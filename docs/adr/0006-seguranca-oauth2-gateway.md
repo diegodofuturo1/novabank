@@ -15,7 +15,7 @@ Até a Fase 2 o login era simulado: qualquer pessoa informava qualquer CPF e a A
 
 ### Identidade: Keycloak, realm como código
 
-- Realm `novabank` versionado em `infra/docker/keycloak/novabank-realm.json` e importado na primeira subida.
+- Realm `novabank` versionado em `infra/k8s/helm/novabank/files/keycloak/novabank-realm.json` e importado na primeira subida.
 - Client `novabank-web` **público** com **Authorization Code + PKCE (S256)**. Implicit e password grant desligados, como recomenda o OAuth 2.1.
 - Client `novabank-api` só como audiência: o token precisa trazer `aud: novabank-api`.
 - Claims no token: `roles` (lista simples), `cpf` (atributo do usuário) e `preferred_username`.
@@ -57,6 +57,6 @@ Até a Fase 2 o login era simulado: qualquer pessoa informava qualquer CPF e a A
 - ✅ O fluxo login → token → chamada protegida funciona ponta a ponta, com testes automatizados de 401, 403, 404 (BOLA), token expirado, token falsificado e audiência errada.
 - ✅ Testes de integração sem Keycloak: `NovaBank.Testing` emite JWTs assinados com uma chave local, validados pelas **mesmas regras** de produção.
 - ✅ Microsserviços novos herdam a segurança chamando `AddNovaBankJwtBearer` e `UseNovaBankHttpDefaults`.
-- ⚠️ Mudanças no JSON do realm não são aplicadas a um Keycloak já iniciado. É preciso reimportar (ver `infra/docker/keycloak/README.md`).
+- ⚠️ Mudanças no JSON do realm não são aplicadas a um Keycloak já iniciado. É preciso reimportar (ver `infra/k8s/helm/novabank/files/keycloak/README.md`).
 - ⚠️ Em Docker, o emissor (`iss`) é a URL pública (`KC_HOSTNAME`), e os serviços buscam as chaves pela rede interna (`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`).
 - ⚠️ O bundle inicial do frontend cresceu cerca de 24 kB gzip: a biblioteca OIDC precisa estar presente antes da primeira navegação.

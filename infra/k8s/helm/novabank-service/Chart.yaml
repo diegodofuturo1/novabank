@@ -1,0 +1,8 @@
+apiVersion: v2
+name: novabank-service
+description: >-
+  Chart genérico de um serviço do NovaBank (APIs .NET, worker e front). O umbrella chart (../novabank) usa este
+  mesmo chart sete vezes, uma por serviço, mudando só os valores.
+type: application
+version: 0.1.0
+appVersion: '0.5.0'

@@ -1,6 +1,6 @@
 namespace NovaBank.ServiceDefaults.Auth;
 
-/// <summary>Nomes das claims emitidas pelo realm "novabank" (ver infra/docker/keycloak).</summary>
+/// <summary>Nomes das claims emitidas pelo realm "novabank" (ver infra/k8s/helm/novabank/files/keycloak).</summary>
 public static class NovaBankClaims
 {
     /// <summary>Identificador do usuário no Keycloak (estável, nunca muda).</summary>
