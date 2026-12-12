@@ -67,6 +67,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | 5.5  | [Teste de mutação](tests/mutation): Stryker.NET nos Domains e no antifraude, Stryker JS nas regras puras do front, mínimo de 90%   | ✅     |
 | 6    | CI/CD: imagens publicadas, CI por serviço, versionamento automático (o deploy entra na Fase 7)                                     | 🚧     |
 | 6.1  | [Imagens Docker](docs/adr/0016-imagens-docker-e-registro.md): 7 imagens, scan com Trivy, publicação no GHCR                        | ✅     |
+| 6.2  | [CI por serviço](docs/adr/0017-ci-por-servico.md): paths-filter, matriz só com os serviços alterados, check de resumo              | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
