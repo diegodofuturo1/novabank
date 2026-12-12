@@ -4,4 +4,5 @@
 # glibc (libc6 2.39-0ubuntu8.12) nas imagens .NET chiseled. A falha exige um programa setuid (AT_SECURE) para escalar
 # privilégio: a base chiseled não tem nenhum, nem shell, e o container roda sem root. Não há como atualizar o pacote
 # (sem apt); a correção chega quando a Microsoft republicar mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled.
-CVE-2026-136270  # rever em 2027-01-15 (atualização mensal das imagens .NET)
+CVE-2026-136270  # rever em 2027-01-15, ou antes: quando o PR do Dependabot com o digest novo da imagem passar no Trivy
+#                   sem esta linha, ela pode sair (as imagens estão fixadas por digest desde a Fase 6.3)

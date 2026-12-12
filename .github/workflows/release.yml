@@ -1,0 +1,79 @@
+# Versionamento semântico e CHANGELOG automáticos (Fase 6.3), com o release-please.
+#
+# A cada merge na main, o release-please lê os commits desde o último release (Conventional Commits) e mantém
+# aberto um PR "chore(main): release X.Y.Z" com o CHANGELOG.md e a versão nova:
+#   feat → minor (0.5.0 → 0.6.0) · fix/perf/build → patch (0.6.0 → 0.6.1) · BREAKING CHANGE → minor enquanto < 1.0
+# Mergear esse PR cria a tag vX.Y.Z e o GitHub Release. Aí o job tag-images promove as imagens já publicadas
+# (latest) para a tag da versão, sem reconstruir: o que foi testado é o que ganha o número.
+# Decisões: docs/adr/0018-dependencias-e-releases.md.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false # nunca interromper a criação de um release no meio
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # tag, release e o branch do PR de release
+      pull-requests: write # abrir e atualizar o PR de release
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      minor: ${{ steps.release.outputs.major }}.${{ steps.release.outputs.minor }}
+    steps:
+      # De terceiros: fixada por commit (ADR 0016)
+      - id: release
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # Promove, não reconstrói: aponta as tags X.Y.Z e X.Y para o mesmo manifesto da latest
+  tag-images:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    name: tag ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        name:
+          - accounts-api
+          - transfers-api
+          - statement-api
+          - notifications-api
+          - fraud-worker
+          - gateway
+          - web
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/novabank-${{ matrix.name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      MINOR: ${{ needs.release-please.outputs.minor }}
+    steps:
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags da versão
+        run: |
+          docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:$MINOR" "$IMAGE:latest"
+          {
+            echo "### ${{ matrix.name }}"
+            echo "\`$IMAGE:$VERSION\` e \`$IMAGE:$MINOR\` → $(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest.Digest}}')"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -7,4 +7,7 @@ export default {
     'subject-case': [0],
     'body-max-line-length': [1, 'always', 120],
   },
+  // Commits do Dependabot já seguem o padrão (build(deps): ..., ci(deps): ...), mas o corpo e o rodapé trazem
+  // linhas longas geradas (links, metadados YAML) que reprovariam nas regras de tamanho. Fase 6.3.
+  ignores: [(message) => message.includes('Signed-off-by: dependabot[bot]')],
 };

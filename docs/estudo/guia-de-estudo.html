@@ -133,6 +133,7 @@
     <li><a href="#fase5-4">O que foi feito na Fase 5.4: SonarCloud e quality gate</a></li>
     <li><a href="#fase6-1">O que foi feito na Fase 6.1: Imagens Docker, Trivy e GHCR</a></li>
     <li><a href="#fase6-2">O que foi feito na Fase 6.2: CI por serviço</a></li>
+    <li><a href="#fase6-3">O que foi feito na Fase 6.3: Dependabot e release-please</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -158,7 +159,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
-  <div class="phase"><span class="badge plan">Em andamento (6.1 ✓ 6.2 ✓)</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
+  <div class="phase"><span class="badge ok">Concluída</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 8 — Observabilidade</b>OpenTelemetry, Grafana</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 9 — AWS</b>Lambda, S3, Terraform</div>
@@ -2835,7 +2836,97 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">31. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase6-3">31. O que foi feito na Fase 6.3: Dependabot e release-please</h2>
+<p>Duas tarefas dependiam de alguém lembrar: <b>atualizar dependências</b> (pacotes, imagens base, actions) e <b>versionar</b> (número de versão e CHANGELOG). A Fase 6.3 entrega as duas para robôs: o Dependabot abre PRs de atualização toda semana, e o release-please calcula a próxima versão a partir das mensagens de commit.</p>
+<div class="analogy"><b>Analogia:</b> o Dependabot é o aviso de recall do fabricante: chega sozinho, diz qual peça trocar, e você decide quando levar o carro (o PR passa pelo CI antes do merge). O release-please é o diário de bordo escrito a partir das anotações que o time já faz: como cada commit diz se é recurso novo (<code>feat</code>) ou correção (<code>fix</code>), ele sabe se a próxima versão é 0.6.0 ou 0.5.1.</div>
+
+<h3>31.1 Como o fluxo funciona</h3>
+<pre><code>toda segunda, 6h ──▶ Dependabot
+                      ├─ NuGet, npm (front, raiz, E2E), actions: minor+patch num PR por ecossistema
+                      └─ imagens base: digest novo da mesma tag ──▶ PR build(deps) ──▶ CI + Trivy
+
+merge na main ──▶ workflow release (release-please)
+                   │  lê os commits desde o último release
+                   │    feat: ...  ──▶ minor   (0.5.0 → 0.6.0)
+                   │    fix: ... / build(deps): ...  ──▶ patch (0.6.0 → 0.6.1)
+                   │    ci/docs/test/refactor/chore  ──▶ não gera release
+                   └─ abre/atualiza o PR "chore(main): release 0.6.0" (CHANGELOG.md + version.txt)
+
+merge do PR de release ──▶ tag v0.6.0 + GitHub Release
+                        └─ job tag-images: novabank-*:latest ganha também :0.6.0 e :0.6 (mesmo digest)</code></pre>
+
+<h3>31.2 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>.github/dependabot.yml</code></td><td>O que atualizar, quando, como agrupar e o que nunca propor (MediatR 13+, major do .NET).</td></tr>
+  <tr><td><code>.github/workflows/release.yml</code></td><td>O release-please e a promoção das imagens para a tag da versão.</td></tr>
+  <tr><td><code>release-please-config.json</code></td><td>Tipo de release, seções do CHANGELOG em português e o ponto de partida (<code>bootstrap-sha</code>).</td></tr>
+  <tr><td><code>.release-please-manifest.json</code> e <code>version.txt</code></td><td>A versão atual (começa em 0.5.0). Quem altera é o PR de release.</td></tr>
+  <tr><td><code>*/Dockerfile</code></td><td>Imagens base fixadas por tag + digest.</td></tr>
+  <tr><td><code>commitlint.config.mjs</code></td><td>Ignora os commits do Dependabot (linhas longas geradas).</td></tr>
+  <tr><td><code>docs/adr/0018-dependencias-e-releases.md</code></td><td>As decisões e o que fica pendente (permissão para o Actions criar PRs).</td></tr>
+</table>
+
+<h3>31.3 Conceitos novos explicados</h3>
+
+<div class="card" data-id="dependabot">
+  <div class="card-head"><h4>Dependabot: atualizações como PR</h4><span class="badge ok">Em uso — Fase 6.3</span></div>
+  <dl>
+    <dt>O que faz</dt><dd>Lê os arquivos de dependências (<code>Directory.Packages.props</code>, <code>package.json</code>, Dockerfiles, workflows), consulta os registros e abre um PR para cada atualização disponível, com o CHANGELOG do pacote no corpo.</dd>
+    <dt>Grupos</dt><dd>Sem grupos seriam dezenas de PRs por semana. Minor e patch (que não deveriam quebrar nada) vêm juntos num PR por ecossistema; major vem sozinho, para ser revisado com calma. O Angular vai sempre num grupo só: <code>@angular/core</code> 22 com <code>@angular/router</code> 21 não funciona.</dd>
+    <dt>Ignorar de propósito</dt><dd>Nem toda versão nova é bem-vinda. O MediatR mudou para licença comercial na 13; o major do .NET é uma migração com plano próprio. O <code>ignore</code> registra a decisão no lugar onde ela vale.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="digest">
+  <div class="card-head"><h4>Tag × digest de uma imagem</h4><span class="badge ok">Em uso — Fase 6.3</span></div>
+  <dl>
+    <dt>Tag</dt><dd>Um nome móvel: <code>aspnet:10.0-noble-chiseled</code> aponta hoje para um conteúdo e amanhã, depois de uma republicação com correções, para outro. Um build com a mesma tag em dias diferentes pode dar imagens diferentes.</dd>
+    <dt>Digest</dt><dd>O hash do conteúdo (<code>@sha256:2721…</code>). Não muda nunca: o mesmo digest é sempre a mesma imagem.</dd>
+    <dt>Os dois juntos</dt><dd><code>FROM imagem:tag@sha256:…</code>: o Docker usa o digest; a tag fica para pessoas e para o Dependabot saber o que acompanhar. Quando a tag é republicada, chega um PR trocando o digest, e o Trivy do CI confirma se as correções vieram. Build reprodutível, mas não congelado.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="semver-release-please">
+  <div class="card-head"><h4>SemVer derivado dos commits (release-please)</h4><span class="badge ok">Em uso — Fase 6.3</span></div>
+  <dl>
+    <dt>SemVer</dt><dd><code>MAJOR.MINOR.PATCH</code>: major quebra compatibilidade, minor acrescenta sem quebrar, patch corrige. Antes do 1.0 a API é considerada instável, e uma quebra sobe só o minor.</dd>
+    <dt>De onde vem o número</dt><dd>Das mensagens de commit, que o commitlint obriga a seguir o Conventional Commits desde a Fase 0. <code>feat:</code> é minor, <code>fix:</code> é patch, <code>BREAKING CHANGE:</code> no rodapé é major. É por isso que a mensagem de commit é uma decisão, não um detalhe.</dd>
+    <dt>O PR de release</dt><dd>O release-please não publica nada sozinho: ele mantém um PR com o CHANGELOG e a versão, atualizado a cada merge. O time decide quando lançar mergeando esse PR, e aí nascem a tag e o GitHub Release.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="promover-imagem">
+  <div class="card-head"><h4>Promover a imagem, não reconstruir</h4><span class="badge ok">Em uso — Fase 6.3</span></div>
+  <dl>
+    <dt>O erro comum</dt><dd>Rodar o build de novo na tag de release. O resultado pode ser diferente do que foi testado: outra versão de pacote, outra base.</dd>
+    <dt>O que o NovaBank faz</dt><dd><code>docker buildx imagetools create -t imagem:0.6.0 imagem:latest</code> cria uma tag nova que aponta para o <b>mesmo manifesto</b>, sem baixar nem montar nada. A versão 0.6.0 é, byte a byte, a imagem que passou pelos testes e pelo Trivy.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>31.4 Situação</h3>
+<table>
+  <tr><th>Item</th><th>Estado</th></tr>
+  <tr><td>Dependabot</td><td>Ativo quando o <code>dependabot.yml</code> chegar à <code>main</code>. Os primeiros PRs vêm na segunda seguinte.</td></tr>
+  <tr><td>release-please</td><td>Roda a cada merge na <code>main</code>. Precisa da opção <i>Allow GitHub Actions to create and approve pull requests</i> ligada no repositório.</td></tr>
+  <tr><td>Primeiro release</td><td>0.6.0, quando entrar o primeiro <code>feat</code> depois desta fase (commits <code>ci</code> não geram release).</td></tr>
+  <tr><td>Fase 6</td><td>Concluída. O deploy (CD) com <code>dev</code> automático e <code>prod</code> com aprovação entra na Fase 7, com o cluster.</td></tr>
+</table>
+
+<h3>31.5 Como explorar sozinho</h3>
+<ol>
+  <li>Em <b>Insights → Dependency graph → Dependabot</b>, veja quando cada ecossistema foi verificado e se há erro na configuração.</li>
+  <li>Quando chegar um PR do Dependabot, leia o corpo: release notes, commits do pacote e o comando <code>@dependabot rebase</code>.</li>
+  <li>Depois de um merge com <code>feat:</code>, abra o PR de release e compare o CHANGELOG com o <code>git log</code> desde a tag anterior.</li>
+  <li><b>Exercício:</b> qual seria a próxima versão depois de 0.6.0 se entrassem um <code>fix:</code>, um <code>docs:</code> e um <code>feat!:</code>? E se o projeto já estivesse no 1.x?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">32. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -3000,6 +3091,10 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <p>Não dá para garantir 100%: SMTP não participa de transação. O que se faz é reduzir a janela: guardar "já enviei" (<code>EmailSentAt</code>) e conferir antes de enviar. Se o processo cair entre enviar e gravar, o e-mail sai de novo. Para alguns canais existe chave de idempotência no provedor (APIs de e-mail transacional), aí a garantia fica com o provedor.</p></details>
 
 <h3>Infra, Segurança e Operação</h3>
+<details class="qa"><summary>Por que fixar a imagem base por digest, se a tag já diz a versão?</summary>
+<p>A tag é móvel: a mesma <code>10.0-noble-chiseled</code> é republicada com correções, e dois builds em dias diferentes geram imagens diferentes. O digest é o hash do conteúdo e nunca muda. Com <code>tag@digest</code> o build é reprodutível, e uma ferramenta como o Dependabot acompanha a tag e abre um PR quando o digest muda, passando pelo CI antes de entrar.</p></details>
+<details class="qa"><summary>Como gerar versão e CHANGELOG automaticamente?</summary>
+<p>Com commits padronizados (Conventional Commits) e uma ferramenta como o release-please ou o semantic-release. <code>feat</code> sobe o minor, <code>fix</code> o patch e <code>BREAKING CHANGE</code> o major. O release-please mantém um PR com o CHANGELOG e a versão; mergeá-lo cria a tag e o release. As imagens recebem a versão por promoção (nova tag no mesmo digest), sem rebuild.</p></details>
 <details class="qa"><summary>Como fazer CI num monorepo sem rodar tudo a cada PR?</summary>
 <p>Detectando o que mudou: um job inicial compara os arquivos do PR com um mapa de pastas por serviço (paths-filter) e gera a lista de serviços afetados, que vira uma matriz de jobs em paralelo. O que é compartilhado (bibliotecas comuns, versão do SDK) aciona todos. Um job final com nome fixo resume o resultado, para a proteção de branch ter um check estável. E um job amplo (na <code>main</code> ou noturno) roda tudo, cobrindo uma dependência esquecida no mapa.</p></details>
 <details class="qa"><summary>Por que publicar a imagem com a tag do commit, e não só com latest?</summary>
@@ -3036,7 +3131,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">32. Glossário rápido</h2>
+<h2 id="glossario">33. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -3151,12 +3246,16 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
   <tr><td>Configuração em execução</td><td>Valores lidos quando a aplicação sobe (variáveis de ambiente, <code>/config.json</code>), não quando ela é compilada. Permite uma imagem só para todos os ambientes.</td></tr>
   <tr><td>Matriz (GitHub Actions)</td><td>Um job repetido para cada valor de uma lista (<code>strategy.matrix</code>), em paralelo. Pode vir de outro job, com <code>fromJSON</code>.</td></tr>
   <tr><td>Check exigido (required check)</td><td>Check que a proteção de branch exige verde para liberar o merge. É identificado pelo nome do job.</td></tr>
+  <tr><td>Digest (imagem)</td><td>Hash do conteúdo de uma imagem (<code>sha256:…</code>). Ao contrário da tag, nunca aponta para outra coisa.</td></tr>
+  <tr><td>SemVer</td><td>Versionamento semântico <code>MAJOR.MINOR.PATCH</code>: quebra, novidade compatível, correção.</td></tr>
+  <tr><td>Conventional Commits</td><td>Padrão de mensagem (<code>tipo(escopo): descrição</code>) que permite gerar versão e CHANGELOG a partir do histórico.</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">33. Histórico de atualizações</h2>
+<h2 id="historico">34. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>12/12/2026</td><td>Fase 6.3</td><td>Seção 31 (Dependabot e release-please): o fluxo das atualizações e dos releases, arquivos, 4 cartões novos (Dependabot, tag × digest, SemVer a partir dos commits, promover em vez de reconstruir) e situação. 2 flashcards de infra; glossário ampliado; Fase 6 concluída no mapa. Seções seguintes renumeradas (entrevista 32, glossário 33, histórico 34).</td></tr>
   <tr><td>12/12/2026</td><td>Fase 6.2</td><td>Seção 30 (CI por serviço): o fluxo do workflow <code>dotnet</code> com paths-filter e matriz dinâmica, arquivos, 2 cartões novos (detectar mudanças por pasta, check fixo para a proteção de branch) e situação. 1 flashcard de infra; glossário ampliado; Fase 6 com 6.2 concluída no mapa. Seções seguintes renumeradas (entrevista 31, glossário 32, histórico 33).</td></tr>
   <tr><td>11/12/2026</td><td>Fase 6.1</td><td>Seção 29 (Imagens Docker, Trivy e GHCR): o fluxo do workflow <code>images</code>, arquivos, 5 cartões novos (camadas e cache no CI, Trivy, registro e tags imutáveis, configuração em execução no front, action fixada por commit) e situação. 3 flashcards de infra; glossário ampliado; Fase 6 em andamento no mapa. Seções seguintes renumeradas (entrevista 30, glossário 31, histórico 32).</td></tr>
   <tr><td>11/12/2026</td><td>Fase 5.4</td><td>Seção 28 revisada: o plano gratuito do SonarCloud analisa só o branch principal, então o workflow <code>sonar</code> passou a rodar só na <code>main</code>; fluxo, cartão do quality gate, situação e exercício ajustados. Registro do primeiro resultado do backend.</td></tr>

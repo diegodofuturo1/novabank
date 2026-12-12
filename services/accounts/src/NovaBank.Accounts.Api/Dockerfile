@@ -4,7 +4,9 @@
 #   docker build -f services/accounts/src/NovaBank.Accounts.Api/Dockerfile -t novabank/accounts-api .
 
 # ---------- Estágio 1: build ----------
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Imagens base com tag (para leitura) e digest (o conteúdo exato). O Dependabot abre um PR quando a imagem da
+# tag é republicada com correções, e o build só muda quando esse PR é aceito (Fase 6.3).
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
 WORKDIR /src
 
 # 1) Copia só os arquivos de projeto e restaura. Essa camada fica em cache enquanto
@@ -29,7 +31,7 @@ RUN dotnet publish services/accounts/src/NovaBank.Accounts.Api/NovaBank.Accounts
 # ---------- Estágio 2: runtime ----------
 # Imagem "chiseled": Ubuntu mínimo, sem shell nem gerenciador de pacotes, roda como usuário não-root.
 # Menos coisas instaladas = menos vulnerabilidades (superfície de ataque menor).
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:2721816bf06e13da5a162a9e3ee759ae475697f75730e25cca647976034896e0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
 ENV ASPNETCORE_HTTP_PORTS=8080

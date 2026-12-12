@@ -1,0 +1,106 @@
+# Dependabot (Fase 6.3): PRs semanais de atualização de dependências.
+# Para não afogar o repositório em PRs, minor e patch vêm agrupados num PR por ecossistema; major vem em PR
+# próprio, porque costuma quebrar algo e merece revisão. Cada PR passa pelo CI normal (testes, Trivy, Sonar).
+# As mensagens seguem o Conventional Commits do repositório: build(deps) e ci(deps). Toda segunda às 6h.
+# Decisões: docs/adr/0018-dependencias-e-releases.md.
+version: 2
+
+updates:
+  # NuGet: Central Package Management, todas as versões em Directory.Packages.props (e as ferramentas do
+  # dotnet-tools.json)
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # 12.5.0 é a última versão Apache-2.0; da 13 em diante a licença é comercial
+      - dependency-name: MediatR
+        versions: ['>= 13']
+
+  # Front. Os pacotes do Angular só funcionam na mesma versão: andam juntos, inclusive no major.
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*', 'angular-eslint']
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # Ferramentas da raiz (Prettier, commitlint, husky) e os testes E2E (Playwright)
+  - package-ecosystem: npm
+    directories: [/, /tests/e2e]
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      tooling-minor-patch:
+        update-types: [minor, patch]
+
+  # Imagens base dos Dockerfiles. Estão fixadas por tag + digest: quando a Microsoft (ou o nginx, ou o Node)
+  # republica a mesma tag com correções de segurança, o digest muda e chega aqui como PR. O major do .NET é uma
+  # migração planejada, não uma atualização de rotina.
+  - package-ecosystem: docker
+    directories:
+      - /frontend
+      - /services/accounts/src/NovaBank.Accounts.Api
+      - /services/transfers/src/NovaBank.Transfers.Api
+      - /services/statement/src/NovaBank.Statement.Api
+      - /services/notifications/src/NovaBank.Notifications.Api
+      - /services/fraud/src/NovaBank.Fraud.Worker
+      - /services/gateway/src/NovaBank.Gateway
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      imagens-base:
+        patterns: ['*']
+    ignore:
+      - dependency-name: mcr.microsoft.com/dotnet/*
+        update-types: [version-update:semver-major]
+
+  # Actions dos workflows, inclusive as fixadas por commit (trivy-action, paths-filter, release-please)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ['*']
