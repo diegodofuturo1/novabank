@@ -40,7 +40,7 @@ jobs:
     outputs:
       services: ${{ steps.result.outputs.services }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # De terceiros: fixada por commit, como a trivy-action (ADR 0016)
       - id: filter
@@ -105,9 +105,9 @@ jobs:
       matrix:
         service: ${{ fromJSON(needs.changes.outputs.services) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -129,7 +129,7 @@ jobs:
 
       - name: Publicar cobertura
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.service }}
           path: TestResults/**/coverage.cobertura.xml
@@ -137,7 +137,7 @@ jobs:
 
       - name: Publicar resultados dos testes (TRX)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.service }}
           path: TestResults/**/*.trx
@@ -148,9 +148,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
