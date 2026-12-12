@@ -1,0 +1,54 @@
+{{- if .Values.infra.enabled }}
+{{- $c := .Values.infra.mailpit }}
+# Mailpit: um SMTP falso. Os e-mails do Notifications ficam numa caixa de entrada web (http://mail.novabank.localhost).
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  labels:
+    {{- include "novabank.labels" (list . "mailpit") | nindent 4 }}
+spec:
+  selector:
+    {{- include "novabank.selectorLabels" (list . "mailpit") | nindent 4 }}
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: smtp
+    - name: http
+      port: 8025
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  labels:
+    {{- include "novabank.labels" (list . "mailpit") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "novabank.selectorLabels" (list . "mailpit") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "novabank.labels" (list . "mailpit") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: mailpit
+          image: {{ $c.image }}
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: http
+              containerPort: 8025
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          resources:
+            {{- toYaml $c.resources | nindent 12 }}
+{{- end }}

@@ -134,6 +134,7 @@
     <li><a href="#fase6-1">O que foi feito na Fase 6.1: Imagens Docker, Trivy e GHCR</a></li>
     <li><a href="#fase6-2">O que foi feito na Fase 6.2: CI por serviço</a></li>
     <li><a href="#fase6-3">O que foi feito na Fase 6.3: Dependabot e release-please</a></li>
+    <li><a href="#fase7-1">O que foi feito na Fase 7.1: Kubernetes com Helm e kind</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -160,7 +161,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
-  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
+  <div class="phase"><span class="badge ok">Em andamento</span><b>Fase 7 — Kubernetes</b>Helm, HPA (7.1 concluída)</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 8 — Observabilidade</b>OpenTelemetry, Grafana</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 9 — AWS</b>Lambda, S3, Terraform</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 10 — SRE</b>k6, SLOs, resiliência</div>
@@ -684,7 +685,7 @@ npm run infra:reset   # para e APAGA volumes</code></pre></dd>
 </div>
 
 <div class="card" data-id="kubernetes">
-  <div class="card-head"><h4>Kubernetes (K8s)</h4><span class="badge plan">Fase 7</span></div>
+  <div class="card-head"><h4>Kubernetes (K8s)</h4><span class="badge ok">Em uso — Fase 7.1 (veja a seção 32)</span></div>
   <dl>
     <dt>O que é</dt><dd><b>Orquestrador de containers</b>: roda containers em um cluster de máquinas e cuida de escalar, reiniciar o que falha, distribuir tráfego e fazer deploy sem downtime.</dd>
     <dt>Analogia</dt><dd><div class="analogy">Um maestro: você entrega a partitura (o estado desejado, em YAML: “quero 3 réplicas do Accounts”), e ele mantém a orquestra tocando assim, mesmo se um músico sair.</div></dd>
@@ -2925,8 +2926,123 @@ merge do PR de release ──▶ tag v0.6.0 + GitHub Release
   <li><b>Exercício:</b> qual seria a próxima versão depois de 0.6.0 se entrassem um <code>fix:</code>, um <code>docs:</code> e um <code>feat!:</code>? E se o projeto já estivesse no 1.x?</li>
 </ol>
 
+<h2 id="fase7-1">32. O que foi feito na Fase 7.1: Kubernetes com Helm e kind</h2>
+<p>Até aqui o NovaBank subia completo só no docker compose. A Fase 7.1 coloca o sistema inteiro num <b>cluster Kubernetes</b>: os 7 serviços e a infraestrutura, instalados por um <b>Helm chart</b>, com sondas de saúde, limites de recursos, configuração em ConfigMap, senhas em Secret e um <b>Ingress</b> como porta de entrada. O cluster é local (kind), e o CI sobe esse mesmo cluster e roda os testes E2E contra ele.</p>
+<div class="analogy"><b>Analogia:</b> o docker compose é uma cozinha caseira: você liga cada panela e fica de olho. O Kubernetes é a cozinha de restaurante com um chef de turno: você entrega a ficha técnica (o estado desejado, em YAML) e ele garante que cada prato esteja sendo feito, troca o cozinheiro que passou mal e só serve o que ficou pronto. O Helm é o livro de receitas com campos em branco: a mesma receita serve para 7 pratos, mudando só os ingredientes (os valores).</div>
+
+<h3>32.1 Como uma requisição chega ao serviço</h3>
+<pre><code>navegador: http://novabank.localhost/api/v1/accounts
+   │  *.localhost resolve para a própria máquina
+   ▼
+porta 80 da máquina ──▶ kind (o nó é um container) ──▶ NodePort 30080 ──▶ Traefik (Ingress controller)
+   │  regra do Ingress: host novabank.localhost, caminho /api ──▶ Service "gateway"
+   ▼
+Service gateway (ClusterIP) ──▶ um pod pronto do gateway (readiness ok)
+   │  YARP: /api/v1/accounts ──▶ http://accounts-api:8080 (DNS do cluster)
+   ▼
+Service accounts-api ──▶ pod accounts-api
+   └─ env: ConfigMap (Kafka, Auth) + Secret (senha) ──▶ Host=postgres;...;Password=$(POSTGRES_PASSWORD)
+
+Subida de um pod:  initContainers (espera postgres, tópicos do kafka) ──▶ container
+                   startup probe (subiu?) ──▶ liveness (travou?) + readiness (pronto para tráfego?)</code></pre>
+
+<h3>32.2 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>infra/k8s/helm/novabank-service/</code></td><td>Chart genérico de um serviço: Deployment, Service e ConfigMap, com sondas, recursos e segurança.</td></tr>
+  <tr><td><code>infra/k8s/helm/novabank/Chart.yaml</code></td><td>Umbrella: o chart de serviço 7 vezes, um <i>alias</i> por serviço.</td></tr>
+  <tr><td><code>infra/k8s/helm/novabank/values.yaml</code></td><td>Tudo o que muda por ambiente: imagens, hosts, configuração de cada serviço, infraestrutura.</td></tr>
+  <tr><td><code>infra/k8s/helm/novabank/templates/</code></td><td>Ingress, Secret de credenciais e a infra local (Postgres, Mongo, Redis, Kafka, RabbitMQ, Keycloak, Mailpit).</td></tr>
+  <tr><td><code>infra/k8s/helm/novabank/files/</code></td><td>Realm do Keycloak e init do Postgres. O docker compose também lê daqui.</td></tr>
+  <tr><td><code>infra/k8s/kind-config.yaml</code>, <code>traefik-values.yaml</code>, <code>up.sh</code></td><td>O cluster, o Ingress controller e o script que sobe tudo (<code>npm run k8s:up</code>).</td></tr>
+  <tr><td><code>.github/workflows/k8s.yml</code></td><td>Lint e validação dos manifestos, build das imagens, cluster kind, smoke test e E2E no cluster.</td></tr>
+  <tr><td><code>docs/adr/0019-kubernetes-helm-kind.md</code></td><td>As decisões: por que kind, por que um chart genérico, por que Traefik, onde ficam as senhas.</td></tr>
+</table>
+
+<h3>32.3 Conceitos novos explicados</h3>
+
+<div class="card" data-id="helm-umbrella">
+  <div class="card-head"><h4>Helm: chart genérico + umbrella</h4><span class="badge ok">Em uso — Fase 7.1</span></div>
+  <dl>
+    <dt>Chart</dt><dd>Uma pasta com templates de YAML (<code>templates/</code>) e valores padrão (<code>values.yaml</code>). <code>helm template</code> mostra o YAML final; <code>helm upgrade --install</code> aplica no cluster e guarda o histórico (dá para voltar com <code>helm rollback</code>).</dd>
+    <dt>Um chart para 7 serviços</dt><dd>Os serviços diferem só em valores (imagem, variáveis, sondas). O <code>novabank-service</code> é o molde; o umbrella <code>novabank</code> o inclui 7 vezes com <code>alias</code>. O alias vira o nome do Deployment, do Service e a chave dos valores (<code>accounts-api:</code>, <code>gateway:</code>...).</dd>
+    <dt>global e tpl</dt><dd>Valores em <code>global</code> são vistos por todos os subcharts. Com <code>tpl</code>, um valor pode conter <code>{{ .Values.global.imageTag }}</code>: o CI troca a tag de todas as imagens com um só <code>--set global.imageTag=ci</code>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="probes">
+  <div class="card-head"><h4>As três sondas (probes)</h4><span class="badge ok">Em uso — Fase 7.1</span></div>
+  <dl>
+    <dt>startup</dt><dd>"Já subiu?" Enquanto não passa, as outras duas nem começam. Evita que a liveness mate uma aplicação que só está demorando a iniciar.</dd>
+    <dt>liveness</dt><dd>"Travou?" Se falha, o Kubernetes <b>reinicia</b> o container. Por isso não consulta dependências: se o Postgres cair, reiniciar todas as APIs só piora.</dd>
+    <dt>readiness</dt><dd>"Pode receber tráfego?" Consulta as dependências (<code>/health/ready</code>). Se falha, o pod <b>sai do Service</b> (não recebe requisições), mas não é reiniciado. Quando volta, volta a receber.</dd>
+    <dt>No NovaBank</dt><dd>Os endpoints <code>/health/live</code> e <code>/health/ready</code> existem desde a Fase 1: o chart só aponta para eles. O front responde <code>/healthz</code> no nginx.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="configmap-secret">
+  <div class="card-head"><h4>ConfigMap, Secret e $(VAR)</h4><span class="badge ok">Em uso — Fase 7.1</span></div>
+  <dl>
+    <dt>ConfigMap</dt><dd>Configuração não secreta (<code>Kafka__BootstrapServers</code>), entregue como variáveis de ambiente. O .NET lê <code>__</code> como <code>:</code>: vira <code>Kafka:BootstrapServers</code>.</dd>
+    <dt>Secret</dt><dd>Senhas, lidas pelo pod com <code>secretKeyRef</code>. Atenção: um Secret é só <b>base64</b>, não criptografia. Quem lê Secrets no namespace lê as senhas; por isso, fora do ambiente local, eles vêm de um cofre (External Secrets + AWS Secrets Manager).</dd>
+    <dt>$(VAR)</dt><dd>Uma variável pode usar outra declarada antes: <code>Password=$(POSTGRES_PASSWORD)</code>. O Kubernetes monta a connection string dentro do pod, e nenhum manifesto carrega a senha.</dd>
+    <dt>Hash no pod</dt><dd>Mudar um ConfigMap não reinicia ninguém. O chart põe o hash da configuração numa anotação do pod: configuração nova, template novo, pods novos.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="ingress-traefik">
+  <div class="card-head"><h4>Ingress e o controlador (Traefik)</h4><span class="badge ok">Em uso — Fase 7.1</span></div>
+  <dl>
+    <dt>O que é</dt><dd>O recurso <code>Ingress</code> descreve regras HTTP (host e caminho → Service). Sozinho ele não faz nada: um <b>controlador</b> (Traefik, nginx, Envoy...) lê essas regras e roteia de verdade.</dd>
+    <dt>No NovaBank</dt><dd><code>novabank.localhost/</code> → front; <code>/api</code> e <code>/hubs</code> → gateway. Mesma origem para o navegador: sem CORS. Keycloak e Mailpit em hosts próprios.</dd>
+    <dt>Por que Traefik</dt><dd>O ingress-nginx foi aposentado pelo Kubernetes em março de 2026. As rotas usam o <code>Ingress</code> padrão, não recursos do Traefik: trocar de controlador não reescreve nada. O sucessor do Ingress é a <b>Gateway API</b>.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="init-containers">
+  <div class="card-head"><h4>initContainers e ordem de subida</h4><span class="badge ok">Em uso — Fase 7.1</span></div>
+  <dl>
+    <dt>O problema</dt><dd>No compose, <code>depends_on</code> espera o banco. O Kubernetes não tem isso: sobe tudo ao mesmo tempo. Uma API que aplica migrações ao subir falha, reinicia, e o Kubernetes espera cada vez mais entre os reinícios (CrashLoopBackOff).</dd>
+    <dt>A solução</dt><dd>Containers que rodam antes da aplicação, em ordem, e precisam terminar com sucesso: <code>until nc -z postgres 5432</code>. O mesmo para o RabbitMQ e para os tópicos do Kafka (criados por um <b>Job</b>).</dd>
+    <dt>Por que esperar os tópicos</dt><dd>Um consumidor Kafka que assina um tópico inexistente só o descobre na próxima atualização de metadados, até 5 minutos depois. Esperar o tópico existir deixa a subida previsível.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="pod-seguro">
+  <div class="card-head"><h4>Pod seguro por padrão</h4><span class="badge ok">Em uso — Fase 7.1</span></div>
+  <dl>
+    <dt>O que o chart exige</dt><dd><code>runAsNonRoot</code> com UID explícito (o Kubernetes só confere número), sem escalada de privilégio, sem <i>capabilities</i>, seccomp <code>RuntimeDefault</code> e sistema de arquivos <b>somente leitura</b>. As pastas em que a aplicação escreve (<code>/tmp</code>; no nginx, o cache e o <code>conf.d</code>) viram <code>emptyDir</code>.</dd>
+    <dt>Sem token no pod</dt><dd><code>automountServiceAccountToken: false</code>: a aplicação não fala com a API do Kubernetes, então não precisa de credencial para isso.</dd>
+    <dt>A pegadinha das service links</dt><dd>O Kubernetes injeta <code>KAFKA_PORT=tcp://10.96…</code> para cada Service do namespace. A imagem do Kafka lê toda variável <code>KAFKA_*</code> como configuração e não subiria. <code>enableServiceLinks: false</code> desliga isso.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>32.4 Situação</h3>
+<table>
+  <tr><th>Item</th><th>Estado</th></tr>
+  <tr><td>Cluster local</td><td><code>npm run k8s:up</code> (Docker, kind e helm). App em <code>http://novabank.localhost</code>.</td></tr>
+  <tr><td>CI</td><td>Workflow <code>k8s</code>: lint, kubeconform, 7 imagens do commit, cluster kind, smoke test e E2E pelo Ingress.</td></tr>
+  <tr><td>Uma réplica por serviço</td><td>Réplicas, PodDisruptionBudget, HPA (CPU) e KEDA (lag do Kafka) entram na Fase 7.2, com a migração do banco num Job.</td></tr>
+  <tr><td>fraud-worker</td><td>Sem sondas (não tem HTTP). Ganha um endpoint de saúde na 7.2.</td></tr>
+  <tr><td>Deploy contínuo</td><td>Argo CD aplicando este chart a partir do Git: Fase 7.3.</td></tr>
+</table>
+
+<h3>32.5 Como explorar sozinho</h3>
+<ol>
+  <li><code>helm template novabank infra/k8s/helm/novabank | less</code>: leia o YAML final de um serviço e ache cada valor do <code>values.yaml</code> nele.</li>
+  <li>Com o cluster no ar, <code>kubectl get pods -n novabank -w</code> durante a subida: veja os pods passarem por <code>Init:0/2</code>, <code>Running</code> e <code>READY 1/1</code>.</li>
+  <li><code>kubectl delete pod -n novabank -l app.kubernetes.io/name=gateway</code>: o Deployment cria outro na hora. Quanto tempo o app fica fora com uma réplica só? (A 7.2 resolve.)</li>
+  <li><b>Exercício:</b> pare o Postgres (<code>kubectl scale statefulset postgres -n novabank --replicas=0</code>). O que acontece com a readiness da accounts-api? E com a liveness? Por que ela não é reiniciada?</li>
+</ol>
+
 <!-- ============================================================ -->
-<h2 id="entrevista">32. Perguntas de entrevista (flashcards)</h2>
+<h2 id="entrevista">33. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -3130,8 +3246,13 @@ merge do PR de release ──▶ tag v0.6.0 + GitHub Release
 <details class="qa"><summary>Os três pilares da observabilidade?</summary>
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
+<details class="qa"><summary>Qual a diferença entre liveness e readiness? O que acontece quando cada uma falha?</summary>
+<p>A <b>liveness</b> responde "o processo travou?": se falha, o Kubernetes reinicia o container. A <b>readiness</b> responde "pode receber tráfego?": se falha, o pod sai do Service, mas continua rodando. Por isso só a readiness consulta dependências: se o banco cair, a API fica fora do balanceamento até ele voltar, em vez de entrar num ciclo de reinícios que não resolve nada. A <b>startup</b> protege a subida lenta: enquanto não passa, a liveness não age.</p></details>
+<details class="qa"><summary>Um Secret do Kubernetes é seguro para guardar senhas?</summary>
+<p>Só em parte. O conteúdo é <b>base64</b>, não criptografado: quem tem permissão de ler Secrets no namespace lê as senhas, e sem criptografia em repouso no etcd elas ficam em texto claro no banco do cluster. O que se faz: RBAC restrito, criptografia do etcd e, principalmente, um cofre externo (AWS Secrets Manager, Vault) sincronizado pelo External Secrets Operator. Assim a senha não vive no Git nem no chart. No NovaBank, o chart só cria o Secret com senhas de desenvolvimento; fora do local, ele vem do cofre.</p></details>
+
 <!-- ============================================================ -->
-<h2 id="glossario">33. Glossário rápido</h2>
+<h2 id="glossario">34. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -3166,12 +3287,16 @@ merge do PR de release ──▶ tag v0.6.0 + GitHub Release
   <tr><td>Fallback policy</td><td>Regra de autorização aplicada a todo endpoint sem regra explícita. No NovaBank, "exige login" (seguro por padrão).</td></tr>
   <tr><td>Head-of-line blocking</td><td>Uma mensagem travada impede as seguintes de serem processadas (no Kafka, dentro da partição).</td></tr>
   <tr><td>Health check</td><td>Endpoint que informa se o serviço está saudável.</td></tr>
+  <tr><td>Helm chart</td><td>Pacote de templates YAML + valores que gera os manifestos de uma aplicação no Kubernetes. <code>helm upgrade --install</code> aplica e guarda o histórico.</td></tr>
   <tr><td>IaC</td><td>Infrastructure as Code.</td></tr>
   <tr><td>Idempotency-Key</td><td>Header com uma chave única por operação, gerada pelo cliente. Repetir a chave devolve o mesmo resultado, sem reprocessar.</td></tr>
   <tr><td>Idempotente</td><td>Repetir a operação tem o mesmo efeito de executá-la uma vez.</td></tr>
   <tr><td>Inbox</td><td>Tabela com os ids das mensagens já processadas por um consumidor; gravada na mesma transação do efeito para ignorar repetições.</td></tr>
+  <tr><td>Ingress</td><td>Recurso do Kubernetes com regras HTTP (host e caminho → Service). Precisa de um controlador (Traefik, nginx...) para funcionar.</td></tr>
+  <tr><td>initContainer</td><td>Container que roda antes do principal, até terminar com sucesso. Usado para esperar dependências ou preparar arquivos.</td></tr>
   <tr><td>JSON Schema</td><td>Especificação que descreve o formato de um JSON (campos, tipos, padrões). Usada para validar contratos de eventos.</td></tr>
   <tr><td>JWKS</td><td>JSON Web Key Set: endpoint com as chaves públicas usadas para validar a assinatura dos tokens.</td></tr>
+  <tr><td>kind</td><td>Kubernetes IN Docker: um cluster em que cada nó é um container. Usado para desenvolvimento e CI.</td></tr>
   <tr><td>KRaft</td><td>Modo do Kafka sem Zookeeper.</td></tr>
   <tr><td>Lag (consumer lag)</td><td>Quantas mensagens um grupo de consumidores ainda não processou. Lag crescendo = consumidor lento ou parado.</td></tr>
   <tr><td>Lost update</td><td>Duas operações simultâneas leem o mesmo dado e uma sobrescreve a alteração da outra.</td></tr>
@@ -3185,6 +3310,7 @@ merge do PR de release ──▶ tag v0.6.0 + GitHub Release
   <tr><td>PKCE</td><td>Proof Key for Code Exchange: prova de que quem troca o código pelo token é quem iniciou o login.</td></tr>
   <tr><td>Porta / Adaptador</td><td>Porta é a interface definida pela aplicação; adaptador é a implementação concreta (EF Core, Kafka…).</td></tr>
   <tr><td>Primitive obsession</td><td>Usar tipos primitivos (string, decimal) onde caberia um Value Object (Cpf, Money).</td></tr>
+  <tr><td>Probe (sonda)</td><td>Checagem periódica do Kubernetes num container: startup (subiu?), liveness (travou?) e readiness (pronto para tráfego?).</td></tr>
   <tr><td>Rate limiting</td><td>Limite de requisições por período.</td></tr>
   <tr><td>Read model</td><td>Cópia dos dados otimizada para leitura (CQRS).</td></tr>
   <tr><td>Ack / Nack</td><td>Confirmação (ou recusa) do consumidor de que processou a mensagem. Sem ack, o broker entrega de novo.</td></tr>
@@ -3205,6 +3331,7 @@ merge do PR de release ──▶ tag v0.6.0 + GitHub Release
   <tr><td>Polling</td><td>Perguntar ao servidor de tempos em tempos se algo mudou. Simples e robusto, mas mais lento e caro que o push.</td></tr>
   <tr><td>Push</td><td>O servidor avisa o cliente na hora (no NovaBank, SignalR sobre WebSocket).</td></tr>
   <tr><td>Scroll virtual</td><td>Renderizar só as linhas visíveis de uma lista longa, reciclando-as ao rolar.</td></tr>
+  <tr><td>Umbrella chart</td><td>Chart que só junta outros charts (dependências), para instalar um sistema inteiro num release.</td></tr>
   <tr><td>Wizard (assistente)</td><td>Fluxo dividido em passos curtos (destinatário → valor → confirmação → resultado).</td></tr>
   <tr><td>Teste de arquitetura</td><td>Teste que verifica a estrutura do código (dependências, nomes, visibilidade), não o comportamento.</td></tr>
   <tr><td>Tipo âncora</td><td>Um tipo usado para achar o assembly no teste (<code>typeof(Account).Assembly</code>): se ele mudar de lugar, o teste nem compila.</td></tr>
@@ -3252,9 +3379,10 @@ merge do PR de release ──▶ tag v0.6.0 + GitHub Release
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">34. Histórico de atualizações</h2>
+<h2 id="historico">35. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>12/12/2026</td><td>Fase 7.1</td><td>Seção 32 (Kubernetes com Helm e kind): o caminho de uma requisição pelo Ingress até o pod, arquivos, 6 cartões novos (chart genérico + umbrella, as três sondas, ConfigMap/Secret e $(VAR), Ingress e Traefik, initContainers, pod seguro por padrão) e situação. 2 flashcards de infra; cartão de Kubernetes em uso; glossário ampliado; Fase 7 em andamento no mapa. Seções seguintes renumeradas (entrevista 33, glossário 34, histórico 35).</td></tr>
   <tr><td>12/12/2026</td><td>Fase 6.3</td><td>Seção 31 (Dependabot e release-please): o fluxo das atualizações e dos releases, arquivos, 4 cartões novos (Dependabot, tag × digest, SemVer a partir dos commits, promover em vez de reconstruir) e situação. 2 flashcards de infra; glossário ampliado; Fase 6 concluída no mapa. Seções seguintes renumeradas (entrevista 32, glossário 33, histórico 34).</td></tr>
   <tr><td>12/12/2026</td><td>Fase 6.2</td><td>Seção 30 (CI por serviço): o fluxo do workflow <code>dotnet</code> com paths-filter e matriz dinâmica, arquivos, 2 cartões novos (detectar mudanças por pasta, check fixo para a proteção de branch) e situação. 1 flashcard de infra; glossário ampliado; Fase 6 com 6.2 concluída no mapa. Seções seguintes renumeradas (entrevista 31, glossário 32, histórico 33).</td></tr>
   <tr><td>11/12/2026</td><td>Fase 6.1</td><td>Seção 29 (Imagens Docker, Trivy e GHCR): o fluxo do workflow <code>images</code>, arquivos, 5 cartões novos (camadas e cache no CI, Trivy, registro e tags imutáveis, configuração em execução no front, action fixada por commit) e situação. 3 flashcards de infra; glossário ampliado; Fase 6 em andamento no mapa. Seções seguintes renumeradas (entrevista 30, glossário 31, histórico 32).</td></tr>

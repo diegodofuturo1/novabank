@@ -1,0 +1,15 @@
+# Cluster local com o kind (Kubernetes IN Docker): cada "nó" do cluster é um container Docker.
+# Uso: infra/k8s/up.sh (cria o cluster, instala o Traefik e o NovaBank).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: novabank
+nodes:
+  # Um nó só, que é plano de controle e roda os pods. A versão do Kubernetes vem fixada pela imagem do nó.
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    # A porta 80 da sua máquina chega à porta 30080 do nó, onde o Traefik (o Ingress) escuta (NodePort).
+    # É por ela que o navegador abre http://novabank.localhost.
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 80
+        protocol: TCP

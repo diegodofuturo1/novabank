@@ -1,0 +1,281 @@
+# Valores do NovaBank no Kubernetes. Os padrões servem para o cluster local (kind) e o CI.
+# Em outro ambiente, um arquivo por ambiente sobrescreve o que muda: helm upgrade -f values-<ambiente>.yaml.
+# Decisões: docs/adr/0019-kubernetes-helm-kind.md.
+
+# "global" é visível em todos os subcharts (os 7 serviços). O resto só no chart a que pertence.
+global:
+  # Endereços públicos, os que o navegador usa. Todo navegador resolve *.localhost para a própria máquina,
+  # então não é preciso mexer no arquivo hosts.
+  hosts:
+    app: novabank.localhost
+    auth: auth.novabank.localhost
+    mail: mail.novabank.localhost
+  # http no cluster local. Num ambiente real, https (o Ingress termina o TLS).
+  scheme: http
+  # As imagens publicadas pelo workflow images (Fase 6.1). O CI troca a tag pela imagem recém-construída.
+  imageRegistry: ghcr.io/diegodofuturo1
+  imageTag: latest
+
+# Credenciais de DESENVOLVIMENTO, iguais às do infra/docker/.env.example. Viram o Secret novabank-credentials.
+# Fora do ambiente local: credentials.create=false e o Secret com o mesmo nome vem de fora do chart
+# (External Secrets lendo o AWS Secrets Manager, Fase 9). Senha não se versiona.
+credentials:
+  create: true
+  values:
+    postgres-user: novabank
+    postgres-password: novabank_dev
+    mongo-user: novabank
+    mongo-password: novabank_dev
+    redis-password: novabank_dev
+    rabbitmq-user: novabank
+    rabbitmq-password: novabank_dev
+    keycloak-admin: admin
+    keycloak-admin-password: admin
+
+# Ingress: a porta de entrada do cluster. Um controlador (aqui, o Traefik) lê estes recursos e roteia por host
+# e caminho. No host do app, /api e /hubs vão para o gateway, e o resto para o front: mesma origem, sem CORS.
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  # Num ambiente real: o Secret do certificado (cert-manager) para os três hosts
+  tls: []
+
+# ------------------------------------------------------------------------------------------- Serviços
+# Cada bloco é um uso do chart ../novabank-service (veja os comentários em ../novabank-service/values.yaml).
+# Os textos com {{ }} passam pelo Helm (tpl): podem usar os valores de global.
+
+accounts-api:
+  image:
+    repository: '{{ .Values.global.imageRegistry }}/novabank-accounts-api'
+  config:
+    Kafka__BootstrapServers: kafka:9092
+    Database__ApplyMigrationsOnStartup: 'true'
+    # O backend busca as chaves do Keycloak por dentro do cluster. O emissor (iss) do token continua sendo o
+    # endereço público: o Keycloak informa o público no discovery (KC_HOSTNAME_BACKCHANNEL_DYNAMIC).
+    Auth__Authority: http://keycloak:8080/realms/novabank
+    Auth__RequireHttpsMetadata: 'false'
+  secretEnv:
+    POSTGRES_USER: { secret: novabank-credentials, key: postgres-user }
+    POSTGRES_PASSWORD: { secret: novabank-credentials, key: postgres-password }
+  env:
+    ConnectionStrings__AccountsDb: Host=postgres;Port=5432;Database=accounts;Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD)
+  # Ordem de subida. Sem estas esperas o pod reiniciaria até o banco subir (e o Kubernetes espera cada vez mais
+  # entre um reinício e outro). Os tópicos: um consumidor que assina um tópico que ainda não existe só o
+  # enxerga na próxima atualização de metadados do Kafka, até 5 minutos depois.
+  initContainers:
+    - &wait-postgres
+      name: wait-postgres
+      image: busybox:1.37
+      command:
+        ['sh', '-c', 'until nc -z postgres 5432; do echo "esperando o postgres"; sleep 2; done']
+      securityContext: &init-security
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+    - &wait-kafka-topics
+      name: wait-kafka-topics
+      image: apache/kafka:4.0.0
+      # O job kafka-topics cria os tópicos em ordem: se o último existe, todos existem
+      command:
+        - sh
+        - -c
+        - >-
+          until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --describe --topic novabank.dead-letter
+          > /dev/null 2>&1; do echo "esperando os tópicos do kafka"; sleep 3; done
+      env:
+        - { name: KAFKA_HEAP_OPTS, value: '-Xmx128m' }
+        - { name: LOG_DIR, value: /tmp }
+      securityContext: *init-security
+
+transfers-api:
+  image:
+    repository: '{{ .Values.global.imageRegistry }}/novabank-transfers-api'
+  config:
+    Kafka__BootstrapServers: kafka:9092
+    Database__ApplyMigrationsOnStartup: 'true'
+    Auth__Authority: http://keycloak:8080/realms/novabank
+    Auth__RequireHttpsMetadata: 'false'
+  secretEnv:
+    POSTGRES_USER: { secret: novabank-credentials, key: postgres-user }
+    POSTGRES_PASSWORD: { secret: novabank-credentials, key: postgres-password }
+    REDIS_PASSWORD: { secret: novabank-credentials, key: redis-password }
+  env:
+    ConnectionStrings__TransfersDb: Host=postgres;Port=5432;Database=transfers;Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD)
+    ConnectionStrings__Redis: redis:6379,password=$(REDIS_PASSWORD)
+  initContainers:
+    - *wait-postgres
+    - *wait-kafka-topics
+
+statement-api:
+  image:
+    repository: '{{ .Values.global.imageRegistry }}/novabank-statement-api'
+  config:
+    Kafka__BootstrapServers: kafka:9092
+    Auth__Authority: http://keycloak:8080/realms/novabank
+    Auth__RequireHttpsMetadata: 'false'
+  secretEnv:
+    MONGO_USER: { secret: novabank-credentials, key: mongo-user }
+    MONGO_PASSWORD: { secret: novabank-credentials, key: mongo-password }
+  env:
+    ConnectionStrings__StatementDb: mongodb://$(MONGO_USER):$(MONGO_PASSWORD)@mongo:27017/statement?authSource=admin
+  initContainers:
+    - *wait-kafka-topics
+
+notifications-api:
+  image:
+    repository: '{{ .Values.global.imageRegistry }}/novabank-notifications-api'
+  config:
+    Kafka__BootstrapServers: kafka:9092
+    Database__ApplyMigrationsOnStartup: 'true'
+    Smtp__Host: mailpit
+    Smtp__Port: '1025'
+    Smtp__UseStartTls: 'false'
+    Auth__Authority: http://keycloak:8080/realms/novabank
+    Auth__RequireHttpsMetadata: 'false'
+  secretEnv:
+    POSTGRES_USER: { secret: novabank-credentials, key: postgres-user }
+    POSTGRES_PASSWORD: { secret: novabank-credentials, key: postgres-password }
+    RABBITMQ_USER: { secret: novabank-credentials, key: rabbitmq-user }
+    RABBITMQ_PASSWORD: { secret: novabank-credentials, key: rabbitmq-password }
+  env:
+    ConnectionStrings__NotificationsDb: Host=postgres;Port=5432;Database=notifications;Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD)
+    ConnectionStrings__RabbitMq: amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:5672/
+  initContainers:
+    - *wait-postgres
+    - name: wait-rabbitmq
+      image: busybox:1.37
+      command:
+        ['sh', '-c', 'until nc -z rabbitmq 5672; do echo "esperando o rabbitmq"; sleep 2; done']
+      securityContext: *init-security
+    - *wait-kafka-topics
+
+# Worker: não recebe requisições (sem Service). Ainda não tem endpoint de saúde: as sondas entram na Fase 7.2.
+fraud-worker:
+  image:
+    repository: '{{ .Values.global.imageRegistry }}/novabank-fraud-worker'
+  service:
+    enabled: false
+  probes:
+    enabled: false
+  config:
+    Kafka__BootstrapServers: kafka:9092
+  secretEnv:
+    REDIS_PASSWORD: { secret: novabank-credentials, key: redis-password }
+  env:
+    ConnectionStrings__Redis: redis:6379,password=$(REDIS_PASSWORD)
+  initContainers:
+    - *wait-kafka-topics
+
+gateway:
+  image:
+    repository: '{{ .Values.global.imageRegistry }}/novabank-gateway'
+  # O gateway não tem dependências próprias para checar: pronto = vivo
+  probes:
+    readiness:
+      path: /health/live
+  config:
+    Auth__Authority: http://keycloak:8080/realms/novabank
+    Auth__RequireHttpsMetadata: 'false'
+    # Cada API pelo nome do seu Service: o DNS do cluster resolve e o Service distribui entre os pods
+    ReverseProxy__Clusters__accounts__Destinations__primary__Address: http://accounts-api:8080
+    ReverseProxy__Clusters__transfers__Destinations__primary__Address: http://transfers-api:8080
+    ReverseProxy__Clusters__statement__Destinations__primary__Address: http://statement-api:8080
+    ReverseProxy__Clusters__notifications__Destinations__primary__Address: http://notifications-api:8080
+
+# Front: o nginx da imagem (Fase 6.1). O config.json é gerado na subida a partir de AUTH_AUTHORITY.
+web:
+  image:
+    repository: '{{ .Values.global.imageRegistry }}/novabank-web'
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  probes:
+    liveness:
+      path: /healthz
+    readiness:
+      path: /healthz
+    startup:
+      path: /healthz
+  config:
+    AUTH_AUTHORITY: '{{ .Values.global.scheme }}://{{ .Values.global.hosts.auth }}/realms/novabank'
+  # Onde o nginx escreve: o PID (/tmp), o cache de proxy e o default.conf gerado do template
+  writablePaths:
+    - /tmp
+    - /var/cache/nginx
+    - /etc/nginx/conf.d
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+
+# --------------------------------------------------------------------------------------- Infraestrutura
+# Postgres, Mongo, Redis, Kafka, RabbitMQ, Keycloak e Mailpit no próprio cluster, um pod de cada, para o
+# ambiente local e o CI. Em produção, infra.enabled=false: bancos e brokers gerenciados (Fase 9) ou operadores
+# (CloudNativePG, Strimzi), com réplicas e backup. Os endereços dos serviços acima continuam os mesmos.
+infra:
+  enabled: true
+  # Vazio: a StorageClass padrão do cluster (no kind, a local-path)
+  storageClass: ''
+
+  postgres:
+    image: postgres:17-alpine
+    storage: 2Gi
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 512Mi }
+
+  mongo:
+    image: mongo:8.0
+    storage: 2Gi
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 768Mi }
+
+  redis:
+    image: redis:7.4-alpine
+    storage: 512Mi
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { memory: 256Mi }
+
+  kafka:
+    image: apache/kafka:4.0.0
+    storage: 2Gi
+    heap: '-Xms512m -Xmx512m'
+    partitions: 6
+    topics:
+      - accounts.events
+      - transfers.requested
+      - transfers.approved
+      - transfers.completed
+      - transfers.rejected
+      # Por último: as esperas dos serviços (wait-kafka-topics) conferem este
+      - novabank.dead-letter
+    resources:
+      requests: { cpu: 200m, memory: 768Mi }
+      limits: { memory: 1Gi }
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    storage: 1Gi
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 512Mi }
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { memory: 1Gi }
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }

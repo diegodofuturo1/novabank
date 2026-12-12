@@ -1,0 +1,58 @@
+{{- if .Values.infra.enabled }}
+{{- $c := .Values.infra.mongo }}
+# MongoDB: o read model do extrato (Statement API).
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  labels:
+    {{- include "novabank.labels" (list . "mongo") | nindent 4 }}
+spec:
+  selector:
+    {{- include "novabank.selectorLabels" (list . "mongo") | nindent 4 }}
+  ports:
+    - name: mongo
+      port: 27017
+      targetPort: mongo
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+  labels:
+    {{- include "novabank.labels" (list . "mongo") | nindent 4 }}
+spec:
+  serviceName: mongo
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "novabank.selectorLabels" (list . "mongo") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "novabank.labels" (list . "mongo") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: mongo
+          image: {{ $c.image }}
+          ports:
+            - name: mongo
+              containerPort: 27017
+          env:
+            {{- include "novabank.secretEnv" (list "MONGO_INITDB_ROOT_USERNAME" "mongo-user") | nindent 12 }}
+            {{- include "novabank.secretEnv" (list "MONGO_INITDB_ROOT_PASSWORD" "mongo-password") | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ['mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $c.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+  volumeClaimTemplates:
+    {{- include "novabank.volumeClaim" (list . $c.storage) | nindent 4 }}
+{{- end }}

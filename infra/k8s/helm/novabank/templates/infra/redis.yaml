@@ -1,0 +1,60 @@
+{{- if .Values.infra.enabled }}
+{{- $c := .Values.infra.redis }}
+# Redis: idempotência das transferências e os contadores do antifraude.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    {{- include "novabank.labels" (list . "redis") | nindent 4 }}
+spec:
+  selector:
+    {{- include "novabank.selectorLabels" (list . "redis") | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels:
+    {{- include "novabank.labels" (list . "redis") | nindent 4 }}
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "novabank.selectorLabels" (list . "redis") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "novabank.labels" (list . "redis") | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: redis
+          image: {{ $c.image }}
+          # $(REDIS_PASSWORD) é trocado pelo Kubernetes: a senha sai do Secret, não do manifesto
+          args: ['redis-server', '--requirepass', '$(REDIS_PASSWORD)', '--appendonly', 'yes']
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            {{- include "novabank.secretEnv" (list "REDIS_PASSWORD" "redis-password") | nindent 12 }}
+            # O redis-cli lê a senha desta variável: ela não aparece na linha de comando da sonda
+            {{- include "novabank.secretEnv" (list "REDISCLI_AUTH" "redis-password") | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ['redis-cli', 'ping']
+            periodSeconds: 5
+          resources:
+            {{- toYaml $c.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    {{- include "novabank.volumeClaim" (list . $c.storage) | nindent 4 }}
+{{- end }}

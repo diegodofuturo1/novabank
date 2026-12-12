@@ -9,6 +9,8 @@ on:
       - 'services/**'
       - 'building-blocks/**'
       - 'infra/docker/**'
+      # O realm do Keycloak e o init do Postgres, que o compose lê do chart
+      - 'infra/k8s/helm/novabank/files/**'
       - 'tests/e2e/**'
       - '*.props'
       - '.github/workflows/e2e.yml'
@@ -19,6 +21,8 @@ on:
       - 'services/**'
       - 'building-blocks/**'
       - 'infra/docker/**'
+      # O realm do Keycloak e o init do Postgres, que o compose lê do chart
+      - 'infra/k8s/helm/novabank/files/**'
       - 'tests/e2e/**'
       - '*.props'
       - '.github/workflows/e2e.yml'

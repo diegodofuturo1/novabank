@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-/** Usuários do realm de desenvolvimento (infra/docker/keycloak/novabank-realm.json). */
+/** Usuários do realm de desenvolvimento (infra/k8s/helm/novabank/files/keycloak/novabank-realm.json). */
 export interface User {
   readonly username: string;
   readonly password: string;

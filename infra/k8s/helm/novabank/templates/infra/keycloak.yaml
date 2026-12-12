@@ -1,0 +1,111 @@
+{{- if .Values.infra.enabled }}
+{{- $c := .Values.infra.keycloak }}
+{{- $hosts := .Values.global.hosts }}
+# Keycloak: o servidor de identidade (OAuth2/OIDC). O realm vem do mesmo arquivo que o docker compose usa.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm
+  labels:
+    {{- include "novabank.labels" (list . "keycloak") | nindent 4 }}
+data:
+  novabank-realm.json: |
+    {{- .Files.Get "files/keycloak/novabank-realm.json" | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  labels:
+    {{- include "novabank.labels" (list . "keycloak") | nindent 4 }}
+spec:
+  selector:
+    {{- include "novabank.selectorLabels" (list . "keycloak") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# Deployment: o estado do Keycloak fica no Postgres, o pod não guarda nada
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  labels:
+    {{- include "novabank.labels" (list . "keycloak") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "novabank.selectorLabels" (list . "keycloak") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "novabank.labels" (list . "keycloak") | nindent 8 }}
+      annotations:
+        # Realm alterado → pod novo. A importação só cria o realm se ele ainda não existe (veja o README do realm).
+        checksum/realm: {{ .Files.Get "files/keycloak/novabank-realm.json" | sha256sum }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      initContainers:
+        - name: wait-postgres
+          image: busybox:1.37
+          command: ['sh', '-c', 'until nc -z postgres 5432; do echo "esperando o postgres"; sleep 2; done']
+      containers:
+        - name: keycloak
+          image: {{ $c.image }}
+          args: ['start-dev', '--import-realm']
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          env:
+            {{- include "novabank.secretEnv" (list "KC_BOOTSTRAP_ADMIN_USERNAME" "keycloak-admin") | nindent 12 }}
+            {{- include "novabank.secretEnv" (list "KC_BOOTSTRAP_ADMIN_PASSWORD" "keycloak-admin-password") | nindent 12 }}
+            {{- include "novabank.secretEnv" (list "KC_DB_USERNAME" "postgres-user") | nindent 12 }}
+            {{- include "novabank.secretEnv" (list "KC_DB_PASSWORD" "postgres-password") | nindent 12 }}
+            - { name: KC_DB, value: postgres }
+            - { name: KC_DB_URL, value: 'jdbc:postgresql://postgres:5432/keycloak' }
+            - { name: KC_HEALTH_ENABLED, value: 'true' }
+            - { name: KC_HTTP_PORT, value: '8080' }
+            # O emissor (iss) dos tokens é o endereço público, o que o navegador usa (pelo Ingress)...
+            - { name: KC_HOSTNAME, value: '{{ .Values.global.scheme }}://{{ $hosts.auth }}' }
+            # ...mas os serviços buscam o discovery e as chaves por dentro do cluster (http://keycloak:8080)
+            - { name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: 'true' }
+            # Atrás do Ingress: confiar nos cabeçalhos X-Forwarded-* que ele envia
+            - { name: KC_PROXY_HEADERS, value: xforwarded }
+            - { name: JAVA_OPTS_KC_HEAP, value: '-Xms256m -Xmx640m' }
+          # A porta de gerenciamento (9000) expõe /health/*: fica fora do Ingress
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: management
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml $c.resources | nindent 12 }}
+          volumeMounts:
+            # subPath: monta só o arquivo. Uma pasta montada de ConfigMap traz links internos (..data) que a
+            # importação tentaria ler como realms.
+            - name: realm
+              mountPath: /opt/keycloak/data/import/novabank-realm.json
+              subPath: novabank-realm.json
+              readOnly: true
+      volumes:
+        - name: realm
+          configMap:
+            name: keycloak-realm
+{{- end }}

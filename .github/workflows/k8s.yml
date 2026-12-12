@@ -1,0 +1,192 @@
+# Kubernetes (Fase 7.1): valida os charts e sobe o NovaBank inteiro num cluster kind dentro do runner, com as
+# imagens deste commit. Depois roda os testes E2E (Playwright) contra o cluster, pelo Ingress: é a prova de que
+# o sistema funciona no Kubernetes, e não só no docker compose.
+# Decisões: docs/adr/0019-kubernetes-helm-kind.md.
+name: k8s
+
+on:
+  pull_request:
+    paths: &k8s-paths
+      - 'infra/k8s/**'
+      # O que muda a imagem ou o jeito de subir dela
+      - 'services/**/Dockerfile'
+      - 'frontend/Dockerfile'
+      - 'frontend/nginx/**'
+      - '.github/workflows/k8s.yml'
+  push:
+    branches: [main]
+    paths: *k8s-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k8s-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v4.3.3
+  KUBERNETES_VERSION: 1.37.0
+
+jobs:
+  # Rápido e sem cluster: o chart renderiza e cada manifesto é válido para a versão do Kubernetes do cluster
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # De terceiros: fixada por commit (ADR 0016)
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: helm lint
+        run: |
+          helm dependency build infra/k8s/helm/novabank
+          helm lint --strict infra/k8s/helm/novabank
+
+      # kubeconform confere cada recurso contra o schema oficial da API (campo errado, tipo errado, indentação)
+      - name: kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz \
+            | tar -xz kubeconform
+          helm template novabank infra/k8s/helm/novabank --namespace novabank > manifests.yaml
+          ./kubeconform -strict -summary -kubernetes-version "$KUBERNETES_VERSION" manifests.yaml
+
+  # As 7 imagens deste commit, em paralelo. O cache é o mesmo do workflow images: o que não mudou não recompila.
+  # Sem push: cada imagem vai como artefato para o job do cluster.
+  image:
+    name: image ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: accounts-api
+            context: .
+            dockerfile: services/accounts/src/NovaBank.Accounts.Api/Dockerfile
+          - name: transfers-api
+            context: .
+            dockerfile: services/transfers/src/NovaBank.Transfers.Api/Dockerfile
+          - name: statement-api
+            context: .
+            dockerfile: services/statement/src/NovaBank.Statement.Api/Dockerfile
+          - name: notifications-api
+            context: .
+            dockerfile: services/notifications/src/NovaBank.Notifications.Api/Dockerfile
+          - name: fraud-worker
+            context: .
+            dockerfile: services/fraud/src/NovaBank.Fraud.Worker/Dockerfile
+          - name: gateway
+            context: .
+            dockerfile: services/gateway/src/NovaBank.Gateway/Dockerfile
+          - name: web
+            context: frontend
+            dockerfile: frontend/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          # O mesmo nome que o chart usa (global.imageRegistry), com a tag "ci"
+          tags: ghcr.io/${{ github.repository_owner }}/novabank-${{ matrix.name }}:ci
+          outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.name }}.tar
+          cache-from: type=gha,scope=${{ matrix.name }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.name }}
+          path: ${{ runner.temp }}/${{ matrix.name }}.tar
+          retention-days: 1
+
+  cluster:
+    needs: [lint, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      # O mesmo kind-config.yaml do ambiente local: um nó, porta 80 do runner → Traefik
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          config: infra/k8s/kind-config.yaml
+          cluster_name: novabank
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+
+      # As imagens entram direto no nó: o cluster não precisa de registro, e testa exatamente este commit
+      - name: Carregar as imagens no cluster
+        run: |
+          for image in "$RUNNER_TEMP"/images/*.tar; do
+            kind load image-archive "$image" --name novabank
+          done
+
+      # O navegador resolve *.localhost sozinho; o Node (o preflight do Playwright) nem sempre
+      - name: Hosts do Ingress
+        run: echo "127.0.0.1 novabank.localhost auth.novabank.localhost mail.novabank.localhost" | sudo tee -a /etc/hosts
+
+      - name: Subir o NovaBank (helm upgrade --install)
+        run: bash infra/k8s/up.sh --set global.imageTag=ci
+
+      # Pelo Ingress, como o navegador: front, config de execução, gateway exigindo login e o Keycloak público
+      - name: Smoke test
+        run: |
+          curl -fsS http://novabank.localhost/healthz
+          curl -fsS http://novabank.localhost/config.json | grep -q '"authAuthority":"http://auth.novabank.localhost/realms/novabank"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://novabank.localhost/api/v1/accounts)" = 401
+          curl -fsS http://auth.novabank.localhost/realms/novabank/.well-known/openid-configuration \
+            | grep -q '"issuer":"http://auth.novabank.localhost/realms/novabank"'
+          curl -fsS -o /dev/null http://mail.novabank.localhost/
+          echo "Smoke test ok"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+
+      - name: Instalar o Playwright e o Chromium
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # Os mesmos testes do workflow e2e, agora contra o cluster (E2E_BASE_URL desliga o ng serve)
+      - name: Testes E2E no cluster
+        working-directory: tests/e2e
+        env:
+          E2E_BASE_URL: http://novabank.localhost
+        run: npx playwright test
+
+      - name: Publicar relatório (com traces das falhas)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-k8s
+          path: tests/e2e/playwright-report
+          retention-days: 14
+
+      - name: Estado do cluster (na falha)
+        if: failure()
+        run: |
+          kubectl get pods,jobs,pvc,ingress -A -o wide || true
+          kubectl get events -n novabank --sort-by=.lastTimestamp | tail -n 60 || true
+          for pod in $(kubectl get pods -n novabank -o name); do
+            echo "::group::$pod"
+            kubectl logs -n novabank "$pod" --all-containers --tail=150 || true
+            echo "::endgroup::"
+          done

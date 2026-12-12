@@ -52,7 +52,7 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | 0    | Fundação: monorepo, infraestrutura Docker, padrões                                                                                     | ✅     |
 | 1    | [Accounts API](services/accounts): Clean Architecture, DDD, CQRS, EF Core + PostgreSQL                                                 | ✅     |
 | 2    | [Frontend Angular](frontend): Signals, SignalStore, Sass 7-1, a11y, Vitest                                                             | ✅     |
-| 3    | Segurança: [Keycloak](infra/docker/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway)                                    | ✅     |
+| 3    | Segurança: [Keycloak](infra/k8s/helm/novabank/files/keycloak) (OAuth2 + PKCE), JWT, [Gateway YARP](services/gateway)                   | ✅     |
 | 4    | Microsserviços e mensageria: Transfers, Kafka, Saga, RabbitMQ                                                                          | ✅     |
 | 4.1  | [Transfers API](services/transfers): Transactional Outbox → Kafka, Idempotency-Key (Redis + banco)                                     | ✅     |
 | 4.2  | Saga de transferência: [Fraud Worker](services/fraud), débito/crédito na Accounts, Inbox, dead letter                                  | ✅     |
@@ -69,6 +69,8 @@ Decisões arquiteturais documentadas em [docs/adr](docs/adr):
 | 6.1  | [Imagens Docker](docs/adr/0016-imagens-docker-e-registro.md): 7 imagens, scan com Trivy, publicação no GHCR                            | ✅     |
 | 6.2  | [CI por serviço](docs/adr/0017-ci-por-servico.md): paths-filter, matriz só com os serviços alterados, check de resumo                  | ✅     |
 | 6.3  | [Dependências e releases](docs/adr/0018-dependencias-e-releases.md): Dependabot, imagens base por digest, release-please com CHANGELOG | ✅     |
+| 7    | Kubernetes: o sistema no cluster, alta disponibilidade e deploy contínuo                                                               | 🚧     |
+| 7.1  | [Helm e kind](infra/k8s): chart genérico + umbrella, Ingress (Traefik), ConfigMaps/Secrets, sondas, E2E no cluster no CI               | ✅     |
 
 Roadmap completo em [PLANO-PROJETO.md](PLANO-PROJETO.md) e no [board do projeto](https://github.com/users/diegodofuturo1/projects/1).
 
@@ -177,6 +179,17 @@ Para criar uma migration nova:
 dotnet tool restore
 dotnet ef migrations add NomeDaMigration -p services/accounts/src/NovaBank.Accounts.Infrastructure -s services/accounts/src/NovaBank.Accounts.Api -o Persistence/Migrations
 ```
+
+### 6. Tudo no Kubernetes (opcional)
+
+O sistema inteiro num cluster local (kind), instalado pelo Helm chart. Requer Docker, kind e helm.
+
+```bash
+npm run k8s:up       # http://novabank.localhost
+npm run k8s:down
+```
+
+Detalhes em [infra/k8s](infra/k8s/README.md).
 
 ## Estrutura
 

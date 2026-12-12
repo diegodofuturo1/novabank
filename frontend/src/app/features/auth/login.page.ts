@@ -19,7 +19,7 @@ export default class LoginPage {
   /** ?falha=1: a volta do Keycloak não completou o login (code expirado, state inválido...). */
   readonly falha = input(false, { transform: booleanAttribute });
 
-  /** Em desenvolvimento, mostra os usuários de teste do realm (infra/docker/keycloak). */
+  /** Em desenvolvimento, mostra os usuários de teste do realm (infra/k8s/helm/novabank/files/keycloak). */
   protected readonly devMode = isDevMode();
 
   protected signIn(): void {

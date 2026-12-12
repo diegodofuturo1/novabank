@@ -1,0 +1,34 @@
+# Traefik, o controlador de Ingress do cluster local (chart traefik/traefik).
+# Ele lê os recursos Ingress do cluster e faz o roteamento por host e caminho.
+# Por que não o ingress-nginx: o projeto foi aposentado pelo Kubernetes em março de 2026 (ADR 0019).
+
+# É a classe padrão: um Ingress sem ingressClassName também é atendido por ele
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+
+providers:
+  kubernetesIngress:
+    enabled: true
+  # O NovaBank usa só o recurso Ingress, padrão do Kubernetes: troca de controlador sem reescrever as rotas
+  kubernetesCRD:
+    enabled: false
+
+# NodePort fixo: o kind-config.yaml liga a porta 80 da máquina a esta porta do nó
+service:
+  spec:
+    type: NodePort
+ports:
+  web:
+    nodePort: 30080
+  # Sem HTTPS no cluster local
+  websecure:
+    expose:
+      default: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 192Mi
