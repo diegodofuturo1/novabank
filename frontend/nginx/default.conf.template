@@ -1,0 +1,42 @@
+# Servidor do front (SPA Angular) na imagem Docker.
+# É um template: ao subir o container, a imagem do nginx troca ${VARIAVEL} pelo valor da variável de ambiente
+# (só as que existem; $uri e outras variáveis do nginx ficam intactas) e grava o resultado em conf.d/.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    # Configuração de execução do front (src/app/core/config/runtime-config.ts), montada das variáveis de ambiente.
+    # A mesma imagem roda em qualquer ambiente: só muda AUTH_AUTHORITY.
+    location = /config.json {
+        default_type application/json;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-store" always;
+        return 200 '{"authAuthority":"${AUTH_AUTHORITY}"}';
+    }
+
+    # Para as sondas do Kubernetes (Fase 7): responde sem depender de nada
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 'ok';
+    }
+
+    # Arquivos com hash no nome (main-ABCD1234.js, chunk-BYF-lupv.js): se o conteúdo muda, o nome muda.
+    # Cache de 1 ano. O hash do Angular tem 8 caracteres e pode conter "-" e "_".
+    # Entre aspas: sem elas, o nginx lê a "}" do {8} como o fim do bloco.
+    location ~* "-[a-z0-9_-]{8}\.(?:js|css|woff2?)$" {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # SPA: /accounts/123 não é um arquivo. Devolve o index.html e o router do Angular resolve a rota.
+    # no-cache: o navegador sempre confere se há versão nova (o index.html aponta para os arquivos com hash).
+    location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

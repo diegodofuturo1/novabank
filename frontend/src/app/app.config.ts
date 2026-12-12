@@ -23,6 +23,7 @@ import {
 } from 'angular-auth-oidc-client';
 import { routes } from './app.routes';
 import { buildAuthConfig } from './core/auth/auth.config';
+import { RuntimeConfig } from './core/config/runtime-config';
 import { correlationIdInterceptor } from './core/http/correlation-id.interceptor';
 import { errorInterceptor } from './core/http/error.interceptor';
 import { loadingInterceptor } from './core/http/loading';
@@ -35,8 +36,10 @@ registerLocaleData(localePt);
  * Configuração da aplicação (substitui o antigo AppModule).
  * Angular 22: zoneless e OnPush são o padrão. Sem zone.js, a tela atualiza quando um signal muda,
  * um evento de template dispara ou o async pipe emite.
+ *
+ * É uma função porque parte da configuração só é conhecida em execução (/config.json, lido no main.ts).
  */
-export const appConfig: ApplicationConfig = {
+export const buildAppConfig = (runtime: RuntimeConfig): ApplicationConfig => ({
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(
@@ -48,7 +51,10 @@ export const appConfig: ApplicationConfig = {
     ),
     // OIDC com o Keycloak. O app initializer roda ANTES da primeira navegação: restaura a sessão
     // (ou conclui o login, se a URL tem ?code=...), então guards já sabem se o usuário está logado.
-    provideAuth({ config: buildAuthConfig(window.location.origin) }, withAppInitializerAuthCheck()),
+    provideAuth(
+      { config: buildAuthConfig(window.location.origin, runtime.authAuthority) },
+      withAppInitializerAuthCheck(),
+    ),
     // A ordem importa: na ida executam de cima para baixo; na volta (resposta), de baixo para cima.
     // authInterceptor anexa "Authorization: Bearer <access token>" às rotas seguras (/api/).
     provideHttpClient(
@@ -64,4 +70,4 @@ export const appConfig: ApplicationConfig = {
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     { provide: DEFAULT_CURRENCY_CODE, useValue: 'BRL' },
   ],
-};
+});

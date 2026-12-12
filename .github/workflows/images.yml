@@ -1,0 +1,164 @@
+# Imagens Docker (Fase 6.1): build multi-stage, scan de vulnerabilidades com Trivy e publicação no GHCR.
+#
+# - Em PR: monta e escaneia cada imagem, sem publicar. Uma vulnerabilidade HIGH/CRITICAL com correção
+#   disponível reprova o PR.
+# - Na main: o mesmo, e se o scan passar publica em ghcr.io/<dono>/novabank-<imagem> com as tags
+#   sha-<commit> (imutável: é a que o deploy usa) e latest.
+# Decisões: docs/adr/0016-imagens-docker-e-registro.md. O deploy (CD) entra na Fase 7, com o cluster.
+name: images
+
+on:
+  pull_request:
+    paths:
+      - 'services/**'
+      - 'building-blocks/**'
+      - 'frontend/**'
+      - '*.props'
+      - 'global.json'
+      - '.dockerignore'
+      - '.trivyignore'
+      - '.github/workflows/images.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'building-blocks/**'
+      - 'frontend/**'
+      - '*.props'
+      - 'global.json'
+      - '.dockerignore'
+      - '.trivyignore'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # publicar no GHCR com o GITHUB_TOKEN (só é usado na main)
+    strategy:
+      fail-fast: false # uma imagem reprovada não esconde o resultado das outras
+      matrix:
+        include:
+          - name: accounts-api
+            context: .
+            dockerfile: services/accounts/src/NovaBank.Accounts.Api/Dockerfile
+          - name: transfers-api
+            context: .
+            dockerfile: services/transfers/src/NovaBank.Transfers.Api/Dockerfile
+          - name: statement-api
+            context: .
+            dockerfile: services/statement/src/NovaBank.Statement.Api/Dockerfile
+          - name: notifications-api
+            context: .
+            dockerfile: services/notifications/src/NovaBank.Notifications.Api/Dockerfile
+          - name: fraud-worker
+            context: .
+            dockerfile: services/fraud/src/NovaBank.Fraud.Worker/Dockerfile
+          - name: gateway
+            context: .
+            dockerfile: services/gateway/src/NovaBank.Gateway/Dockerfile
+          - name: web
+            context: frontend
+            dockerfile: frontend/Dockerfile
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/novabank-${{ matrix.name }}
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Buildx: o builder moderno do Docker (cache entre execuções, multi-stage em paralelo)
+      - uses: docker/setup-buildx-action@v4
+
+      # Tags e labels OCI (origem, commit, data) calculadas a partir do evento
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,format=short,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # 1) Monta e carrega no Docker local, para o Trivy escanear antes de qualquer publicação.
+      # O cache do GitHub Actions guarda as camadas por imagem: o restore do NuGet/npm só roda quando
+      # as dependências mudam.
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      # Só o front sobe sozinho (os serviços precisam de banco, Kafka...). Prova que o nginx inicia sem root
+      # e que o /config.json sai da variável de ambiente.
+      - name: Smoke test (web)
+        if: matrix.name == 'web'
+        env:
+          AUTHORITY: https://login.exemplo.dev/realms/novabank
+        run: |
+          trap 'docker logs web' EXIT
+          docker run -d --name web -p 8080:8080 -e AUTH_AUTHORITY="$AUTHORITY" "$IMAGE:${{ steps.meta.outputs.version }}"
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          curl -fsS http://localhost:8080/config.json | tee config.json
+          grep -qF "\"authAuthority\":\"$AUTHORITY\"" config.json
+          curl -fsS http://localhost:8080/accounts/123 | grep -q '<app-root'
+          main=$(curl -fsS http://localhost:8080/ | grep -oE 'main-[A-Za-z0-9_-]{8}\.js' | head -1)
+          curl -fsSI "http://localhost:8080/$main" | grep -qi 'cache-control: public, max-age=31536000, immutable'
+          test "$(docker exec web id -u)" != "0"
+
+      # 2) Scan: reprova com vulnerabilidade HIGH/CRITICAL que JÁ TEM correção (ignore-unfixed).
+      # Sem correção não há o que fazer além de esperar; essas aparecem no relatório, mas não bloqueiam.
+      # Action fixada por commit (não por tag): em 2026 tags desta action foram sequestradas para
+      # distribuir código malicioso, e uma tag pode ser movida; um commit, não.
+      - name: Scan (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore
+
+      - name: Login no GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 3) Publica: as camadas já estão no cache, então este passo só envia
+      - name: Push
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+
+      - name: Resumo
+        if: env.PUBLISH == 'true'
+        run: |
+          {
+            echo "### ${{ matrix.name }}"
+            echo '```'
+            echo "${{ steps.meta.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

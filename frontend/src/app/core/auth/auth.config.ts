@@ -1,8 +1,5 @@
 import { LogLevel, OpenIdConfiguration } from 'angular-auth-oidc-client';
 
-/** Realm do Keycloak (infra/docker/keycloak). Em produção vem da configuração do ambiente (Fase 6). */
-export const AUTH_AUTHORITY = 'http://localhost:8080/realms/novabank';
-
 /** Rota que recebe a volta do Keycloak com o ?code=... */
 export const AUTH_CALLBACK_PATH = '/callback';
 
@@ -12,10 +9,13 @@ export const AUTH_CALLBACK_PATH = '/callback';
  *    hash dele (code_challenge).
  * 2. O usuário faz login NA PÁGINA DO KEYCLOAK (a SPA nunca vê a senha) e volta com um ?code=...
  * 3. A SPA troca o code + code_verifier pelos tokens. Quem interceptou só o code não tem o verifier.
+ *
+ * `authority` é o realm do Keycloak. Vem da configuração de execução (/config.json), não do build:
+ * a mesma imagem serve qualquer ambiente (core/config/runtime-config.ts).
  */
-export function buildAuthConfig(origin: string): OpenIdConfiguration {
+export function buildAuthConfig(origin: string, authority: string): OpenIdConfiguration {
   return {
-    authority: AUTH_AUTHORITY,
+    authority,
     clientId: 'novabank-web',
     redirectUrl: origin + AUTH_CALLBACK_PATH,
     postLogoutRedirectUri: origin + '/login',

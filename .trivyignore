@@ -1,0 +1,7 @@
+# Vulnerabilidades aceitas no scan das imagens (workflow images, Fase 6.1).
+# Uma por linha, sempre com o motivo e uma data para rever. Formato: CVE-AAAA-NNNNN  # motivo; rever em AAAA-MM
+
+# glibc (libc6 2.39-0ubuntu8.12) nas imagens .NET chiseled. A falha exige um programa setuid (AT_SECURE) para escalar
+# privilégio: a base chiseled não tem nenhum, nem shell, e o container roda sem root. Não há como atualizar o pacote
+# (sem apt); a correção chega quando a Microsoft republicar mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled.
+CVE-2026-136270  # rever em 2027-01-15 (atualização mensal das imagens .NET)

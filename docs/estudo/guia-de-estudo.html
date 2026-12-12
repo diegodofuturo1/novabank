@@ -131,6 +131,7 @@
     <li><a href="#fase5-3">O que foi feito na Fase 5.3: Testes E2E com Playwright</a></li>
     <li><a href="#fase5-5">O que foi feito na Fase 5.5: Teste de mutação (Stryker)</a></li>
     <li><a href="#fase5-4">O que foi feito na Fase 5.4: SonarCloud e quality gate</a></li>
+    <li><a href="#fase6-1">O que foi feito na Fase 6.1: Imagens Docker, Trivy e GHCR</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -156,7 +157,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
-  <div class="phase"><span class="badge plan">Planejada</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
+  <div class="phase"><span class="badge plan">Em andamento (6.1 ✓)</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 8 — Observabilidade</b>OpenTelemetry, Grafana</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 9 — AWS</b>Lambda, S3, Terraform</div>
@@ -628,7 +629,7 @@ export class AccountCard {
   <div class="card-head"><h4>Boas práticas de segurança (OWASP)</h4><span class="badge ok">Em uso — Fase 3</span></div>
   <dl>
     <dt>OWASP Top 10</dt><dd>Lista das falhas web mais comuns: controle de acesso quebrado, falhas criptográficas, injeção (SQL, XSS), design inseguro, configuração incorreta, componentes vulneráveis, falhas de autenticação, falhas de integridade, falhas de log e monitoramento, e SSRF.</dd>
-    <dt>No NovaBank</dt><dd>Já implementado: autorização por recurso contra <b>BOLA</b> (OWASP API1, o cliente só vê a própria conta), headers de segurança (CSP, nosniff, frame DENY, no-referrer, HSTS fora de dev), rate limiting, proteção contra <i>open redirect</i> e <i>log injection</i>, bloqueio por força bruta no Keycloak e nenhum segredo no código (o client da SPA é público). Ainda virá o scan de imagens com Trivy (Fase 6).</dd>
+    <dt>No NovaBank</dt><dd>Já implementado: autorização por recurso contra <b>BOLA</b> (OWASP API1, o cliente só vê a própria conta), headers de segurança (CSP, nosniff, frame DENY, no-referrer, HSTS fora de dev), rate limiting, proteção contra <i>open redirect</i> e <i>log injection</i>, bloqueio por força bruta no Keycloak e nenhum segredo no código (o client da SPA é público). As imagens passam pelo scan do Trivy antes de serem publicadas (Fase 6.1).</dd>
   </dl>
   <label class="done"><input type="checkbox"> estudado</label>
 </div>
@@ -2665,7 +2666,112 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">29. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase6-1">29. O que foi feito na Fase 6.1: Imagens Docker, Trivy e GHCR</h2>
+<p>Até aqui os Dockerfiles existiam, mas só eram montados na máquina de quem desenvolve. Para algo rodar num cluster (Fase 7), cada serviço precisa virar uma <b>imagem publicada num registro</b>, de onde o Kubernetes baixa. A Fase 6.1 monta as 7 imagens no CI, verifica se elas carregam vulnerabilidades conhecidas e publica as aprovadas no <b>GHCR</b>.</p>
+<div class="analogy"><b>Analogia:</b> a imagem é uma marmita lacrada: a receita (Dockerfile) é seguida na cozinha (estágio de build), e só a comida pronta vai para a embalagem (estágio de runtime). O Trivy é a vigilância sanitária, que confere os ingredientes contra uma lista de lotes com problema. O registro é o freezer do restaurante: cada marmita tem uma etiqueta com o dia exato em que foi feita (a tag <code>sha-</code>), e é essa etiqueta que o garçom (deploy) usa para pegar a certa.</div>
+
+<h3>29.1 Como o fluxo funciona</h3>
+<pre><code>PR ou merge na main ──▶ workflow images (matriz: 7 imagens em paralelo)
+                        │
+                        ├─ accounts-api  transfers-api  statement-api  notifications-api
+                        ├─ fraud-worker  gateway        web (front)
+                        │
+                        │  para cada imagem:
+                        │   1. build (buildx, cache por imagem)  ──▶ imagem carregada no runner
+                        │   2. Trivy: HIGH/CRITICAL com correção?  sim ──▶ job falha, nada é publicado
+                        │   3. é a main?  não (PR) ──▶ para aqui: o PR só prova que monta e é segura
+                        │   4. login no GHCR (GITHUB_TOKEN) e push
+                        ▼
+              ghcr.io/diegodofuturo1/novabank-&lt;imagem&gt;:sha-&lt;commit&gt;  (e :latest)
+                        │
+                        └──▶ Fase 7: o deploy no Kubernetes usa a tag sha-&lt;commit&gt;</code></pre>
+
+<h3>29.2 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>.github/workflows/images.yml</code></td><td>A matriz das 7 imagens: build, scan com Trivy e publicação no GHCR (só na <code>main</code>).</td></tr>
+  <tr><td><code>frontend/Dockerfile</code></td><td>Imagem do front: Node só no build, nginx oficial ajustado para rodar sem root na imagem final. O CI sobe o container e confere <code>/healthz</code>, <code>/config.json</code> e uma rota da SPA.</td></tr>
+  <tr><td><code>frontend/nginx/default.conf.template</code></td><td>Servidor do front: rota da SPA, cache dos arquivos com hash e o <code>/config.json</code> gerado do ambiente.</td></tr>
+  <tr><td><code>frontend/src/app/core/config/runtime-config.ts</code></td><td>Baixa e valida o <code>/config.json</code> antes de o Angular iniciar.</td></tr>
+  <tr><td><code>frontend/public/config.json</code></td><td>Os valores de desenvolvimento (servidos pelo <code>ng serve</code>).</td></tr>
+  <tr><td><code>.trivyignore</code></td><td>Vulnerabilidades aceitas, cada uma com motivo e data para rever (hoje, uma: a da <code>glibc</code> nas imagens .NET).</td></tr>
+  <tr><td><code>docs/adr/0016-imagens-docker-e-registro.md</code></td><td>As decisões: o que reprova, por que GHCR, por que tag por commit, por que o CD ficou para a Fase 7.</td></tr>
+</table>
+
+<h3>29.3 Conceitos novos explicados</h3>
+
+<div class="card" data-id="imagem-camadas-cache">
+  <div class="card-head"><h4>Imagem, camadas e cache no CI</h4><span class="badge ok">Em uso — Fase 6.1</span></div>
+  <dl>
+    <dt>Camadas</dt><dd>Cada instrução do Dockerfile gera uma camada. Se nada que ela usa mudou, o Docker reaproveita a camada do build anterior. Por isso os Dockerfiles copiam primeiro só os <code>.csproj</code> (ou o <code>package-lock.json</code>) e restauram, e só depois copiam o código: mudar uma linha de C# não refaz o restore.</dd>
+    <dt>Multi-stage</dt><dd>O estágio de build tem o SDK do .NET (ou o Node) inteiro. A imagem final só recebe o resultado (<code>COPY --from=build</code>): fica menor e com menos coisa para ter vulnerabilidade. No .NET a base final é <i>chiseled</i> (sem shell, não-root); no front, o nginx oficial ajustado para rodar sem root.</dd>
+    <dt>No CI</dt><dd>O runner do GitHub começa vazio a cada execução. <code>cache-from/cache-to: type=gha</code> guarda as camadas no cache do Actions, um escopo por imagem, para o próximo build reaproveitar.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="trivy">
+  <div class="card-head"><h4>Scan de vulnerabilidades com Trivy</h4><span class="badge ok">Em uso — Fase 6.1</span></div>
+  <dl>
+    <dt>O que ele olha</dt><dd>Os pacotes do sistema operacional da imagem (Ubuntu, Alpine) e as dependências da aplicação (NuGet, npm), comparados com bancos públicos de <b>CVEs</b>. O SonarCloud olha o código que você escreveu; o Trivy olha o que você embarcou junto.</dd>
+    <dt>O que reprova</dt><dd>HIGH e CRITICAL <b>com correção disponível</b> (<code>ignore-unfixed: true</code>). Sem correção não há nada a fazer além de esperar, e bloquear por isso travaria todos os PRs sem ganho nenhum.</dd>
+    <dt>Por que antes do push</dt><dd>A imagem é montada com <code>load: true</code> (fica no Docker do runner), escaneada, e só então publicada. Uma imagem reprovada nunca chega ao registro.</dd>
+    <dt>Exceções</dt><dd>Vão no <code>.trivyignore</code>, uma por linha, com o motivo e uma data para rever. Exceção sem data vira permanente sem ninguém perceber.</dd>
+    <dt>O primeiro scan</dt><dd>Reprovou as 7 imagens. Nas .NET, uma falha da <code>glibc</code> que só escala privilégio via programas <i>setuid</i>: a base chiseled não tem nenhum e roda sem root, e sem <code>apt</code> não há como atualizar. Virou exceção, a rever quando a Microsoft republicar a base. No front, 33 CVEs: a imagem <code>nginx-unprivileged</code> estava parada desde outubro. A troca pela oficial (<code>nginx:1.30-alpine</code>, já com o nginx corrigido) e um <code>apk upgrade</code> no build resolveram. Lição: a imagem base também é uma dependência, e uma variante pouco mantida envelhece rápido.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="registro-tags">
+  <div class="card-head"><h4>Registro e tags imutáveis</h4><span class="badge ok">Em uso — Fase 6.1</span></div>
+  <dl>
+    <dt>Registro</dt><dd>O "repositório" de imagens: Docker Hub, GHCR (GitHub), ECR (AWS). O GHCR foi escolhido porque usa o mesmo login do repositório e publica com o <code>GITHUB_TOKEN</code>, sem secret novo (basta <code>permissions: packages: write</code>).</dd>
+    <dt>Tags</dt><dd>Cada imagem sai com duas: <code>sha-&lt;commit&gt;</code> e <code>latest</code>. A <code>latest</code> muda a cada merge, então não diz o que está rodando. A <code>sha-</code> nunca muda e aponta para um commit exato: é ela que o deploy usa, e é ela que permite voltar para a versão anterior com certeza.</dd>
+    <dt>Visibilidade</dt><dd>Um pacote novo no GHCR nasce privado, mesmo com o repositório público. Para baixar sem login, torne o pacote público na página dele.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="runtime-config">
+  <div class="card-head"><h4>Build uma vez, configuração em execução</h4><span class="badge ok">Em uso — Fase 6.1</span></div>
+  <dl>
+    <dt>O problema</dt><dd>O endereço do Keycloak estava escrito no código do front. A imagem gerada só funcionaria num ambiente, e para cada outro seria preciso um build diferente: o que foi testado deixa de ser o que vai para produção.</dd>
+    <dt>A solução</dt><dd>O <code>main.ts</code> baixa <code>/config.json</code> e só então inicia o Angular, passando os valores para <code>buildAppConfig(runtime)</code>. No <code>ng serve</code> o arquivo vem de <code>public/</code>; na imagem, o nginx o gera da variável <code>AUTH_AUTHORITY</code> (template com <code>${AUTH_AUTHORITY}</code>, que a imagem do nginx preenche ao subir).</dd>
+    <dt>Falhar alto</dt><dd>Se o arquivo não vier ou o valor não for uma URL, a aplicação não inicia e o erro aparece no console. Adivinhar um padrão mandaria o usuário para o Keycloak errado em silêncio.</dd>
+    <dt>No .NET</dt><dd>As APIs já funcionam assim desde a Fase 1: o <code>appsettings.json</code> é sobrescrito por variáveis de ambiente (<code>ConnectionStrings__Accounts</code>, por exemplo).</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="actions-por-commit">
+  <div class="card-head"><h4>Supply chain no CI: fixar a action por commit</h4><span class="badge ok">Em uso — Fase 6.1</span></div>
+  <dl>
+    <dt>O risco</dt><dd><code>uses: alguem/action@v1</code> roda o código que a tag <code>v1</code> aponta <b>hoje</b>. Uma tag pode ser movida. Se a conta do mantenedor for invadida, o próximo build roda código do atacante, com acesso aos secrets do job. Em 2026 isso aconteceu com tags da própria <code>trivy-action</code>.</dd>
+    <dt>A defesa</dt><dd>Fixar pelo commit: <code>uses: aquasecurity/trivy-action@ed142fd…</code>, com a versão num comentário. Um commit não pode ser trocado por outro conteúdo.</dd>
+    <dt>O equilíbrio</dt><dd>As actions oficiais do GitHub e do Docker ficaram por tag major (<code>@v4</code>), um risco menor e mais fácil de manter. O Dependabot (Fase 6.3) abre PRs para atualizar tanto as tags quanto os commits fixados.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>29.4 Situação</h3>
+<table>
+  <tr><th>Item</th><th>Estado</th></tr>
+  <tr><td>Imagem do front (nginx sem root, <code>/config.json</code> do ambiente)</td><td>Pronta. O <code>ng serve</code> usa <code>public/config.json</code>; testes, lint e build passam.</td></tr>
+  <tr><td>Workflow <code>images</code> (build + Trivy nas 7 imagens)</td><td>Roda em todo PR que mexe em serviços, building blocks ou no front; publica só na <code>main</code>.</td></tr>
+  <tr><td>Publicação no GHCR</td><td>Acontece no primeiro merge na <code>main</code>. Os pacotes nascem privados.</td></tr>
+  <tr><td>CD (deploy em <code>dev</code> e <code>prod</code> com aprovação)</td><td>Fica para a Fase 7, quando existir o cluster.</td></tr>
+</table>
+
+<h3>29.5 Como explorar sozinho</h3>
+<ol>
+  <li>Com o Docker ligado, monte o front: <code>docker build -t novabank/web frontend</code>. Depois rode <code>docker run -p 4200:8080 -e AUTH_AUTHORITY=https://exemplo.dev/realms/x novabank/web</code> e abra <code>http://localhost:4200/config.json</code>: o valor é o que você passou.</li>
+  <li>Rode <code>docker history novabank/web</code> e veja as camadas e o tamanho de cada uma. Compare com o tamanho da imagem <code>node:24-alpine</code> do estágio de build.</li>
+  <li>Instale o Trivy e rode <code>trivy image novabank/web</code> sem filtro de severidade. Quantas CVEs aparecem? Quantas têm correção?</li>
+  <li><b>Exercício:</b> troque a base do front por <code>nginx:1.30</code> (Debian) e rode o Trivy de novo. Por que a lista muda tanto? E o que acontece se você tirar o <code>USER 101</code> do Dockerfile?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">30. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -2830,6 +2936,12 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <p>Não dá para garantir 100%: SMTP não participa de transação. O que se faz é reduzir a janela: guardar "já enviei" (<code>EmailSentAt</code>) e conferir antes de enviar. Se o processo cair entre enviar e gravar, o e-mail sai de novo. Para alguns canais existe chave de idempotência no provedor (APIs de e-mail transacional), aí a garantia fica com o provedor.</p></details>
 
 <h3>Infra, Segurança e Operação</h3>
+<details class="qa"><summary>Por que publicar a imagem com a tag do commit, e não só com latest?</summary>
+<p>A <code>latest</code> muda a cada publicação: olhando o cluster, não dá para saber qual código está rodando, e dois nós podem baixar versões diferentes. A tag <code>sha-&lt;commit&gt;</code> é imutável e aponta para um commit exato. O deploy usa ela, e o rollback é só voltar para a tag anterior.</p></details>
+<details class="qa"><summary>Como uma mesma imagem do front roda em vários ambientes?</summary>
+<p>O que muda por ambiente não pode estar compilado no JavaScript. A SPA baixa um <code>/config.json</code> antes de iniciar, e o servidor da imagem (nginx) gera esse arquivo das variáveis de ambiente do container. É o mesmo princípio dos 12 fatores: configuração no ambiente, não no código. Assim o que foi testado é exatamente o que vai para produção.</p></details>
+<details class="qa"><summary>O que o Trivy encontra que o SonarCloud não encontra?</summary>
+<p>O Sonar analisa o código que você escreveu. O Trivy analisa o que vai dentro da imagem: pacotes do sistema operacional e dependências (NuGet, npm), comparados com bancos de CVEs. Uma imagem base desatualizada pode ter uma falha grave sem nenhuma linha do seu código mudar.</p></details>
 <details class="qa"><summary>Diferença entre container e máquina virtual?</summary>
 <p>A VM virtualiza o hardware e roda um sistema operacional completo, por isso é pesada. O container compartilha o kernel do host e isola só os processos, por isso é leve e sobe em segundos.</p></details>
 <details class="qa"><summary>Liveness vs readiness probe?</summary>
@@ -2858,7 +2970,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">30. Glossário rápido</h2>
+<h2 id="glossario">31. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -2967,12 +3079,17 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
   <tr><td>Quality gate</td><td>Condições que decidem se uma análise do Sonar passou (cobertura, duplicação, ratings), normalmente medidas só no código novo.</td></tr>
   <tr><td>Security hotspot</td><td>Trecho sensível de segurança (criptografia, regex, CORS…) que não é necessariamente um bug, mas precisa ser revisado por uma pessoa.</td></tr>
   <tr><td>OpenCover / LCOV</td><td>Formatos de arquivo de cobertura: OpenCover para .NET, LCOV para JS/TS. Quem mede e quem mostra precisam combinar o formato.</td></tr>
+  <tr><td>CVE</td><td>Common Vulnerabilities and Exposures: o identificador público de uma vulnerabilidade conhecida (CVE-2026-12345). Scanners como o Trivy comparam as dependências da imagem com essa lista.</td></tr>
+  <tr><td>Registro de imagens</td><td>Onde as imagens Docker ficam guardadas para o deploy baixar: Docker Hub, GHCR (GitHub), ECR (AWS).</td></tr>
+  <tr><td>Tag imutável</td><td>Tag de imagem que nunca é reaproveitada para outro conteúdo, como <code>sha-&lt;commit&gt;</code>. O contrário de <code>latest</code>.</td></tr>
+  <tr><td>Configuração em execução</td><td>Valores lidos quando a aplicação sobe (variáveis de ambiente, <code>/config.json</code>), não quando ela é compilada. Permite uma imagem só para todos os ambientes.</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">31. Histórico de atualizações</h2>
+<h2 id="historico">32. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>11/12/2026</td><td>Fase 6.1</td><td>Seção 29 (Imagens Docker, Trivy e GHCR): o fluxo do workflow <code>images</code>, arquivos, 5 cartões novos (camadas e cache no CI, Trivy, registro e tags imutáveis, configuração em execução no front, action fixada por commit) e situação. 3 flashcards de infra; glossário ampliado; Fase 6 em andamento no mapa. Seções seguintes renumeradas (entrevista 30, glossário 31, histórico 32).</td></tr>
   <tr><td>11/12/2026</td><td>Fase 5.4</td><td>Seção 28 revisada: o plano gratuito do SonarCloud analisa só o branch principal, então o workflow <code>sonar</code> passou a rodar só na <code>main</code>; fluxo, cartão do quality gate, situação e exercício ajustados. Registro do primeiro resultado do backend.</td></tr>
   <tr><td>10/12/2026</td><td>Fase 5.4</td><td>Seção 28 (SonarCloud e quality gate): o fluxo, arquivos, 4 cartões novos (quality gate e código novo, dois scanners, formatos de cobertura, job que depende de um secret opcional) e situação. 2 flashcards de .NET; tabela de ferramentas de teste atualizada; glossário ampliado; status da Fase 5 no mapa. Seções seguintes renumeradas (entrevista 29, glossário 30, histórico 31).</td></tr>
   <tr><td>09/12/2026</td><td>Fase 5.5</td><td>Seção 27 (Teste de mutação): como funciona, o que foi mutado com antes/depois e os buracos encontrados, arquivos, 4 cartões novos (mutação × cobertura, os três diagnósticos de um sobrevivente, Stryker.NET na prática, Stryker JS no Angular) e números. 3 flashcards de .NET; tabela de ferramentas de teste atualizada; glossário ampliado. Seções seguintes renumeradas (entrevista 28, glossário 29, histórico 30).</td></tr>

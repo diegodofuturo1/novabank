@@ -1,0 +1,11 @@
+# Contexto da imagem do front (frontend/Dockerfile): só o que o ng build precisa
+node_modules/
+dist/
+coverage/
+reports/
+.angular/
+pacts/
+openapi/
+Dockerfile
+.dockerignore
+**/*.md
