@@ -1,15 +1,17 @@
-# Build + testes dos serviços .NET.
-# Versão inicial (Fase 1). A análise do Sonar fica no workflow sonar (Fase 5.4) e as imagens no workflow images
-# (Fase 6.1). Na Fase 6.2 ganha filtros por serviço; o deploy entra na Fase 7.
+# Build + testes dos serviços .NET, por serviço (Fase 6.2).
+# Num monorepo, rodar tudo a cada PR desperdiça minutos e demora a dar resposta. O job "changes" descobre quais
+# serviços o PR tocou, e só eles são compilados e testados (em paralelo). Mudanças compartilhadas (building blocks,
+# props, SDK, este workflow) rodam todos. A análise do Sonar fica no workflow sonar (Fase 5.4), as imagens no
+# workflow images (Fase 6.1) e o deploy entra na Fase 7.
 name: dotnet
 
 on:
   pull_request:
-    paths:
+    paths: &dotnet-paths
       - 'services/**'
       - 'building-blocks/**'
       - 'tests/architecture/**'
-      # Mudou o contrato do front? As APIs precisam provar de novo que o cumprem
+      # Mudou o contrato do front? A API daquele contrato precisa provar de novo que o cumpre
       - 'frontend/pacts/**'
       - '*.props'
       - 'global.json'
@@ -18,24 +20,90 @@ on:
       - '.github/workflows/dotnet.yml'
   push:
     branches: [main]
-    paths:
-      - 'services/**'
-      - 'building-blocks/**'
-      - 'tests/architecture/**'
-      # Mudou o contrato do front? As APIs precisam provar de novo que o cumprem
-      - 'frontend/pacts/**'
-      - '*.props'
-      - 'global.json'
-      - 'NovaBank.slnx'
-      - '.editorconfig'
-      - '.github/workflows/dotnet.yml'
+    paths: *dotnet-paths
+  workflow_dispatch: # roda todos os serviços
 
 permissions:
   contents: read
 
+concurrency:
+  group: dotnet-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-test:
+  # Quais serviços mudaram? Saída: uma lista JSON, como ["accounts","transfers"]
+  changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # em PR, a lista de arquivos alterados vem da API do GitHub
+    outputs:
+      services: ${{ steps.result.outputs.services }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # De terceiros: fixada por commit, como a trivy-action (ADR 0016)
+      - id: filter
+        if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          # &shared é uma âncora YAML: a lista é reaproveitada em cada serviço com *shared
+          filters: |
+            shared: &shared
+              - 'building-blocks/**'
+              - '*.props'
+              - 'global.json'
+              - 'NovaBank.slnx'
+              - '.editorconfig'
+              - '.github/workflows/dotnet.yml'
+            accounts:
+              - *shared
+              - 'services/accounts/**'
+              - 'frontend/pacts/novabank-web-accounts-api.json'
+            transfers:
+              - *shared
+              - 'services/transfers/**'
+              - 'frontend/pacts/novabank-web-transfers-api.json'
+            statement:
+              - *shared
+              - 'services/statement/**'
+              - 'frontend/pacts/novabank-web-statement-api.json'
+            notifications:
+              - *shared
+              - 'services/notifications/**'
+              - 'frontend/pacts/novabank-web-notifications-api.json'
+            fraud:
+              - *shared
+              - 'services/fraud/**'
+            gateway:
+              - *shared
+              - 'services/gateway/**'
+
+      # "shared" é só a âncora, não um serviço. No disparo manual, roda todos.
+      - id: result
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
+          ALL: '["accounts","transfers","statement","notifications","fraud","gateway"]'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            services="$ALL"
+          else
+            services=$(echo "$CHANGES" | jq -c 'map(select(. != "shared"))')
+          fi
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+          echo "Serviços a testar: $services" >> "$GITHUB_STEP_SUMMARY"
+
+  # Um job por serviço alterado. Cada um compila (warnings = erros) e roda os testes do serviço.
+  service:
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,30 +111,65 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Restore
-        run: dotnet restore NovaBank.slnx
-
-      - name: Build (warnings = erros)
-        run: dotnet build NovaBank.slnx --no-restore -c Release
-
+      # Os projetos de teste referenciam a Api/Worker do serviço, que referencia as outras camadas:
+      # testar cada projeto de teste compila o serviço inteiro.
       # Integração usa Testcontainers: o runner do GitHub já tem Docker.
       # TRX: relatório completo por projeto, inclusive falhas de setup/cleanup de fixtures (o console só mostra o tipo)
-      - name: Testes
-        run: >-
-          dotnet test NovaBank.slnx --no-build -c Release
-          --collect:"XPlat Code Coverage" --results-directory ./TestResults
-          --logger trx
+      - name: Build e testes
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          for project in services/"$SERVICE"/tests/*/*.csproj; do
+            echo "::group::$project"
+            dotnet test "$project" -c Release \
+              --collect:"XPlat Code Coverage" --results-directory ./TestResults \
+              --logger trx
+            echo "::endgroup::"
+          done
 
       - name: Publicar cobertura
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage
+          name: coverage-${{ matrix.service }}
           path: TestResults/**/coverage.cobertura.xml
+          if-no-files-found: ignore
 
       - name: Publicar resultados dos testes (TRX)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.service }}
           path: TestResults/**/*.trx
+          if-no-files-found: ignore
+
+  # Regras de arquitetura olham todos os serviços juntos (e compilam todos): rodam em toda mudança .NET.
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Testes de arquitetura
+        run: dotnet test tests/architecture/NovaBank.ArchitectureTests -c Release
+
+  # Um check com nome fixo, para a proteção de branch: os jobs da matriz mudam de nome e de quantidade a cada PR
+  # (e um job pulado não conta como "passou"). Este resume todos: falha se algum falhou ou foi cancelado.
+  result:
+    name: dotnet
+    needs: [changes, service, architecture]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Resultados: $RESULTS"
+          if echo "$RESULTS" | jq -e 'any(. == "failure" or . == "cancelled")' > /dev/null; then
+            echo "::error::Algum job do .NET falhou."
+            exit 1
+          fi

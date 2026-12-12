@@ -132,6 +132,7 @@
     <li><a href="#fase5-5">O que foi feito na Fase 5.5: Teste de mutação (Stryker)</a></li>
     <li><a href="#fase5-4">O que foi feito na Fase 5.4: SonarCloud e quality gate</a></li>
     <li><a href="#fase6-1">O que foi feito na Fase 6.1: Imagens Docker, Trivy e GHCR</a></li>
+    <li><a href="#fase6-2">O que foi feito na Fase 6.2: CI por serviço</a></li>
     <li><a href="#entrevista">Perguntas de entrevista (flashcards)</a></li>
     <li><a href="#glossario">Glossário rápido</a></li>
     <li><a href="#historico">Histórico de atualizações</a></li>
@@ -157,7 +158,7 @@
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 3 — Segurança</b>OAuth2, JWT, Gateway</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 4 — Mensageria</b>Kafka, RabbitMQ, EDA</div>
   <div class="phase"><span class="badge ok">Concluída</span><b>Fase 5 — Qualidade</b>Testes, Sonar</div>
-  <div class="phase"><span class="badge plan">Em andamento (6.1 ✓)</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
+  <div class="phase"><span class="badge plan">Em andamento (6.1 ✓ 6.2 ✓)</span><b>Fase 6 — CI/CD</b>GitHub Actions</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 7 — Kubernetes</b>Helm, HPA</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 8 — Observabilidade</b>OpenTelemetry, Grafana</div>
   <div class="phase"><span class="badge plan">Planejada</span><b>Fase 9 — AWS</b>Lambda, S3, Terraform</div>
@@ -2771,7 +2772,70 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 </ol>
 
 <!-- ============================================================ -->
-<h2 id="entrevista">30. Perguntas de entrevista (flashcards)</h2>
+<h2 id="fase6-2">30. O que foi feito na Fase 6.2: CI por serviço</h2>
+<p>Num monorepo, o jeito simples de fazer CI é rodar tudo a cada PR. Funciona, mas um ajuste no Gateway esperava os testes de integração de todos os outros serviços, com Postgres, Kafka, MongoDB e RabbitMQ subindo em containers. A Fase 6.2 faz o CI olhar <b>o que mudou</b> e testar só os serviços afetados, em paralelo.</p>
+<div class="analogy"><b>Analogia:</b> num prédio, se o encanador mexeu no 3º andar, a vistoria vai ao 3º andar. Mas se mexeu na caixa d'água (o compartilhado), vistoria o prédio inteiro. E o engenheiro (testes de arquitetura) sempre passa para conferir que nenhum andar invadiu o do vizinho.</div>
+
+<h3>30.1 Como o fluxo funciona</h3>
+<pre><code>PR ──▶ workflow dotnet
+        │
+        ├─ job changes (paths-filter): quais pastas o PR tocou?
+        │     services/transfers/**                 ──▶ ["transfers"]
+        │     frontend/pacts/novabank-web-statement-api.json ──▶ ["statement"]
+        │     building-blocks/**, *.props, global.json ──▶ todos os 6
+        │
+        ├─ job service (matriz a partir da lista)   job architecture (sempre)
+        │     transfers: build + testes                  regras entre serviços
+        │     statement: build + testes                  (compila a solução toda)
+        │
+        └─ job dotnet (resultado): algum falhou ou foi cancelado? ──▶ vermelho
+                                    pulados não contam como falha</code></pre>
+
+<h3>30.2 Arquivos principais</h3>
+<table>
+  <tr><th>Arquivo</th><th>Para que serve</th></tr>
+  <tr><td><code>.github/workflows/dotnet.yml</code></td><td>Os quatro jobs: <code>changes</code>, <code>service</code> (matriz), <code>architecture</code> e o resumo <code>dotnet</code>.</td></tr>
+  <tr><td><code>docs/adr/0017-ci-por-servico.md</code></td><td>O que aciona cada serviço, por que o check de resumo e o que fica de rede de segurança.</td></tr>
+</table>
+
+<h3>30.3 Conceitos novos explicados</h3>
+
+<div class="card" data-id="paths-filter">
+  <div class="card-head"><h4>Detectar mudanças por pasta (paths-filter)</h4><span class="badge ok">Em uso — Fase 6.2</span></div>
+  <dl>
+    <dt>O que faz</dt><dd>Compara os arquivos alterados (no PR, pela API do GitHub; na <code>main</code>, contra o commit anterior) com uma lista de padrões por nome. A saída <code>changes</code> é a lista dos nomes que bateram, como <code>["accounts","gateway"]</code>.</dd>
+    <dt>Matriz dinâmica</dt><dd><code>matrix: service: ${{ fromJSON(needs.changes.outputs.services) }}</code>: a quantidade de jobs depende do PR. Lista vazia? O <code>if</code> pula a matriz inteira.</dd>
+    <dt>Âncora YAML</dt><dd><code>shared: &amp;shared</code> define a lista de arquivos compartilhados uma vez; cada serviço a inclui com <code>*shared</code>. Mudar um item compartilhado vale para todos sem repetir.</dd>
+    <dt>O cuidado</dt><dd>O mapa é mantido à mão. Se um serviço passar a depender de outra pasta e ninguém atualizar o filtro, um PR pode ficar verde sem rodar o teste que importava. Por isso a <code>main</code> ainda roda tudo no workflow do Sonar.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<div class="card" data-id="check-agregador">
+  <div class="card-head"><h4>Um check fixo para a proteção de branch</h4><span class="badge ok">Em uso — Fase 6.2</span></div>
+  <dl>
+    <dt>O problema</dt><dd>A proteção de branch exige checks pelo <b>nome</b>. Com matriz dinâmica, o nome e a quantidade dos jobs mudam a cada PR (<code>transfers</code> num, <code>gateway</code> noutro), e um check exigido que não roda deixa o PR esperando para sempre.</dd>
+    <dt>A solução</dt><dd>Um job final, <code>dotnet</code>, com <code>needs</code> em todos e <code>if: always()</code>: ele sempre roda, lê <code>toJSON(needs.*.result)</code> e falha se algum for <code>failure</code> ou <code>cancelled</code>. <code>skipped</code> (nada para testar) passa. É ele que a proteção deve exigir.</dd>
+  </dl>
+  <label class="done"><input type="checkbox"> estudado</label>
+</div>
+
+<h3>30.4 Situação</h3>
+<table>
+  <tr><th>Item</th><th>Estado</th></tr>
+  <tr><td>Matriz por serviço e testes de arquitetura</td><td>Prontos. O PR desta fase mexe no próprio workflow (compartilhado), então roda os 6 serviços.</td></tr>
+  <tr><td>Check de resumo <code>dotnet</code></td><td>Pronto. A <code>main</code> ainda não tem proteção de branch; quando tiver, é este o check a exigir.</td></tr>
+</table>
+
+<h3>30.5 Como explorar sozinho</h3>
+<ol>
+  <li>Abra um PR que mude só um comentário em <code>services/gateway/</code>. Na aba <i>Checks</i>, veja que só <code>gateway</code>, <code>architecture</code> e <code>dotnet</code> rodaram.</li>
+  <li>Abra o resumo do job <code>changes</code>: a lista de serviços a testar aparece lá.</li>
+  <li><b>Exercício:</b> imagine que o Statement passasse a ler um arquivo de <code>services/transfers/</code>. Que linha do filtro precisaria mudar, e qual teste avisaria se você esquecesse?</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="entrevista">31. Perguntas de entrevista (flashcards)</h2>
 <p class="muted">Tente responder em voz alta antes de abrir.</p>
 
 <h3>Angular</h3>
@@ -2936,6 +3000,8 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <p>Não dá para garantir 100%: SMTP não participa de transação. O que se faz é reduzir a janela: guardar "já enviei" (<code>EmailSentAt</code>) e conferir antes de enviar. Se o processo cair entre enviar e gravar, o e-mail sai de novo. Para alguns canais existe chave de idempotência no provedor (APIs de e-mail transacional), aí a garantia fica com o provedor.</p></details>
 
 <h3>Infra, Segurança e Operação</h3>
+<details class="qa"><summary>Como fazer CI num monorepo sem rodar tudo a cada PR?</summary>
+<p>Detectando o que mudou: um job inicial compara os arquivos do PR com um mapa de pastas por serviço (paths-filter) e gera a lista de serviços afetados, que vira uma matriz de jobs em paralelo. O que é compartilhado (bibliotecas comuns, versão do SDK) aciona todos. Um job final com nome fixo resume o resultado, para a proteção de branch ter um check estável. E um job amplo (na <code>main</code> ou noturno) roda tudo, cobrindo uma dependência esquecida no mapa.</p></details>
 <details class="qa"><summary>Por que publicar a imagem com a tag do commit, e não só com latest?</summary>
 <p>A <code>latest</code> muda a cada publicação: olhando o cluster, não dá para saber qual código está rodando, e dois nós podem baixar versões diferentes. A tag <code>sha-&lt;commit&gt;</code> é imutável e aponta para um commit exato. O deploy usa ela, e o rollback é só voltar para a tag anterior.</p></details>
 <details class="qa"><summary>Como uma mesma imagem do front roda em vários ambientes?</summary>
@@ -2970,7 +3036,7 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
 <p><b>Logs</b> (eventos discretos), <b>métricas</b> (agregados numéricos no tempo) e <b>traces</b> (o caminho de uma requisição entre serviços). Eles são correlacionados pelo trace-id.</p></details>
 
 <!-- ============================================================ -->
-<h2 id="glossario">31. Glossário rápido</h2>
+<h2 id="glossario">32. Glossário rápido</h2>
 <table>
   <tr><th>Termo</th><th>Significado</th></tr>
   <tr><td>a11y</td><td>Abreviação de <i>accessibility</i> (a + 11 letras + y): acessibilidade.</td></tr>
@@ -3083,12 +3149,15 @@ score = mortos / (mortos + sobreviventes + sem cobertura)</code></pre>
   <tr><td>Registro de imagens</td><td>Onde as imagens Docker ficam guardadas para o deploy baixar: Docker Hub, GHCR (GitHub), ECR (AWS).</td></tr>
   <tr><td>Tag imutável</td><td>Tag de imagem que nunca é reaproveitada para outro conteúdo, como <code>sha-&lt;commit&gt;</code>. O contrário de <code>latest</code>.</td></tr>
   <tr><td>Configuração em execução</td><td>Valores lidos quando a aplicação sobe (variáveis de ambiente, <code>/config.json</code>), não quando ela é compilada. Permite uma imagem só para todos os ambientes.</td></tr>
+  <tr><td>Matriz (GitHub Actions)</td><td>Um job repetido para cada valor de uma lista (<code>strategy.matrix</code>), em paralelo. Pode vir de outro job, com <code>fromJSON</code>.</td></tr>
+  <tr><td>Check exigido (required check)</td><td>Check que a proteção de branch exige verde para liberar o merge. É identificado pelo nome do job.</td></tr>
 </table>
 
 <!-- ============================================================ -->
-<h2 id="historico">32. Histórico de atualizações</h2>
+<h2 id="historico">33. Histórico de atualizações</h2>
 <table>
   <tr><th>Data</th><th>Fase</th><th>O que mudou no guia</th></tr>
+  <tr><td>12/12/2026</td><td>Fase 6.2</td><td>Seção 30 (CI por serviço): o fluxo do workflow <code>dotnet</code> com paths-filter e matriz dinâmica, arquivos, 2 cartões novos (detectar mudanças por pasta, check fixo para a proteção de branch) e situação. 1 flashcard de infra; glossário ampliado; Fase 6 com 6.2 concluída no mapa. Seções seguintes renumeradas (entrevista 31, glossário 32, histórico 33).</td></tr>
   <tr><td>11/12/2026</td><td>Fase 6.1</td><td>Seção 29 (Imagens Docker, Trivy e GHCR): o fluxo do workflow <code>images</code>, arquivos, 5 cartões novos (camadas e cache no CI, Trivy, registro e tags imutáveis, configuração em execução no front, action fixada por commit) e situação. 3 flashcards de infra; glossário ampliado; Fase 6 em andamento no mapa. Seções seguintes renumeradas (entrevista 30, glossário 31, histórico 32).</td></tr>
   <tr><td>11/12/2026</td><td>Fase 5.4</td><td>Seção 28 revisada: o plano gratuito do SonarCloud analisa só o branch principal, então o workflow <code>sonar</code> passou a rodar só na <code>main</code>; fluxo, cartão do quality gate, situação e exercício ajustados. Registro do primeiro resultado do backend.</td></tr>
   <tr><td>10/12/2026</td><td>Fase 5.4</td><td>Seção 28 (SonarCloud e quality gate): o fluxo, arquivos, 4 cartões novos (quality gate e código novo, dois scanners, formatos de cobertura, job que depende de um secret opcional) e situação. 2 flashcards de .NET; tabela de ferramentas de teste atualizada; glossário ampliado; status da Fase 5 no mapa. Seções seguintes renumeradas (entrevista 29, glossário 30, histórico 31).</td></tr>
