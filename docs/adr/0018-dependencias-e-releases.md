@@ -19,6 +19,7 @@ Os commits já seguem Conventional Commits desde a Fase 0 (commitlint), o que pe
    - Os pacotes do Angular andam juntos (grupo `angular`), inclusive no major: só funcionam na mesma versão.
    - Mensagens `build(deps)` e `ci(deps)`, no padrão do repositório. O commitlint ignora commits do Dependabot: o corpo traz linhas longas geradas que reprovariam nas regras de tamanho.
    - Exceções explícitas: MediatR fica na 12.x (da 13 em diante a licença é comercial), e o major do .NET nas imagens é uma migração planejada, não rotina.
+   - O major da plataforma é ignorado: .NET (imagens `dotnet/*` e pacotes `Microsoft.*`, `System.*`, `Npgsql*`), Node, o TypeScript do front e o xunit. Cada um é uma migração planejada, num PR próprio. A primeira versão da regra usava o nome `mcr.microsoft.com/dotnet/*` e não casava: o Dependabot nomeia a imagem sem o registro (`dotnet/sdk`).
 2. **Imagens base fixadas por tag + digest** (`aspnet:10.0-noble-chiseled@sha256:…`). A tag diz a intenção; o digest, o conteúdo exato. Quando a mesma tag é republicada com correções, o digest muda e o Dependabot abre o PR. O build só muda quando esse PR é aceito e passa no Trivy: reprodutível e, ainda assim, atualizado.
 3. **release-please** a cada merge na `main`:
    - Mantém aberto um PR de release com o `CHANGELOG.md` e a versão (`version.txt`, `.release-please-manifest.json`). Mergear esse PR cria a tag `vX.Y.Z` e o GitHub Release.

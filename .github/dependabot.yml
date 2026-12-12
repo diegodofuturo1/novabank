@@ -1,6 +1,7 @@
 # Dependabot (Fase 6.3): PRs semanais de atualização de dependências.
 # Para não afogar o repositório em PRs, minor e patch vêm agrupados num PR por ecossistema; major vem em PR
-# próprio, porque costuma quebrar algo e merece revisão. Cada PR passa pelo CI normal (testes, Trivy, Sonar).
+# próprio, porque costuma quebrar algo e merece revisão. O major da plataforma (.NET, Node, TypeScript, xunit) é
+# ignorado: é uma migração planejada, feita à mão num PR próprio, e não uma atualização de rotina. Cada PR passa pelo CI normal (testes, Trivy, Sonar).
 # As mensagens seguem o Conventional Commits do repositório: build(deps) e ci(deps). Toda segunda às 6h.
 # Decisões: docs/adr/0018-dependencias-e-releases.md.
 version: 2
@@ -26,6 +27,16 @@ updates:
       # 12.5.0 é a última versão Apache-2.0; da 13 em diante a licença é comercial
       - dependency-name: MediatR
         versions: ['>= 13']
+      # O major dos pacotes da Microsoft acompanha o major do .NET (10 → 11): migra junto com o SDK
+      - dependency-name: 'Microsoft.*'
+        update-types: [version-update:semver-major]
+      - dependency-name: 'System.*'
+        update-types: [version-update:semver-major]
+      - dependency-name: 'Npgsql*'
+        update-types: [version-update:semver-major]
+      # xunit 4 muda a API dos testes: migração à parte
+      - dependency-name: 'xunit*'
+        update-types: [version-update:semver-major]
 
   # Front. Os pacotes do Angular só funcionam na mesma versão: andam juntos, inclusive no major.
   - package-ecosystem: npm
@@ -44,6 +55,10 @@ updates:
         patterns: ['@angular/*', '@angular-devkit/*', 'angular-eslint']
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Cada versão do Angular aceita uma faixa de TypeScript: o major sobe junto com o do Angular
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
 
   # Ferramentas da raiz (Prettier, commitlint, husky) e os testes E2E (Playwright)
   - package-ecosystem: npm
@@ -86,7 +101,11 @@ updates:
       imagens-base:
         patterns: ['*']
     ignore:
-      - dependency-name: mcr.microsoft.com/dotnet/*
+      # O Dependabot nomeia a imagem sem o registro: "dotnet/sdk", e não "mcr.microsoft.com/dotnet/sdk"
+      - dependency-name: 'dotnet/*'
+        update-types: [version-update:semver-major]
+      # Node só em versão LTS (as pares); o major acompanha o Angular
+      - dependency-name: node
         update-types: [version-update:semver-major]
 
   # Actions dos workflows, inclusive as fixadas por commit (trivy-action, paths-filter, release-please)
