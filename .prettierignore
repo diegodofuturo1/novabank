@@ -19,3 +19,7 @@ tests/e2e/.auth/
 # Relatórios do teste de mutação (Stryker)
 frontend/reports/
 StrykerOutput/
+
+# Gerados pelo release-please (Fase 6.3): o formato é dele, não nosso
+CHANGELOG.md
+.release-please-manifest.json
