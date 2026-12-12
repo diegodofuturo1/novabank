@@ -7,7 +7,7 @@
 # ---------- Estágio 1: build ----------
 # Imagens base com tag (para leitura) e digest (o conteúdo exato). O Dependabot abre um PR quando a imagem da
 # tag é republicada com correções, e o build só muda quando esse PR é aceito (Fase 6.3).
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS build
 WORKDIR /app
 
 # Dependências primeiro: esta camada fica em cache enquanto o package-lock.json não mudar

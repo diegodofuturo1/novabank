@@ -6,7 +6,7 @@
 # ---------- Estágio 1: build ----------
 # Imagens base com tag (para leitura) e digest (o conteúdo exato). O Dependabot abre um PR quando a imagem da
 # tag é republicada com correções, e o build só muda quando esse PR é aceito (Fase 6.3).
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /src
 
 # 1) Copia só os arquivos de projeto e restaura. Essa camada fica em cache enquanto
