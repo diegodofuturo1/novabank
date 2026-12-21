@@ -75,7 +75,7 @@ jobs:
       IMAGE: ghcr.io/${{ github.repository_owner }}/novabank-${{ matrix.name }}
       PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Buildx: o builder moderno do Docker (cache entre execuções, multi-stage em paralelo)
       - uses: docker/setup-buildx-action@v4
