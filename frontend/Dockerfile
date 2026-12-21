@@ -7,7 +7,7 @@
 # ---------- Estágio 1: build ----------
 # Imagens base com tag (para leitura) e digest (o conteúdo exato). O Dependabot abre um PR quando a imagem da
 # tag é republicada com correções, e o build só muda quando esse PR é aceito (Fase 6.3).
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /app
 
 # Dependências primeiro: esta camada fica em cache enquanto o package-lock.json não mudar
@@ -25,7 +25,7 @@ RUN npx ng build
 # - o usuário nginx (uid 101) passa a poder gravar o cache e o conf.d (onde o template é gerado ao subir).
 # O apk upgrade aplica as correções de segurança dos pacotes do Alpine já disponíveis (o Trivy do CI
 # reprova o que tiver correção).
-FROM nginx:1.30-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849 AS runtime
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS runtime
 RUN apk upgrade --no-cache \
     && sed -i -e 's|^pid .*|pid /tmp/nginx.pid;|' -e '/^user /d' /etc/nginx/nginx.conf \
     && chown -R nginx:nginx /var/cache/nginx /etc/nginx/conf.d
